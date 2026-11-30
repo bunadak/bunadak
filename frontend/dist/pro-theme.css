@@ -610,3 +610,36 @@ dialog.ask-dlg::backdrop{background:rgba(6,9,16,.55)}
 @media (prefers-reduced-motion: reduce) {
   #rgbWrap .rgb-glow { animation: none !important }
 }
+
+/* ===========================================================================
+   TEMA STÜDYOSU (pro-studio.js)
+   ========================================================================= */
+.st-cols { display: flex; gap: 10px; flex: 0 0 auto }
+.st-cols label { display: flex; flex-direction: column; align-items: center; gap: 4px; cursor: pointer }
+.st-cols span { font-size: 10px; font-weight: 700; color: var(--mut); letter-spacing: .02em }
+.st-cols input[type="color"] { width: 40px; height: 30px; border: none; background: none;
+  cursor: pointer; padding: 0; border-radius: 8px }
+
+.st-rapor { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px }
+.st-chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px;
+  font-size: 11px; font-weight: 700; background: var(--p2); border: 1px solid var(--line); color: var(--mut) }
+.st-chip b { color: var(--tx); font-weight: 800 }
+.st-chip i { font-style: normal; font-weight: 800; padding: 1px 6px; border-radius: 999px; font-size: 10px }
+.st-chip.iyi i { background: color-mix(in srgb, var(--acc2) 26%, transparent); color: var(--acc2) }
+.st-chip.orta i { background: color-mix(in srgb, var(--acc) 26%, transparent); color: var(--acc) }
+.st-chip.kotu i { background: color-mix(in srgb, var(--dgr) 26%, transparent); color: var(--dgr) }
+
+.st-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px }
+.st-item { display: inline-flex; align-items: center; gap: 6px; padding: 5px 8px 5px 6px; border-radius: 999px;
+  background: var(--p2); border: 1px solid var(--line); cursor: pointer; font-size: 11.5px;
+  font-weight: 700; color: var(--tx); transition: .14s var(--ease) }
+.st-item:hover { border-color: var(--acc); background: var(--p3) }
+.st-item i { width: 12px; height: 12px; border-radius: 50%; display: block;
+  box-shadow: 0 0 0 1px rgba(0,0,0,.25) inset }
+.st-item em { font-style: normal; opacity: .45; padding: 0 2px; font-size: 11px }
+.st-item em:hover { opacity: 1; color: var(--dgr) }
+.st-bos { font-size: 11.5px; color: var(--mut) }
+.st-fix { margin-left: 4px; padding: 4px 11px; border-radius: 999px; cursor: pointer;
+  font-size: 11px; font-weight: 800; background: var(--acc); color: var(--acc-ink);
+  border: none; transition: .14s var(--ease) }
+.st-fix:hover { filter: brightness(1.08); transform: translateY(-1px) }
