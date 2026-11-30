@@ -643,3 +643,7 @@ dialog.ask-dlg::backdrop{background:rgba(6,9,16,.55)}
   font-size: 11px; font-weight: 800; background: var(--acc); color: var(--acc-ink);
   border: none; transition: .14s var(--ease) }
 .st-fix:hover { filter: brightness(1.08); transform: translateY(-1px) }
+/* Kadraj "temiz" durumu: çizerken yalnız karartma kalır (kayda giren tek şey) */
+#capWrap.temiz .cap-tag, #capWrap.temiz .cap-c,
+#capWrap.temiz .cap-thirds, #capWrap.temiz .cap-cross, #capWrap.temiz .cap-safe { display: none !important }
+#capWrap .cap-frame, #capWrap .cap-tag { transition: opacity .18s var(--ease), border-color .18s var(--ease) }

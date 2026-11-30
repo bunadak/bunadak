@@ -108,12 +108,23 @@
   function kur() {
     const host = $i('sp-app'); if (!host || $i('rgbGrid')) return;
 
-    const sec = E('<div class="pkx-sec">RGB Işıklandırma<span class="pkx-sub">çalışma alanının çevresinde ambiyans ışığı</span></div>');
+    /* Bu bölüm ÇEVRE ışığıdır: ekranın kenarını boyar, çizgiye dokunmaz.
+       Çizginin kendisinin ışıması ayrı bir şeydir ve Kalem Ayarları ›
+       Işıklı Mürekkep bölümündedir. İkisi karıştırılmasın diye başlık
+       açıkça "çevre" der ve diğerine yol gösterir. */
+    const sec = E('<div class="pkx-sec">Çevre Işığı (RGB)<span class="pkx-sub">ekranın kenarında ambiyans — çizgiye dokunmaz</span></div>');
     const ack = E('<div class="d" style="margin:0 0 10px">' +
       'Ekranın kenarlarından içeri doğru yumuşak bir renk taşması. Gece çalışmasında ve video ' +
       'çekiminde tahtayı stüdyo gibi gösterir. Tamamen görsel bir katmandır: tuvale çizilmez, ' +
       'dışa aktarmaya karışmaz ve animasyonlar ekran kartında döndüğü için çizim hızına ' +
       'dokunmaz. Kapalıyken katman tamamen kaldırılır — sıfır maliyet.</div>');
+    /* Yönlendirme ayrı bir paragraf: içinde vurgu etiketi YOK. Sebebi teknik —
+       metin düğümü sözlüğü bir paragrafı tek parça olarak eşler, araya giren
+       her <b> ve <br> onu parçalara böler ve çeviri tutmaz. */
+    const yon = E('<div class="d" style="margin:0 0 10px">' +
+      'Çizgilerin kendisi ışısın istiyorsan aradığın yer burası değil: Kalem Ayarları › ' +
+      'Işıklı Mürekkep. Oradaki efektler mürekkebe işler ve PNG/PDF çıktılarına da ' +
+      'yansır; bu bölüm yalnız ekran kenarını boyar.</div>');
 
     const grid = E('<div class="cap-grid" id="rgbGrid"></div>');
     for (const [id, ad, alt] of KIPLER)
@@ -147,7 +158,7 @@
 
     const capa = $i('appTail');
     const koy = (x) => { if (capa && capa.parentNode) capa.parentNode.insertBefore(x, capa); else host.appendChild(x) };
-    [sec, ack, grid, renk, yog, kal, hiz, kap].forEach(koy);
+    [sec, ack, yon, grid, renk, yog, kal, hiz, kap].forEach(koy);
 
     grid.addEventListener('click', e => {
       const b = e.target.closest('.cap-card'); if (!b) return;

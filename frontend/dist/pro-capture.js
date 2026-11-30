@@ -25,6 +25,7 @@
   'use strict';
   const KEY = 'notis_capture1';
   const $i = (x) => document.getElementById(x);
+  const belge = () => document.documentElement;   // kılavuz gizleme bayrağı burada
 
   /* en: en-boy · w/h: hedef piksel · safe: [üst, sağ, alt, sol] hedef piksel */
   const SUNUM = [
@@ -38,10 +39,19 @@
     { id: 'ozel', ad: 'Özel', w: 1440, h: 1080, safe: [0, 0, 0, 0], ic: '⚙️' },
   ];
 
+  /* KAYIT İÇİN TEMİZ — FABRİKA AYARI
+     İlk sürümde üçte bir ızgarası, güvenli alan ve etiket açık geliyordu.
+     Ama bu kadraj EKRAN KAYDI için kullanılıyor: ekranda duran her çizgi
+     kaydın içine giriyor. Artık kutudan çıktığı gibi SADECE kadraj dışının
+     karartması var — kayda giren tek şey bu ve zaten kadrajı anlatan,
+     istenen görüntü. Kılavuzlar yalnız kurarken açılır ve "çizerken gizle"
+     fabrika ayarıyla kalem kâğıda değdiği an kaybolur. */
   const DEF = {
     on: false, sunum: 'tiktok', w: 1080, h: 1920,
     karart: 55,            // çerçeve dışı karartma %
-    ucteBir: true, merkez: false, guvenli: true, etiket: true,
+    cizgi: false,          // kadraj kenar çizgisi + köşe işaretleri
+    ucteBir: false, merkez: false, guvenli: false, etiket: false,
+    cizerkenGizle: true,   // kalem kâğıdayken bütün kılavuzlar kaybolur
     kilit: true,           // özel ölçüde oranı koru
   };
 
@@ -122,10 +132,16 @@
     d.style.left = kutu.x + 'px'; d.style.top = kutu.y + 'px';
     d.style.width = kutu.w + 'px'; d.style.height = kutu.h + 'px';
 
-    f.querySelector('.cap-thirds').style.display = P.ucteBir ? 'block' : 'none';
-    f.querySelector('.cap-cross').style.display = P.merkez ? 'block' : 'none';
+    /* Kalem kâğıttayken bütün kılavuzlar kaybolur: kayda yalnız karartma girer. */
+    const ciziyor = P.cizerkenGizle && belge().classList.contains('ciziliyor');
+    n.classList.toggle('temiz', ciziyor);
+    f.style.borderColor = (P.cizgi && !ciziyor) ? '' : 'transparent';
+    f.style.boxShadow = (P.cizgi && !ciziyor) ? '' : 'none';
+    f.querySelectorAll('.cap-c').forEach(x => { x.style.display = (P.cizgi && !ciziyor) ? '' : 'none' });
+    f.querySelector('.cap-thirds').style.display = (P.ucteBir && !ciziyor) ? 'block' : 'none';
+    f.querySelector('.cap-cross').style.display = (P.merkez && !ciziyor) ? 'block' : 'none';
     const sv = f.querySelector('.cap-safe');
-    if (P.guvenli && h.safe.some(v => v > 0)) {
+    if (P.guvenli && !ciziyor && h.safe.some(v => v > 0)) {
       const k = kutu.w / h.w;
       sv.style.display = 'block';
       sv.style.top = Math.round(h.safe[0] * k) + 'px';
@@ -135,7 +151,7 @@
     } else sv.style.display = 'none';
 
     const t = n.querySelector('.cap-tag');
-    if (P.etiket) {
+    if (P.etiket && !ciziyor) {
       t.style.display = 'block';
       t.textContent = h.ad + ' · ' + h.w + '×' + h.h + ' · ' + oranYazi(h.w, h.h);
       t.style.left = kutu.x + 'px';
@@ -146,6 +162,23 @@
   /* Düzen değişimlerini izle (panel, pencere, arayüz ölçeği, sunum modu) */
   function izle() {
     if (izle.__on) return; izle.__on = true;
+    /* Kalem kâğıda değdiğinde kılavuzları gizle, kaldırınca kısa bir
+       gecikmeyle geri getir — kayıtta çizgi titremesi olmasın. */
+    let geri = null;
+    const bas = () => {
+      if (!P.on || !P.cizerkenGizle) return;
+      clearTimeout(geri); belge().classList.add('ciziliyor'); ciz();
+    };
+    const birak = () => {
+      if (!P.on || !P.cizerkenGizle) return;
+      clearTimeout(geri);
+      geri = setTimeout(() => { belge().classList.remove('ciziliyor'); ciz() }, 900);
+    };
+    try {
+      stage.addEventListener('pointerdown', bas, { passive: true });
+      window.addEventListener('pointerup', birak, { passive: true });
+      window.addEventListener('pointercancel', birak, { passive: true });
+    } catch (_) { }
     const yenile = () => { try { ciz() } catch (_) { } };
     try { window.addEventListener('resize', yenile, { passive: true }) } catch (_) { }
     try {
@@ -275,11 +308,20 @@
       '<div class="d" id="capKarartOut"></div></div>' +
       '<input type="range" id="capKarart" min="0" max="90" step="5"></div>');
 
+    const temiz = E('<div class="set-row"><div><div class="t">🎥 Çizerken Kılavuzları Gizle</div>' +
+      '<div class="d">Bu kadraj ekran kaydı için kullanılır ve ekranda duran her çizgi kaydın ' +
+      'içine girer. Bu yüzden kalem kâğıda değdiği an bütün kılavuzlar kaybolur; geriye yalnız ' +
+      'kadraj dışının karartması kalır — kayda giren tek şey odur ve zaten kadrajı anlatan, ' +
+      'istenen görüntüdür. Kalemi kaldırınca kılavuzlar geri gelir.</div></div>' +
+      '<label class="sw-toggle"><input type="checkbox" id="capTemiz"><i></i></label></div>');
+
     const kil = E('<div class="set-row"><div><div class="t">📏 Kılavuzlar</div>' +
       '<div class="d">Üçte bir kuralı kompozisyonu dengeler. Güvenli alan, platformun kendi ' +
       'arayüzünün (beğeni, açıklama, paylaş) üstüne geleceği bölgeyi gösterir — ölçülmüş ' +
-      'yaklaşık değerlerdir, platformlar arayüzünü değiştirebilir.</div></div>' +
+      'yaklaşık değerlerdir, platformlar arayüzünü değiştirebilir. Hepsi fabrika ayarında ' +
+      'KAPALIDIR: kadraj kutudan çıktığı gibi kayıt için temizdir.</div></div>' +
       '<div style="display:flex;gap:10px;align-items:center;flex:0 0 auto">' +
+      '<label class="cap-chk"><input type="checkbox" id="capCizgi"><span>Kenar çizgisi</span></label>' +
       '<label class="cap-chk"><input type="checkbox" id="capThirds"><span>Üçte bir</span></label>' +
       '<label class="cap-chk"><input type="checkbox" id="capCross"><span>Merkez</span></label>' +
       '<label class="cap-chk"><input type="checkbox" id="capSafe"><span>Güvenli alan</span></label>' +
@@ -296,7 +338,7 @@
 
     const capa = $i('appTail');
     const koy = (x) => { if (capa && capa.parentNode) capa.parentNode.insertBefore(x, capa); else host.appendChild(x) };
-    [sec, aciklama, grid, ozel, karart, kil, eylem].forEach(koy);
+    [sec, aciklama, grid, ozel, karart, temiz, kil, eylem].forEach(koy);
 
     /* --- bağlama --- */
     grid.addEventListener('click', e => {
@@ -320,7 +362,8 @@
     });
     nk.addEventListener('change', () => { P.kilit = nk.checked; kaydet() });
     $i('capKarart').addEventListener('input', e => { P.karart = +e.target.value; kaydet(); senk(); ciz() });
-    for (const [id, k] of [['capThirds', 'ucteBir'], ['capCross', 'merkez'], ['capSafe', 'guvenli'], ['capTag', 'etiket']])
+    for (const [id, k] of [['capCizgi', 'cizgi'], ['capThirds', 'ucteBir'], ['capCross', 'merkez'],
+                           ['capSafe', 'guvenli'], ['capTag', 'etiket'], ['capTemiz', 'cizerkenGizle']])
       $i(id).addEventListener('change', e => { P[k] = e.target.checked; kaydet(); ciz() });
     $i('capFit').addEventListener('click', sigdir);
     $i('capPng').addEventListener('click', indir);
@@ -339,7 +382,8 @@
     if (ko) ko.textContent = P.karart === 0
       ? 'Kapalı — çerçeve dışı karartılmaz'
       : '%' + P.karart + ' — kadraj dışı bu oranda koyulaşır';
-    for (const [id, k] of [['capThirds', 'ucteBir'], ['capCross', 'merkez'], ['capSafe', 'guvenli'], ['capTag', 'etiket']]) {
+    for (const [id, k] of [['capCizgi', 'cizgi'], ['capThirds', 'ucteBir'], ['capCross', 'merkez'],
+                           ['capSafe', 'guvenli'], ['capTag', 'etiket'], ['capTemiz', 'cizerkenGizle']]) {
       const n = $i(id); if (n) n.checked = !!P[k];
     }
   }
@@ -352,5 +396,7 @@
     opts: () => P, presets: SUNUM, target: hedef, rect: () => kutu,
     set: (id) => { if (!id) P.on = false; else { P.on = true; P.sunum = id; const s = sunumBul(id); if (id !== 'ozel') { P.w = s.w; P.h = s.h } } kaydet(); senk(); ciz() },
     fit: sigdir, canvas: cerceveCanvas, download: indir, refresh: ciz,
+    /* Tek bir seçeneği dışarıdan değiştirmek için (testler ve kısayollar) */
+    set2: (k, v) => { if (!(k in DEF)) return false; P[k] = v; kaydet(); senk(); ciz(); return true },
   };
 })();
