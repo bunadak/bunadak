@@ -54,6 +54,13 @@
       'Işıklı mürekkep kapalı': ['Glowing ink off', 'Leuchtende Tinte aus',
         'Encre lumineuse désactivée', 'Tinta luminosa desactivada'],
 
+      /* Üst çubuk düğmesi ve hızlı panel */
+      'çizginin kendisi ışır': ['the stroke itself glows', 'der Strich selbst leuchtet',
+        'le trait lui-même brille', 'el trazo mismo brilla'],
+      'Parlaklık': ['Brightness', 'Helligkeit', 'Luminosité', 'Brillo'],
+      'Tüm ayarlar →': ['All settings →', 'Alle Einstellungen →',
+        'Tous les réglages →', 'Todos los ajustes →'],
+
       /* -------------------------------------------- KAYDA TEMİZ KADRAJ */
       '🎥 Çizerken Kılavuzları Gizle': ['🎥 Hide Guides While Drawing',
         '🎥 Hilfslinien beim Zeichnen ausblenden',
@@ -106,6 +113,9 @@
       [/^%(\d+) — renk çemberindeki dönüş hızı$/,
         ['$1 % — speed around the colour wheel', '$1 % — Tempo auf dem Farbkreis',
           '$1 % — vitesse sur la roue chromatique', '$1 % — velocidad en la rueda de color']],
+      [/^Işıklı Mürekkep — (.+) \(Ctrl\+L\)$/,
+        ['Glowing Ink — $1 (Ctrl+L)', 'Leuchtende Tinte — $1 (Strg+L)',
+          'Encre lumineuse — $1 (Ctrl+L)', 'Tinta luminosa — $1 (Ctrl+L)']],
       [/^Işıklı mürekkep: (.+)$/,
         ['Glowing ink: $1', 'Leuchtende Tinte: $1', 'Encre lumineuse : $1', 'Tinta luminosa: $1']]
     );

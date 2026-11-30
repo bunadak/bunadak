@@ -195,6 +195,7 @@
       try { if (typeof live !== 'undefined' && live) return } catch (_) { }
       ton = (ton + 4 + (P.hiz / 100) * 10) % 360;
       try { redraw() } catch (_) { }
+      try { dugmeSenk() } catch (_) { }   // düğme de rengi takip etsin
     };
     dongu = requestAnimationFrame(adim);
   }
@@ -272,13 +273,109 @@
     const n = $i('neonHl'); if (n) n.checked = !!P.hl;
   }
 
-  function boot() { kur(); uygula() }
+  /* ===================================================== ÜST ÇUBUK ERİŞİMİ
+     Efekti yalnız Ayarlar'ın dibine koymak yanlıştı: çekim yaparken kip
+     değiştirmek için ayar penceresini açıp aşağı kaydırmak gerekiyordu.
+     Düğme renk tekerleğinin yanına girer, çünkü mürekkep efekti renge
+     aittir — kalınlık ve opaklıkla aynı aileden. Kısayol: Ctrl+L. */
+  const SIM = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" ' +
+    'stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">' +
+    '<path d="M3 16c3.6 0 4.4-8 8-8s4.4 8 10 8" stroke-width="5.2" opacity=".22"/>' +
+    '<path d="M3 16c3.6 0 4.4-8 8-8s4.4 8 10 8" stroke-width="2.2"/></svg>';
+
+  let pop = null;
+
+  function kipRengi() {
+    if (P.kip === 'kapali') return '';
+    if (P.kip === 'akis' || P.kip === 'canli') return hsl(ton + 40, 92, 60);
+    if (P.kip === 'kromatik') return '#00D5FF';
+    try { return isikli(window.penColor || '#FFB454') } catch (_) { return '#FFB454' }
+  }
+
+  function dugmeSenk() {
+    const b = $i('neonBtn'); if (!b) return;
+    const acik = P.kip !== 'kapali';
+    b.classList.toggle('on', acik);
+    b.style.color = acik ? kipRengi() : '';
+    const ad = (KIPLER.find(k => k[0] === P.kip) || [])[1] || 'Kapalı';
+    b.title = 'Işıklı Mürekkep — ' + ad + ' (Ctrl+L)';
+  }
+
+  function popKapat() { if (pop) { pop.remove(); pop = null; document.removeEventListener('pointerdown', disTik, true) } }
+  function disTik(e) { if (pop && !pop.contains(e.target) && !e.target.closest('#neonBtn')) popKapat() }
+
+  function popAc() {
+    if (pop) { popKapat(); return }
+    const b = $i('neonBtn'); if (!b) return;
+    pop = E('<div id="neonPop" role="dialog" aria-label="Işıklı Mürekkep"></div>');
+    pop.appendChild(E('<div class="np-bas">Işıklı Mürekkep<span>çizginin kendisi ışır</span></div>'));
+    const g = E('<div class="np-grid"></div>');
+    for (const [id, ad, alt] of KIPLER)
+      g.appendChild(E('<button type="button" class="np-k' + (id === P.kip ? ' on' : '') +
+        '" data-k="' + id + '"><b>' + ad + '</b><i>' + alt + '</i></button>'));
+    pop.appendChild(g);
+    const sl = E('<div class="np-sl"><label>Parlaklık</label>' +
+      '<input type="range" min="10" max="100" step="5" value="' + P.parlak + '">' +
+      '<span class="np-v">%' + P.parlak + '</span></div>');
+    pop.appendChild(sl);
+    pop.appendChild(E('<button type="button" class="np-tum">Tüm ayarlar →</button>'));
+    document.body.appendChild(pop);
+
+    /* Konum: düğmenin altına, ekrandan taşmayacak biçimde. Gövde çocuğu
+       olduğu için #stage'in yığma bağlamına hapsolmaz. */
+    const r = b.getBoundingClientRect(), w = pop.offsetWidth;
+    pop.style.top = Math.round(r.bottom + 8) + 'px';
+    pop.style.left = Math.round(Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2))) + 'px';
+
+    g.addEventListener('click', e => {
+      const k = e.target.closest('.np-k'); if (!k) return;
+      P.kip = k.dataset.k; kaydet(); senk(); dugmeSenk(); uygula();
+      g.querySelectorAll('.np-k').forEach(x => x.classList.toggle('on', x.dataset.k === P.kip));
+      try { toast(P.kip === 'kapali' ? 'Işıklı mürekkep kapalı' : 'Işıklı mürekkep: ' + (KIPLER.find(q => q[0] === P.kip) || [])[1]) } catch (_) { }
+    });
+    const rng = sl.querySelector('input'), out = sl.querySelector('.np-v');
+    rng.addEventListener('input', () => { P.parlak = +rng.value; out.textContent = '%' + P.parlak; kaydet(); senk(); uygula(); dugmeSenk() });
+    pop.querySelector('.np-tum').addEventListener('click', () => {
+      popKapat();
+      try { $i('setBtn').click(); } catch (_) { }
+      setTimeout(() => { try { $i('neonGrid').scrollIntoView({ block: 'center', behavior: 'smooth' }) } catch (_) { } }, 360);
+    });
+    /* Panel anında kurulduğu için çeviri katmanı onu açılışta görmedi:
+       seçili dil Türkçe değilse hemen çevrilsin. */
+    try { if (window.proI18n && window.proI18n.lang() !== 'tr') window.proI18n.apply() } catch (_) { }
+    setTimeout(() => document.addEventListener('pointerdown', disTik, true), 0);
+  }
+
+  function dugme() {
+    if ($i('neonBtn')) return;
+    const ref = $i('wheelBtn'); if (!ref || !ref.parentNode) return;
+    const b = E('<button class="tbtn" id="neonBtn">' + SIM + '</button>');
+    ref.parentNode.insertBefore(b, ref.nextSibling);
+    b.addEventListener('click', (e) => { e.stopPropagation(); popAc() });
+    dugmeSenk();
+  }
+
+  /* Ctrl+L: açık panel varsa kapatır, yoksa açar. Yazı yazarken ve açık bir
+     iletişim kutusu varken devre dışı — motorun kendi kuralıyla aynı. */
+  window.addEventListener('keydown', (e) => {
+    if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey) return;
+    if ((e.key || '').toLowerCase() !== 'l') return;
+    const a = document.activeElement;
+    if (a && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) return;
+    if (document.querySelector('dialog[open]')) return;
+    e.preventDefault(); e.stopPropagation(); popAc();
+  }, true);
+
+  addEventListener('resize', popKapat);
+  addEventListener('keydown', (e) => { if (e.key === 'Escape') popKapat() });
+
+  function boot() { kur(); dugme(); dugmeSenk(); uygula() }
   /* Sarmalama ERKEN yapılır: diğer katmanlar drawStroke'u sarmalamadan önce
      en içte olalım ki onların eklediği davranış da haleyle birlikte çizilsin. */
   bagla();
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(boot, 900));
   else setTimeout(boot, 900);
 
-  window.proNeon = { opts: () => P, modes: KIPLER, apply: uygula,
-    set: (k) => { P.kip = k; kaydet(); senk(); uygula() } };
+  window.proNeon = { opts: () => P, modes: KIPLER, apply: uygula, panel: popAc,
+    set: (k) => { P.kip = k; kaydet(); senk(); dugmeSenk(); uygula() } };
 })();
