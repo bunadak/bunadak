@@ -494,3 +494,119 @@ dialog.ask-dlg::backdrop{background:rgba(6,9,16,.55)}
 .ask-r .ask-yes:disabled{opacity:.4;cursor:not-allowed}
 
 
+
+/* ===========================================================================
+   ÇEKİM MODLARI — kadraj çerçevesi (pro-capture.js)
+   Katman gövdeye bağlıdır ve pointer-events almaz: hiçbir tıklamayı,
+   çizimi ya da araç kullanımını engellemez. z-index sahnenin (1) üstünde,
+   araç rayı (30) ve üst panelin (40) ALTINDADIR — paneller kadrajın
+   üstünde kalır ve her zaman kullanılabilir.
+   ========================================================================= */
+#capWrap { position: fixed; inset: 0; z-index: 22; pointer-events: none; display: none }
+#capWrap.on { display: block }
+
+/* Karartma: tek eleman, dev bir box-shadow ile DIŞARIYI karartır */
+#capWrap .cap-dim { position: fixed; box-shadow: 0 0 0 100vmax rgba(8, 10, 16, var(--cap-dim, .55)); }
+
+#capWrap .cap-frame { position: fixed; border: 1.5px solid color-mix(in srgb, var(--acc) 85%, transparent);
+  box-shadow: 0 0 0 1px rgba(0,0,0,.35), 0 0 22px -6px color-mix(in srgb, var(--acc) 60%, transparent);
+  border-radius: 2px }
+
+/* köşe işaretleri */
+#capWrap .cap-c { position: absolute; width: 18px; height: 18px; border: 2.5px solid var(--acc); border-radius: 1px }
+#capWrap .cap-c.tl { left: -2px; top: -2px; border-right: none; border-bottom: none }
+#capWrap .cap-c.tr { right: -2px; top: -2px; border-left: none; border-bottom: none }
+#capWrap .cap-c.bl { left: -2px; bottom: -2px; border-right: none; border-top: none }
+#capWrap .cap-c.br { right: -2px; bottom: -2px; border-left: none; border-top: none }
+
+/* üçte bir ızgarası */
+#capWrap .cap-thirds { position: absolute; inset: 0;
+  background:
+    linear-gradient(to right, transparent calc(33.333% - .5px), color-mix(in srgb, var(--acc) 55%, transparent) calc(33.333% - .5px),
+      color-mix(in srgb, var(--acc) 55%, transparent) calc(33.333% + .5px), transparent calc(33.333% + .5px)),
+    linear-gradient(to right, transparent calc(66.666% - .5px), color-mix(in srgb, var(--acc) 55%, transparent) calc(66.666% - .5px),
+      color-mix(in srgb, var(--acc) 55%, transparent) calc(66.666% + .5px), transparent calc(66.666% + .5px)),
+    linear-gradient(to bottom, transparent calc(33.333% - .5px), color-mix(in srgb, var(--acc) 55%, transparent) calc(33.333% - .5px),
+      color-mix(in srgb, var(--acc) 55%, transparent) calc(33.333% + .5px), transparent calc(33.333% + .5px)),
+    linear-gradient(to bottom, transparent calc(66.666% - .5px), color-mix(in srgb, var(--acc) 55%, transparent) calc(66.666% - .5px),
+      color-mix(in srgb, var(--acc) 55%, transparent) calc(66.666% + .5px), transparent calc(66.666% + .5px)) }
+
+/* merkez haçı */
+#capWrap .cap-cross { position: absolute; inset: 0;
+  background:
+    linear-gradient(to right, transparent calc(50% - .5px), color-mix(in srgb, var(--acc) 72%, transparent) calc(50% - .5px),
+      color-mix(in srgb, var(--acc) 72%, transparent) calc(50% + .5px), transparent calc(50% + .5px)),
+    linear-gradient(to bottom, transparent calc(50% - .5px), color-mix(in srgb, var(--acc) 72%, transparent) calc(50% - .5px),
+      color-mix(in srgb, var(--acc) 72%, transparent) calc(50% + .5px), transparent calc(50% + .5px)) }
+
+/* platformun arayüz güvenli alanı */
+#capWrap .cap-safe { position: absolute; border: 1.5px dashed color-mix(in srgb, var(--acc2, #4ADE80) 75%, transparent);
+  border-radius: 3px }
+
+#capWrap .cap-tag { position: fixed; font-size: 11px; font-weight: 800; letter-spacing: .02em;
+  color: var(--acc-ink, #20160A); background: var(--acc); padding: 3px 9px; border-radius: 999px;
+  box-shadow: 0 6px 16px -6px rgba(0,0,0,.6); white-space: nowrap }
+
+/* --- ayar kartları --- */
+.cap-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0 0 12px }
+.cap-card { display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
+  padding: 10px 12px; border-radius: 12px; cursor: pointer; text-align: left;
+  background: var(--p2); border: 1.5px solid var(--line); transition: .15s var(--ease) }
+.cap-card:hover { background: var(--p3); border-color: color-mix(in srgb, var(--acc) 45%, var(--line)) }
+.cap-card.on { border-color: var(--acc); background: color-mix(in srgb, var(--acc) 12%, var(--p2));
+  box-shadow: 0 0 0 1px var(--acc) inset }
+.cap-card .cap-ic { font-size: 16px; line-height: 1.1 }
+.cap-card .cap-n { font-size: 12.5px; font-weight: 800; color: var(--tx) }
+.cap-card .cap-s { font-size: 10.5px; font-weight: 600; color: var(--mut) }
+.cap-chk { display: flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 700; color: var(--mut); cursor: pointer }
+.cap-chk input { accent-color: var(--acc); width: 14px; height: 14px; cursor: pointer }
+.cap-chk:hover { color: var(--tx) }
+@media (max-width: 900px) { .cap-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) } }
+
+/* ===========================================================================
+   RGB IŞIKLANDIRMA (pro-rgb.js)
+   Tamamen görsel: pointer-events yok, sahnenin üstünde (1) ama araç rayı (30)
+   ve üst panelin (40) ALTINDA. Animasyonlar yalnız opacity/filter/transform
+   üzerinde döner — düzen hesabı tetiklemez, çizim hızına dokunmaz.
+   ========================================================================= */
+#rgbWrap { position: fixed; inset: 0; z-index: 21; pointer-events: none;
+  --rgb-1: #FFB454; --rgb-2: #4ADE80; --rgb-a: .55; --rgb-w: 90px; --rgb-t: 9s }
+
+/* Dört kenar ışığı birbirini EZMEZ, ışık gibi TOPLANIR: her gradyan ayrı bir
+   katman ve aralarında 'screen' karışımı var. Üst üste gelen köşeler doğal
+   olarak daha parlak çıkar — gerçek bir ambiyans şeridi gibi. */
+#rgbWrap .rgb-glow { position: absolute; inset: 0; opacity: var(--rgb-a);
+  background:
+    linear-gradient(to right,  var(--rgb-1), transparent var(--rgb-w)),
+    linear-gradient(to left,   var(--rgb-2), transparent var(--rgb-w)),
+    linear-gradient(to bottom, var(--rgb-1), transparent var(--rgb-w)),
+    linear-gradient(to top,    var(--rgb-2), transparent var(--rgb-w));
+  background-blend-mode: screen;
+  mix-blend-mode: plus-lighter;
+  filter: blur(calc(var(--rgb-w) * .16)); will-change: opacity, filter }
+/* Açık temalarda 'plus-lighter' beyaz zeminde kaybolur; orada normal
+   karışım daha doğru okunur. */
+[data-theme="light"] #rgbWrap .rgb-glow,
+[data-theme="paper"] #rgbWrap .rgb-glow { mix-blend-mode: multiply; opacity: calc(var(--rgb-a) * .75) }
+
+/* Kapsam: yalnız çerçeve · paneller de · ikisi */
+#rgbWrap.kapsam-paneller .rgb-glow { mask-image: linear-gradient(to bottom, #000 0 96px, transparent 96px) }
+#rgbWrap.kapsam-ikisi .rgb-glow { mask-image: none }
+
+/* --- kipler --- */
+@keyframes rgbNefes { 0%, 100% { opacity: calc(var(--rgb-a) * .35) } 50% { opacity: var(--rgb-a) } }
+#rgbWrap.kip-nefes .rgb-glow { animation: rgbNefes var(--rgb-t) ease-in-out infinite }
+
+@keyframes rgbDalga { 0% { transform: translateX(-4%) } 50% { transform: translateX(4%) } 100% { transform: translateX(-4%) } }
+#rgbWrap.kip-dalga .rgb-glow { animation: rgbDalga var(--rgb-t) ease-in-out infinite }
+
+@keyframes rgbDon { to { filter: blur(calc(var(--rgb-w) * .22)) hue-rotate(360deg) } }
+#rgbWrap.kip-gokkusagi .rgb-glow { animation: rgbDon var(--rgb-t) linear infinite }
+
+/* Tepkili: çizgi boyunca ışık canlanır, bırakınca yumuşakça yatışır */
+#rgbWrap.kip-tepkili .rgb-glow { opacity: calc(var(--rgb-a) * .3); transition: opacity .45s var(--ease) }
+#rgbWrap.kip-tepkili.vur .rgb-glow { opacity: var(--rgb-a); transition: opacity .12s var(--ease) }
+
+@media (prefers-reduced-motion: reduce) {
+  #rgbWrap .rgb-glow { animation: none !important }
+}
