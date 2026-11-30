@@ -564,54 +564,6 @@ dialog.ask-dlg::backdrop{background:rgba(6,9,16,.55)}
 @media (max-width: 900px) { .cap-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) } }
 
 /* ===========================================================================
-   RGB IŞIKLANDIRMA (pro-rgb.js)
-   Tamamen görsel: pointer-events yok, sahnenin üstünde (1) ama araç rayı (30)
-   ve üst panelin (40) ALTINDA. Animasyonlar yalnız opacity/filter/transform
-   üzerinde döner — düzen hesabı tetiklemez, çizim hızına dokunmaz.
-   ========================================================================= */
-#rgbWrap { position: fixed; inset: 0; z-index: 21; pointer-events: none;
-  --rgb-1: #FFB454; --rgb-2: #4ADE80; --rgb-a: .55; --rgb-w: 90px; --rgb-t: 9s }
-
-/* Dört kenar ışığı birbirini EZMEZ, ışık gibi TOPLANIR: her gradyan ayrı bir
-   katman ve aralarında 'screen' karışımı var. Üst üste gelen köşeler doğal
-   olarak daha parlak çıkar — gerçek bir ambiyans şeridi gibi. */
-#rgbWrap .rgb-glow { position: absolute; inset: 0; opacity: var(--rgb-a);
-  background:
-    linear-gradient(to right,  var(--rgb-1), transparent var(--rgb-w)),
-    linear-gradient(to left,   var(--rgb-2), transparent var(--rgb-w)),
-    linear-gradient(to bottom, var(--rgb-1), transparent var(--rgb-w)),
-    linear-gradient(to top,    var(--rgb-2), transparent var(--rgb-w));
-  background-blend-mode: screen;
-  mix-blend-mode: plus-lighter;
-  filter: blur(calc(var(--rgb-w) * .16)); will-change: opacity, filter }
-/* Açık temalarda 'plus-lighter' beyaz zeminde kaybolur; orada normal
-   karışım daha doğru okunur. */
-[data-theme="light"] #rgbWrap .rgb-glow,
-[data-theme="paper"] #rgbWrap .rgb-glow { mix-blend-mode: multiply; opacity: calc(var(--rgb-a) * .75) }
-
-/* Kapsam: yalnız çerçeve · paneller de · ikisi */
-#rgbWrap.kapsam-paneller .rgb-glow { mask-image: linear-gradient(to bottom, #000 0 96px, transparent 96px) }
-#rgbWrap.kapsam-ikisi .rgb-glow { mask-image: none }
-
-/* --- kipler --- */
-@keyframes rgbNefes { 0%, 100% { opacity: calc(var(--rgb-a) * .35) } 50% { opacity: var(--rgb-a) } }
-#rgbWrap.kip-nefes .rgb-glow { animation: rgbNefes var(--rgb-t) ease-in-out infinite }
-
-@keyframes rgbDalga { 0% { transform: translateX(-4%) } 50% { transform: translateX(4%) } 100% { transform: translateX(-4%) } }
-#rgbWrap.kip-dalga .rgb-glow { animation: rgbDalga var(--rgb-t) ease-in-out infinite }
-
-@keyframes rgbDon { to { filter: blur(calc(var(--rgb-w) * .22)) hue-rotate(360deg) } }
-#rgbWrap.kip-gokkusagi .rgb-glow { animation: rgbDon var(--rgb-t) linear infinite }
-
-/* Tepkili: çizgi boyunca ışık canlanır, bırakınca yumuşakça yatışır */
-#rgbWrap.kip-tepkili .rgb-glow { opacity: calc(var(--rgb-a) * .3); transition: opacity .45s var(--ease) }
-#rgbWrap.kip-tepkili.vur .rgb-glow { opacity: var(--rgb-a); transition: opacity .12s var(--ease) }
-
-@media (prefers-reduced-motion: reduce) {
-  #rgbWrap .rgb-glow { animation: none !important }
-}
-
-/* ===========================================================================
    TEMA STÜDYOSU (pro-studio.js)
    ========================================================================= */
 .st-cols { display: flex; gap: 10px; flex: 0 0 auto }
@@ -692,3 +644,89 @@ dialog.ask-dlg::backdrop{background:rgba(6,9,16,.55)}
   background: transparent; border: 1px dashed color-mix(in srgb, var(--fg, #fff) 22%, transparent);
   color: inherit; opacity: .72; font: inherit; font-size: 11.5px; cursor: pointer }
 #neonPop .np-tum:hover { opacity: 1; background: color-mix(in srgb, var(--fg, #fff) 7%, transparent) }
+
+/* ========================================================================
+   SAYIYA TIKLA, YAZ (pro-num.js)
+   Rozet ve alan aynı ölçülerdedir: tıklayınca üst çubuk oynamaz.
+   ===================================================================== */
+.ctrl .val { cursor: text; transition: background .12s, box-shadow .12s }
+.ctrl .val:hover { background: color-mix(in srgb, var(--acc, #ffb454) 24%, var(--p3)) }
+.ctrl .val:focus-visible { outline: none;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--acc, #ffb454) 70%, transparent) }
+.ctrl .val.duzende { padding: 0; background: transparent; box-shadow: none }
+.ctrl .val-giris {
+  font: inherit; font-size: 10.5px; font-weight: 800; text-align: center;
+  color: var(--tx); background: var(--p1, var(--p3)); border: none;
+  border-radius: 999px; padding: 2px 4px; margin: 0;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--acc, #ffb454) 85%, transparent);
+  -moz-appearance: textfield;
+}
+.ctrl .val-giris:focus { outline: none }
+.ctrl .val-giris::-webkit-outer-spin-button,
+.ctrl .val-giris::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0 }
+
+/* ========================================================================
+   AYARLAR — TEK BİR GÖRSEL DİL
+   ------------------------------------------------------------------------
+   Panelde iki ayrı başlık biçimi vardı: bir kısmı vurgu çubuklu ve cümle
+   düzeninde (.pkx-sec), bir kısmı düz BÜYÜK HARF (.set-sec-t). Aynı
+   sayfada iki dil konuşuluyordu. İkisi de vurgu çubuklu biçime getirildi.
+
+   Form alanları (tema adı, kod, özel ölçü) tarayıcının kendi beyaz
+   kutusuyla çiziliyordu; koyu panelde yama gibi duruyordu. Hepsi panelin
+   yüzey ve kenar değişkenlerine bağlandı.
+   ===================================================================== */
+
+/* --- başlıklar: tek biçim --- */
+.set-main .set-sec-t {
+  display: flex; align-items: center; gap: 9px; flex-wrap: wrap;
+  font-size: 12.5px; font-weight: 800; letter-spacing: .2px;
+  text-transform: none; color: var(--tx); margin: 18px 0 9px;
+}
+.set-main .set-sec-t::before { content: ''; width: 3px; height: 13px; border-radius: 99px;
+  background: var(--acc); flex: none }
+
+/* --- uzun açıklama paragrafları: okunur genişlik, ikincil ton --- */
+.set-main > .d, .set-pane > .d {
+  max-width: 78ch; font-size: 11.5px; line-height: 1.55; color: var(--mut);
+}
+
+/* --- form alanları: panelin dili --- */
+.set-main input[type="text"], .set-main input[type="number"],
+.set-main input[type="search"], .set-main select, .set-main textarea {
+  font: inherit; font-size: 12px; font-weight: 600; color: var(--tx);
+  background: color-mix(in srgb, var(--tx) 7%, transparent);
+  border: 1px solid color-mix(in srgb, var(--tx) 15%, transparent);
+  border-radius: 10px; padding: 7px 10px; outline: none;
+  transition: border-color .13s, background .13s, box-shadow .13s;
+}
+.set-main input[type="text"]::placeholder, .set-main input[type="number"]::placeholder,
+.set-main textarea::placeholder { color: var(--mut); opacity: .75; font-weight: 500 }
+.set-main input[type="text"]:hover, .set-main input[type="number"]:hover,
+.set-main select:hover { border-color: color-mix(in srgb, var(--tx) 26%, transparent) }
+.set-main input[type="text"]:focus, .set-main input[type="number"]:focus,
+.set-main select:focus, .set-main textarea:focus {
+  border-color: var(--acc);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--acc) 22%, transparent);
+  background: color-mix(in srgb, var(--tx) 10%, transparent);
+}
+.set-main input[type="number"] { -moz-appearance: textfield }
+.set-main input[type="number"]::-webkit-outer-spin-button,
+.set-main input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0 }
+
+/* Renk seçiciler de kutulu: tarayıcının çıplak düğmesi yerine. */
+.set-main input[type="color"] {
+  width: 46px; height: 32px; padding: 3px; cursor: pointer;
+  background: color-mix(in srgb, var(--tx) 7%, transparent);
+  border: 1px solid color-mix(in srgb, var(--tx) 15%, transparent);
+  border-radius: 10px;
+}
+.set-main input[type="color"]::-webkit-color-swatch-wrapper { padding: 0 }
+.set-main input[type="color"]::-webkit-color-swatch { border: none; border-radius: 7px }
+.set-main input[type="color"]:hover { border-color: color-mix(in srgb, var(--acc) 55%, transparent) }
+
+/* --- satır başlıklarındaki simge: emoji değil, tek ölçülü bir işaret --- */
+.set-row .t .ikon { display: inline-flex; width: 17px; height: 17px; margin-right: 7px;
+  vertical-align: -3px; color: var(--acc) }
+.set-row .t .ikon svg { width: 100%; height: 100% }
+

@@ -131,7 +131,7 @@ window.toast=toast;
 
 const S={smooth:.45,stab:.22,pressure:true,predict:false,shapeFix:false,snapHl:true,miniBar:true,ring:true,grain:true,leftHanded:false,
   unit:'cm',eraseSplit:false,lasso:false,
-  snapGrid:false,grid:20,guides:true,angleSnap:false,laser:'#FF4D5E',spot:150,
+  snapGrid:false,grid:20,guides:true,angleSnap:false,laser:'#FF4D5E',spot:150,spotDim:100,
   applyDefaults:true,wheelPage:true,
   /* Opsiyonlar — hepsi kapalı başlar */
   smartSnap:false,focusWrite:false,autoZoom:false,livingInk:false,penDNA:false,memCanvas:false,compact:true,edgeScroll:false,cornerUI:false,hideLeft:false,hideTop:false,ultraInk:false,inkQ:1,proPens:false,board:'classic',
@@ -1829,12 +1829,75 @@ function laserLoop(){
   if(laserTrail.length||laserOn)requestAnimationFrame(laserLoop);else laserRunning=false;
 }
 const spot=$('#spot');
+/* PROJEKTÖR — her karede değil, yalnız yarıçap değişince yeniden kurulur.
+   Eskiden moveSpot her pointermove'da #spot'un background'una tam ekran bir
+   radial-gradient METNİ yazıyordu; tarayıcı bunu her karede yeniden
+   ayrıştırıp tüm ekranı rasterliyordu. Ölçüm: kare süresi 16.4 → 27.0 ms,
+   yani ışık tek başına +10.6 ms. Çizerken hissedilen kasma buydu.
+
+   İlk denemem delikten 9999px'lik bir box-shadow çıkarmaktı; ölçünce
+   hiçbir şey kazandırmadığı görüldü (gölgesiz 17.1 ms, gölgeli 27.5 ms).
+   Çünkü sorun gradyan metni değil, deliğin her hareketinde TÜM EKRANI
+   kaplayan karartmanın yeniden boyanmasıydı.
+
+   Çözüm karartmayı parçalamak: dört büyük düz renk dikdörtgeni deliğin
+   solunu, sağını, üstünü ve altını kapatır. Hiçbiri diğeriyle örtüşmez
+   (örtüşse şeffaflık üst üste binip köşelerde koyu bir çerçeve çıkardı).
+   Hepsi sabit boyutludur ve yalnız transform ile taşınır; düz renk
+   katmanının taşınması ekran kartında neredeyse bedavadır. Deliğin
+   kendi kutusu da yumuşak kenarı veren gradyanı taşır. */
+let spotHole=null, spotR=-1, spotKenar=null, spotDimSon=-1;
+/* Karartma rengi. %100'de TAM OPAKTIR ve bu yalnız bir görünüm tercihi
+   değildir: opak bir katmanın altında kalan her şey bileştiricide tamamen
+   elenir, yarı saydam olanın altındaki ise her karede yeniden harmanlanır.
+   Ölçüm (yazılım rasterleyici, 1340x880): ışık kapalı 16.52 ms, %86 saydam
+   26.29 ms, tam opak 16.55 ms. Yani saydamlık kareye ~10 ms ekliyordu;
+   kullanıcının "ışık açılınca kasıyor" dediği şey buydu. */
+function spotRenk(){const a=Math.max(60,Math.min(100,+S.spotDim||100))/100;
+  return a>=1?'rgb(6,9,24)':'rgba(6,9,24,'+a.toFixed(2)+')'}
+const SPOT_UZ=6000;
+function spotKur(){
+  if(!spotHole){
+    spotHole=document.createElement('div');spotHole.id='spotHole';spot.appendChild(spotHole);
+    spotKenar=['L','R','T','B'].map(k=>{const d=document.createElement('div');
+      d.className='spot-k';d.dataset.k=k;spot.appendChild(d);return d});
+  }
+  if(spotR===S.spot&&spotDimSon===S.spotDim)return;
+  spotR=S.spot; spotDimSon=S.spotDim;
+  const h=S.spot+26, d=h*2;
+  spotHole.style.width=spotHole.style.height=d+'px';
+  spotHole.style.background='radial-gradient(circle closest-side, transparent 0, transparent '+
+    (100*(S.spot-2)/h).toFixed(2)+'%, '+spotRenk()+' 100%)';
+  const [L,R,T,B]=spotKenar;
+  for(const k of spotKenar)k.style.background=spotRenk();
+  L.style.width=R.style.width=SPOT_UZ+'px'; L.style.height=R.style.height=(SPOT_UZ*2+d)+'px';
+  T.style.height=B.style.height=SPOT_UZ+'px'; T.style.width=B.style.width=d+'px';
+}
+function spotTasi(x,y){
+  if(!spotHole)return;
+  const h=spotR+26, X=Math.round(x), Y=Math.round(y), tr=(a,b)=>'translate3d('+a+'px,'+b+'px,0)';
+  spotHole.style.transform=tr(X-h,Y-h);
+  const [L,R,T,B]=spotKenar;
+  L.style.transform=tr(X-h-SPOT_UZ, Y-h-SPOT_UZ);
+  R.style.transform=tr(X+h,          Y-h-SPOT_UZ);
+  T.style.transform=tr(X-h,          Y-h-SPOT_UZ);
+  B.style.transform=tr(X-h,          Y+h);
+}
+/* Kalem saniyede 120–240 olay üretir, ekran 60 kare gösterir. Işık her
+   olayda güncellenince ekranın göremeyeceği 2–3 kat fazla iş yapılıyordu.
+   Artık son konum saklanır ve kareye yalnız BİR kez uygulanır. */
+let spotBek=0, spotX=0, spotY=0;
+function spotUygula(){spotBek=0;spotKur();spotTasi(spotX,spotY)}
 function moveSpot(e){const r=stageRect||(stageRect=stage.getBoundingClientRect());
-  spot.style.background=`radial-gradient(circle ${S.spot}px at ${e.clientX-r.left}px ${e.clientY-r.top}px, transparent 0, transparent ${S.spot-2}px, rgba(6,9,24,.86) ${S.spot+26}px)`}
+  spotX=e.clientX-r.left; spotY=e.clientY-r.top;
+  if(!spotBek)spotBek=requestAnimationFrame(spotUygula)}
 function toggleSpot(on){spotOn=on??!spotOn;spot.style.display=spotOn?'block':'none';
-  if(spotOn){const r=stage.getBoundingClientRect();spot.style.background=`radial-gradient(circle ${S.spot}px at ${r.width/2}px ${r.height/2}px, transparent 0, transparent ${S.spot-2}px, rgba(6,9,24,.86) ${S.spot+26}px)`}
+  if(spotOn){const r=stage.getBoundingClientRect();spotKur();spotTasi(r.width/2,r.height/2)}
   markRail()}
-stage.addEventListener('pointermove',e=>{if(spotOn)moveSpot(e);if(presenting)armFade()});
+/* moveSpot yukarıdaki ana pointermove dalında zaten çağrılıyor; burada
+   ikinci kez çağırmak aynı işi iki katına çıkarıyordu. Yalnız araç spot
+   DEĞİLKEN (sunum sırasında kalemle çizerken) gerekir. */
+stage.addEventListener('pointermove',e=>{if(spotOn&&tool!=='spot')moveSpot(e);if(presenting)armFade()});
 
 /* tekerlek: normalde kaydır · Ctrl ile yakınlaş · sunumda sayfa çevir */
 let wheelAcc=0,wheelLock=0;
@@ -2175,8 +2238,8 @@ const ICON={
  select:{w:'M7 4.6 17.2 22.4l2.2-7.4 7.4-2.2z',aD:'M23.5 20v7M20 23.5h7'},
  pan:{w:'M24 14.7V8a2.7 2.7 0 0 0-5.3 0v6.7m0-4.7V5.3a2.7 2.7 0 0 0-5.3 0v9.4M13.3 14V8a2.7 2.7 0 0 0-5.3 0v10.7M24 10.7a2.7 2.7 0 1 1 5.3 0v8a10.7 10.7 0 0 1-10.7 10.7h-2.7c-3.7 0-6-1.1-8-3.1l-4.8-4.8a2.7 2.7 0 0 1 3.8-3.8l3.4 3.4'},
  smart:{w:'M5 27 L11.05 23.99 L23.96 11.08 A2.15 2.15 0 0 1 20.92 8.04 L8.01 20.95 Z M8.01 20.95 L11.05 23.99',aF:'M21.56 1.91 L22.54 3.38 L24.01 4.36 L22.54 5.34 L21.56 6.81 L20.58 5.34 L19.11 4.36 L20.58 3.38 Z M17.24 4.92 L17.78 5.73 L18.59 6.27 L17.78 6.81 L17.24 7.62 L16.7 6.81 L15.89 6.27 L16.7 5.73 Z'},
- ball:{w:'M4.48 26.48 L5.52 27.52 L10.27 25.48 L26.72 9.03 A2.65 2.65 0 0 1 22.97 5.28 L6.52 21.73 Z M26.72 8.82 L27.78 10.3 L23.25 14.83 M9.7 18.55 L13.45 22.3',aF2:'M4.24 26.61a1.15 1.15 0 1 0 2.3 0a1.15 1.15 0 1 0 -2.3 0'},
- fountain:{w:'M5 27 L10.62 26.26 L13.66 22.09 L9.91 18.34 L5.74 21.38 Z M13.41 21.84 L26.72 8.54 A2.3 2.3 0 0 1 23.46 5.28 L10.16 18.59',aD:'M5.78 26.22 L9.31 22.69',aD2:'M9.12 21.98a0.9 0.9 0 1 0 1.8 0a0.9 0.9 0 1 0 -1.8 0'},
+ ball:{w:'M12.3 7.2a3.7 3.7 0 0 1 7.4 0 V18.6 h-7.4 Z M12.3 14.4 h7.4 M12.5 18.6 L16 25.3 L19.5 18.6',aF2:'M14.55 26.75a1.45 1.45 0 1 0 2.9 0a1.45 1.45 0 1 0 -2.9 0'},
+ fountain:{w:'M5 27 L10.62 26.26 L13.66 22.09 L9.91 18.34 L5.74 21.38 Z M13.41 21.84 L26.72 8.54 A2.3 2.3 0 0 1 23.46 5.28 L10.16 18.59 M18.6 13.4 L21.9 16.7',aD:'M5.78 26.22 L9.31 22.69',aD2:'M9.12 21.98a0.9 0.9 0 1 0 1.8 0a0.9 0.9 0 1 0 -1.8 0'},
  pencil:{w:'M5 27 L12.07 23.61 L28.63 7.05 L24.95 3.37 L8.39 19.93 Z M8.39 19.93 L12.07 23.61 M21.84 6.48 L25.52 10.16',aF:'M5 27 L6.24 23.85 L8.15 25.76 Z'},
  hl:{w:'M2.28 24.28 L10.2 27.25 L29.51 7.93 L24.07 2.49 Z M20.32 6.24 L25.76 11.68',aD:'M7.51 19.05 L14.23 23.22'},
  eraser:{w:'m9.6 25.6-4.2-4.2a2.4 2.4 0 0 1 0-3.4l9.6-9.6a2.4 2.4 0 0 1 3.4 0l5.6 5.6a2.4 2.4 0 0 1 0 3.4l-7.8 8.2zM8.4 16.8l8.8 8.8',aD:'M17.5 28.4h9.5'},
@@ -3498,6 +3561,10 @@ bindT('#sApplyDef','applyDefaults');bindT('#sWheelPage','wheelPage');
 
 bindR('#sGrid','grid',1,()=>{$('#sGridOut').textContent=S.grid+' px';redraw()});
 bindR('#sSpot','spot',1,()=>$('#sSpotOut').textContent=S.spot+' px · sunumda fare tekeriyle de ayarlanır');
+bindR('#sSpotDim','spotDim',1,()=>{spotR=-1;if(spotOn)spotKur();
+  $('#sSpotDimOut').textContent=S.spotDim>=100
+    ? '%100 — dışarısı tamamen kapalı; en akıcı seçenek'
+    : '%'+S.spotDim+' — dışarısı hafifçe görünür; akıcılık için %100 seç'});
 $('#sLaser').addEventListener('input',e=>S.laser=e.target.value);
 /* Tema kimlikleri NÖTRDÜR. Önceki sürümlerde iç kimlikler ve README, tanınmış
    marka adlarını taşıyordu; ticari dağıtımda bu doğrudan marka hakkı ihlali

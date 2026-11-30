@@ -54,6 +54,14 @@
       'Işıklı mürekkep kapalı': ['Glowing ink off', 'Leuchtende Tinte aus',
         'Encre lumineuse désactivée', 'Tinta luminosa desactivada'],
 
+      /* Sayıya tıkla, yaz */
+      'Tıkla ve değeri yaz': ['Click to type a value', 'Klicken und Wert eingeben',
+        'Cliquez pour saisir une valeur', 'Haz clic para escribir un valor'],
+
+      /* Spot ışığı karartması */
+      'Spot ışığı karartması': ['Spotlight dimming', 'Abdunkelung des Spotlights',
+        'Assombrissement du projecteur', 'Oscurecimiento del foco'],
+
       /* Üst çubuk düğmesi ve hızlı panel */
       'çizginin kendisi ışır': ['the stroke itself glows', 'der Strich selbst leuchtet',
         'le trait lui-même brille', 'el trazo mismo brilla'],
@@ -68,19 +76,6 @@
         '🎥 Ocultar guías al dibujar'],
       'Kenar çizgisi': ['Frame outline', 'Rahmenlinie', 'Contour du cadre', 'Borde del encuadre'],
 
-      /* --------------------------------------------------- ÇEVRE IŞIĞI */
-      'Çevre Işığı (RGB)': ['Ambient Light (RGB)', 'Umgebungslicht (RGB)',
-        'Lumière d’ambiance (RVB)', 'Luz ambiental (RGB)'],
-      'ekranın kenarında ambiyans — çizgiye dokunmaz': [
-        'ambience at the screen edge — it never touches the stroke',
-        'Ambiente am Bildschirmrand — der Strich bleibt unberührt',
-        'ambiance au bord de l’écran — sans toucher au trait',
-        'ambiente en el borde de la pantalla — no toca el trazo'],
-      'Çizgilerin kendisi ışısın istiyorsan aradığın yer burası değil: Kalem Ayarları › Işıklı Mürekkep. Oradaki efektler mürekkebe işler ve PNG/PDF çıktılarına da yansır; bu bölüm yalnız ekran kenarını boyar.': [
-        'If you want the strokes themselves to glow, this is not the place: look under Pen Settings › Glowing Ink. Those effects go into the ink itself and carry into PNG and PDF exports; this section only paints the screen edge.',
-        'Wenn die Striche selbst leuchten sollen, bist du hier falsch: schau unter Stift-Einstellungen › Leuchtende Tinte. Jene Effekte gehen in die Tinte selbst und landen auch in PNG- und PDF-Exporten; dieser Abschnitt färbt nur den Bildschirmrand.',
-        'Si vous voulez que les traits eux-mêmes brillent, ce n’est pas ici : voyez Réglages du stylo › Encre lumineuse. Ces effets entrent dans l’encre même et se retrouvent à l’export PNG et PDF ; cette section ne colore que le bord de l’écran.',
-        'Si quieres que los trazos mismos brillen, no es aquí: mira en Ajustes del lápiz › Tinta luminosa. Esos efectos entran en la tinta misma y se reflejan en las exportaciones PNG y PDF; esta sección solo pinta el borde de la pantalla.'],
     });
 
     Object.assign(DEL, {
@@ -113,6 +108,16 @@
       [/^%(\d+) — renk çemberindeki dönüş hızı$/,
         ['$1 % — speed around the colour wheel', '$1 % — Tempo auf dem Farbkreis',
           '$1 % — vitesse sur la roue chromatique', '$1 % — velocidad en la rueda de color']],
+      [/^%(\d+) — dışarısı hafifçe görünür; akıcılık için %100 seç$/,
+        ['$1 % — the outside shows faintly; choose 100 % for the smoothest drawing',
+          '$1 % — außen schimmert es durch; für flüssigstes Zeichnen 100 % wählen',
+          '$1 % — l’extérieur transparaît ; choisissez 100 % pour la plus grande fluidité',
+          '$1 % — el exterior se ve levemente; elige 100 % para la mayor fluidez']],
+      [/^%100 — dışarısı tamamen kapalı; en akıcı seçenek$/,
+        ['100 % — the outside is fully covered; the smoothest option',
+          '100 % — außen vollständig abgedeckt; die flüssigste Option',
+          '100 % — l’extérieur est entièrement couvert ; l’option la plus fluide',
+          '100 % — el exterior queda totalmente cubierto; la opción más fluida']],
       [/^Işıklı Mürekkep — (.+) \(Ctrl\+L\)$/,
         ['Glowing Ink — $1 (Ctrl+L)', 'Leuchtende Tinte — $1 (Strg+L)',
           'Encre lumineuse — $1 (Ctrl+L)', 'Tinta luminosa — $1 (Ctrl+L)']],

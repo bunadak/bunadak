@@ -21,7 +21,11 @@
 
   var KEY = "notis_cursor_opts";
   var DEF = {
-    fig: "off",        // off·pen·fountain·brush·pencil·marker·fine·chalk·stylus·cross
+    fig: "fine",       // off·pen·fountain·brush·pencil·marker·fine·chalk·stylus·cross
+                       /* Fabrika ayarı artık "İnce Uç": çizim aracındayken
+                          fare oku görmek bir çizim uygulamasında yanlıştı.
+                          İnce uç, tuvali kapatmayan en küçük figürdür ve
+                          uç halkasıyla birlikte gerçek kalınlığı gösterir. */
     size: 32,          // 18–64 px
     follow: true,      // kalem rengini izle
     outline: true,     // koyu zeminde görünürlük kontürü
@@ -202,6 +206,18 @@
   }
 
   /* Uç halkası: kalemin gerçek kalınlığı — temas noktası şüpheye yer bırakmaz */
+  /* Işıklı Mürekkep kipinin rengi. Kip kapalıysa boş döner ve imleç
+     bugüne kadar nasıl görünüyorsa aynen öyle görünür. */
+  function glowColor() {
+    try {
+      var o = window.proNeon && window.proNeon.opts();
+      if (!o || o.kip === "off" || o.kip === "kapali") return "";
+      if (o.kip === "akis" || o.kip === "canli") return "#58E6FF";
+      if (o.kip === "kromatik") return "#FF1E8E";
+      return inkColor();
+    } catch (_) { return ""; }
+  }
+
   function ringSVG(fig, edge, ink) {
     if (!P.ring) return "";
     var t = (fig === "cross") ? { x: 16, y: 16 } : TIP;
@@ -211,7 +227,12 @@
                (typeof view !== "undefined" && view ? view.s : 1);
       r = Math.max(2, Math.min(11, px / 2 + 1.6));      // 32'lik kutuda uç yarıçapı
     } catch (_) {}
-    return '<circle cx="' + t.x + '" cy="' + t.y + '" r="' + r.toFixed(1) + '" fill="none" stroke="' +
+    var g = glowColor(), halo = "";
+    if (g) halo = '<circle cx="' + t.x + '" cy="' + t.y + '" r="' + (r + 2.4).toFixed(1) +
+      '" fill="none" stroke="' + g + '" stroke-width="3.4" opacity=".34"/>' +
+      '<circle cx="' + t.x + '" cy="' + t.y + '" r="' + (r + 1.1).toFixed(1) +
+      '" fill="none" stroke="' + g + '" stroke-width="1.6" opacity=".6"/>';
+    return halo + '<circle cx="' + t.x + '" cy="' + t.y + '" r="' + r.toFixed(1) + '" fill="none" stroke="' +
       edge + '" stroke-width="2.2" opacity=".9"/>' +
       '<circle cx="' + t.x + '" cy="' + t.y + '" r="' + r.toFixed(1) + '" fill="none" stroke="' +
       ink + '" stroke-width="1.1" opacity=".95"/>';
@@ -272,7 +293,7 @@
         document.documentElement.style.removeProperty("--pro-cur");
         return;
       }
-      var k = [fig, P.size, P.follow ? inkColor() : "", P.outline, P.ring,
+      var k = [fig, P.size, P.follow ? inkColor() : "", P.outline, P.ring, glowColor(),
         (P.ring && typeof penSize !== "undefined") ? penSize : 0,
         (P.ring && typeof view !== "undefined" && view) ? Math.round(view.s * 20) : 0].join("|");
       if (k === lastKey) return;

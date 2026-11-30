@@ -203,10 +203,10 @@
     const b = document.createElement('button');
     b.className = 'tbtn'; b.id = 'presentBtn';
     b.title = 'Sunum Modu — tam ekran, arayüz gizlenir, lazer hazır (F5)';
-    b.innerHTML = '<svg width="17" height="17" viewBox="0 0 32 32" fill="none">' +
-      '<path d="M4 5.3h24a1.3 1.3 0 0 1 1.3 1.4v12a1.3 1.3 0 0 1-1.3 1.3H4a1.3 1.3 0 0 1-1.3-1.3v-12A1.3 1.3 0 0 1 4 5.3z" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round"/>' +
-      '<path d="M16 20v6.7M10.7 26.7h10.6" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/>' +
-      '<path d="m13.6 9.6 6.8 3.4-6.8 3.4z" fill="var(--ic-acc)" stroke="var(--ic-acc)" stroke-width="2" stroke-linejoin="round"/></svg>';
+    b.innerHTML = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" ' +
+      'stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+      '<rect x="2.5" y="3.5" width="19" height="17" rx="3"/>' +
+      '<path d="m10 9 5.4 3-5.4 3z" fill="var(--ic-acc)" stroke="var(--ic-acc)" stroke-width="2.1"/></svg>';
     b.addEventListener('click', () => enterPresent());
     const slide = $i('slideBtn');
     if (slide) slide.before(b); else right.appendChild(b);

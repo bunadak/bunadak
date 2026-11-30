@@ -278,10 +278,19 @@
      değiştirmek için ayar penceresini açıp aşağı kaydırmak gerekiyordu.
      Düğme renk tekerleğinin yanına girer, çünkü mürekkep efekti renge
      aittir — kalınlık ve opaklıkla aynı aileden. Kısayol: Ctrl+L. */
-  const SIM = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" ' +
+  /* Simge: ışıyan bir uçtan çıkan çizgi. İlk denemem tek bir yay üstüne
+     kalın yarı saydam bir kopyasıydı; 17 px'te iki yay birbirine yapışıp
+     kalın bir "^" gibi görünüyordu. Şimdi hale ile çizgi ayrı ayrı okunuyor:
+     yumuşak hale altta, ince çizgi üstte, uçta parlak bir çekirdek ve üç
+     kısa ışın. Çekirdek vurgu rengini alır — düğme yandığında kip rengiyle
+     birlikte değişir. */
+  const SIM = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" ' +
     'stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">' +
-    '<path d="M3 16c3.6 0 4.4-8 8-8s4.4 8 10 8" stroke-width="5.2" opacity=".22"/>' +
-    '<path d="M3 16c3.6 0 4.4-8 8-8s4.4 8 10 8" stroke-width="2.2"/></svg>';
+    '<path d="M3.2 18.4c2.6 0 3.1-5.1 5.6-7.6" stroke-width="5" opacity=".2"/>' +
+    '<path d="M3.2 18.4c2.6 0 3.1-5.1 5.6-7.6" stroke-width="2"/>' +
+    '<circle cx="15" cy="9" r="3.3" stroke-width="2" stroke="var(--ic-acc, currentColor)"/>' +
+    '<path d="M15 2.6v1.8M15 13.6v1.8M21.4 9h-1.8M10.4 9H8.6" stroke-width="1.9" ' +
+    'stroke="var(--ic-acc, currentColor)" opacity=".85"/></svg>';
 
   let pop = null;
 
