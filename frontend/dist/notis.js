@@ -3522,7 +3522,8 @@ function applyLeftHanded(on){
   document.body.style.gridTemplateColumns=on?('1fr '+(S.compact?'46px':'58px')+' auto'):'';resize();
 }
 $('#sLeft').addEventListener('change',e=>{S.leftHanded=e.target.checked;applyLeftHanded(S.leftHanded);saveOpts()});
-$('#sCorner').addEventListener('change',e=>{S.cornerUI=e.target.checked;$('#corner').style.display=S.cornerUI?'flex':'none';if(typeof saveOpts==='function')saveOpts()});
+/* "Köşe kontrollerini göster" anahtarı kaldırıldı; köşe kontrolleri
+   fabrika ayarındaki gibi gizli kalır. */
 bindT('#sMini','miniBar');bindT('#sRing','ring');
 $('#sGrain').addEventListener('change',e=>{S.grain=e.target.checked;document.body.classList.toggle('nograin',!S.grain);saveOpts()});
 /* ÖLÇÜ BİRİMİ AYARI
@@ -3753,7 +3754,7 @@ window.addEventListener('keydown',e=>{
     if(presenting)exitPresent();
     else if(scratch)exitScratch();
     else{if(tool==='solve')setTool('smart');selection=[];lineDraft=null;compassDraft=null;solveDraft=null;redraw();drawOverlay()}}
-  if(k==='?')openSettings('opts');
+  if(k==='?')openSettings('keys');   // kısayollar Klavye sekmesinde
 });
 window.addEventListener('keyup',e=>{if(e.code==='Space'){spaceHeld=false;stage.style.cursor=tool==='pan'?'grab':'default'}});
 
@@ -4039,7 +4040,20 @@ function rightRelease(e){
 }
 const RING_STAY=k=>k!=='root';                 // alt çarklar bırakınca kapanmaz
 stage.addEventListener('contextmenu',e=>e.preventDefault());
-window.addEventListener('pointermove',e=>{if(ringOpen&&RING_STAY(ringMode))ringMove(e)},{capture:true});
+/* HALKA AÇIKKEN OLAYLAR SAHNEYE ULAŞMAZ
+   #gring gövdenin doğrudan çocuğudur ve sahnenin ÜSTÜNDE durur. Halka
+   açılınca imleç halkanın kendi diliminin üstünde kalır; pointerup yalnız
+   #stage'e bağlı olduğu için bırakma olayı hiç ulaşmıyor, rightRelease
+   çalışmıyor ve seçilen dilim UYGULANMIYORDU — halka açılıyor, ışıyor,
+   ama hiçbir şey olmuyordu. Hareket ve bırakma artık pencere düzeyinde,
+   yakalama evresinde dinlenir; sahnedeki eski yol da duruyor ve
+   rightRelease ilk çağrıda durumu sıfırladığı için ikinci çağrı
+   zararsızdır. */
+window.addEventListener('pointermove',e=>{
+  if(ringOpen&&(rightState||RING_STAY(ringMode)))ringMove(e);
+},{capture:true});
+window.addEventListener('pointerup',e=>{if(rightState)rightRelease(e)},{capture:true});
+window.addEventListener('pointercancel',e=>{if(rightState)rightRelease(e)},{capture:true});
 window.addEventListener('pointerdown',e=>{
   if(ringOpen&&RING_STAY(ringMode)){
     e.preventDefault();e.stopPropagation();
@@ -4093,7 +4107,7 @@ function PAL_CMDS(){return[
  {t:'Paneli aç/kapat — Sayfalar · Katmanlar',sec:'Eylem',fn:()=>$('#sideBtn').click()},
  {t:'Önceki kaleme dön',k:'X',sec:'Eylem',fn:swapPen},
  {t:'Ayarlar',sec:'Eylem',fn:()=>openSettings()},
- {t:'Klavye kısayolları',k:'?',sec:'Eylem',fn:()=>openSettings('opts')},
+ {t:'Klavye kısayolları',k:'?',sec:'Eylem',fn:()=>openSettings('keys')},
  {t:'Şekiller & Semboller',k:(KEYMAP.shapes||'').toUpperCase(),sec:'Araç',fn:()=>toggleShapePop()},
  {t:'Seçim aracı',k:(KEYMAP.select||'').toUpperCase(),sec:'Araç',fn:()=>setTool('select')},
  {t:'Akıllı kalem',k:(KEYMAP.smart||'').toUpperCase(),sec:'Araç',fn:()=>setTool('smart')},
@@ -4402,8 +4416,21 @@ function loadOpts(){try{const o=JSON.parse(localStorage.getItem('notis_opts')||'
   if(o.theme)document.documentElement.dataset.theme=normTheme(o.theme);               // tema (eski marka kimlikleri eşlenir)
   if(o.esD===2)S.edgeScroll=!!o.edgeScroll;   // yalnız yeni sürümde kaydedilen tercihi uygula (eski v19'un istem dışı 'açık' kaydı yok sayılır)
   if(o.DEF&&o.DEFV===DEFV)Object.assign(DEF,o.DEF);
-  if(o.CP&&o.CPV===CPV)o.CP.forEach((c,i)=>{if(CPENS[i])Object.assign(CPENS[i],c)})}catch{}}
-for(const[id,key]of Object.entries(OPTKEYS)){$('#'+id).addEventListener('change',e=>{
+  if(o.CP&&o.CPV===CPV)o.CP.forEach((c,i)=>{if(CPENS[i])Object.assign(CPENS[i],c)})
+  /* KALDIRILAN ÖZELLİKLER — EN SONDA kapalıya sabitlenir
+     Odaklı yazım, köşe kontrolleri, akıllı snap, otomatik odak zoom, Living
+     Ink, Pen DNA, kenar oto-kaydırma, Pro Kalem Modu ve Memory Canvas
+     arayüzden kaldırıldı. Daha önce açılmış olabilecekleri için kayıttan
+     gelen değerleri yok sayıyoruz: görünmeyen bir anahtarın arkada çalışması,
+     açıklanamayan davranışın en sık sebebidir. Bu satır bütün geri
+     yüklemelerden SONRA gelmeli, yoksa aşağıdaki eski kayıtlar üzerine yazar. */
+  for(const k of['focusWrite','cornerUI','smartSnap','autoZoom','livingInk',
+                 'penDNA','edgeScroll','proPens','memCanvas'])S[k]=false;
+  }catch{}}
+for(const[id,key]of Object.entries(OPTKEYS)){
+  /* Kaldırılan opsiyonların elemanı artık yok; bağlama atlanır. */
+  const _n=$('#'+id); if(!_n)continue;
+  _n.addEventListener('change',e=>{
   S[key]=e.target.checked;saveOpts();redraw();
   if(key==='focusWrite'&&!S.focusWrite){clearTimeout(fwT);document.body.classList.remove('fwrite')}
   if(key==='autoZoom'&&!S.autoZoom)azCancel();
@@ -4411,10 +4438,10 @@ for(const[id,key]of Object.entries(OPTKEYS)){$('#'+id).addEventListener('change'
   if(key==='penDNA'&&S.penDNA)dnaApply(true);
 })}
 function syncOptsUI(){
-  for(const[id,key]of Object.entries(OPTKEYS))$('#'+id).checked=!!S[key];
+  for(const[id,key]of Object.entries(OPTKEYS)){const n=$('#'+id);if(n)n.checked=!!S[key]}
   {const l=$('#sLeft');if(l){l.checked=!!S.leftHanded;applyLeftHanded(!!S.leftHanded)}}
-  $('#sCompact').checked=!!S.compact;
-  $('#sCorner').checked=!!S.cornerUI;$('#corner').style.display=S.cornerUI?'flex':'none';
+  {const c=$('#sCompact');if(c)c.checked=!!S.compact}
+  {const c=$('#corner');if(c)c.style.display=S.cornerUI?'flex':'none';}
   $('#dColor').value=S.defColor||'#111827';
   $('#dOp').value=Math.round((S.defOp??1)*100);$('#dOpOut').textContent='%'+Math.round((S.defOp??1)*100);
   for(const[k,id]of Object.entries(DEFIDS))$(id).value=DEF[k];
@@ -4657,12 +4684,10 @@ if(pkCvEl){
 /* --- pane başlıkları --- */
 const PANE_META={
  pens:['Kalem Ayarları','Kalınlık, renk, opaklık ve basınç — her kalem için ayrı.'],
- draw:['Çizim','Sabitleme, yumuşatma, otomatik şekil ve hizalama kılavuzları.'],
- ui:['Çalışma Alanı','Tema, tahta zemini, düzen, odak modu ve sunum.'],
+ draw:['Çizim','Sabitleme, yumuşatma, hizalama, tahta zemini ve çizgi kalitesi.'],
  storage:['PDF ve Kayıt','Otomatik kayıt, kütüphane, dışa aktarma ve yedekleme.'],
  keys:['Klavye ve Kısayollar','Tuş atamaları ve sabit kombinasyonlar — tıkla, yeni tuşa bas.'],
- opts:['Gelişmiş','Performans, çizgi netliği ve uzman seçenekleri.'],
- app:['Uygulama Ayarları','Arayüz dili, bildirimler ve sürüm bilgisi.']};
+ app:['Uygulama Ayarları','Dil, tema, düzen, karanlık mod, imleç, sunum ve bildirimler.']};
 function updPaneHead(s){const m=PANE_META[s];if(!m)return;
   $('#paneT').textContent=m[0];$('#paneD').textContent=m[1];
   const t=$$('.set-tab').find(x=>x.dataset.s===s);
@@ -5288,8 +5313,7 @@ function syncInkQ(){const el=$('#sInkQSeg');if(!el)return;
   $$('#sInkQSeg button').forEach((b,i)=>b.classList.toggle('on',i===(S.inkQ??1)))}
 $$('#sInkQSeg button').forEach((b,i)=>b.addEventListener('click',()=>{
   S.inkQ=i;S.ultraInk=(i===2);saveOpts();syncInkQ();applyDPR();toast(INKQ_LBL[i])}));
-$('#oProPens').addEventListener('change',e=>{S.proPens=e.target.checked;saveOpts();redraw();
-  toast(S.proPens?'Pro Kalem Modu AÇIK ✒️':'Pro Kalem Modu kapalı')});
+/* Pro Kalem Modu anahtarı kaldırıldı. */
 /* Panelleri geri getiren yüzen düğme kaldırıldı — işlev klavyeye taşındı
    (Ayarlar › Kısayollar › 'Panel gizle döngüsü', varsayılan F9). */
 {const ur=$('#uiRestore');if(ur)ur.addEventListener('click',()=>{S.hideLeft=S.hideTop=false;saveOpts();applyPanels(true)});}

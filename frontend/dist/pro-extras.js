@@ -46,8 +46,13 @@
 
   /* ------------------------------------------------------------- UYGULAYICI */
   function applyAll() {
-    applyGlass(); applyStream(); applyAccent(); applyWarm(); applyPalette();
-    applyOled(); applyCine(); applyVignette();
+    /* Yayın Modu ve Sinema Vinyeti kaldırıldı: anahtarları arayüzden
+       çıkarıldığı gibi, daha önce açık bırakılmış kayıtlar da yok sayılır —
+       görünmeyen bir ayarın arkada çalışması kabul edilemez. */
+    PS.stream = false; PS.vignette = false; save();
+    document.body.classList.remove("pro-stream", "pro-vignette");
+    applyGlass(); applyAccent(); applyWarm(); applyPalette();
+    applyOled(); applyCine();
     applyEngine(); applyAutoNight();
   }
   /* 🖥️ OLED Ultra Görüntü — uygulama geneli premium netlik:
@@ -63,11 +68,7 @@
     document.body.classList.toggle("pro-cine2", PS.cine === "2");
   }
   /* 🎬 Sinema Vinyeti — kayıtlara derinlik katan kenar karartması (tuvale çizilmez) */
-  function applyVignette() {
-    document.body.classList.toggle("pro-vignette", !!PS.vignette);
-  }
   function applyGlass() { root().style.setProperty("--glass", (PS.glass | 0) + "px"); }
-  function applyStream() { document.body.classList.toggle("pro-stream", !!PS.stream); }
   function applyWarm() {
     var v = PS.warm | 0;
     root().style.setProperty("--pro-warm",
@@ -166,47 +167,49 @@
   }
 
   function build() {
-    var ui = document.getElementById("sp-ui");
+    /* Bölümler artık Uygulama Ayarları panelinde. #appTail, Bildirimler'in
+       hemen öncesindeki çapa: katmanların eklediği bölümler oraya girer,
+       böylece Bildirimler ve Sürüm her zaman en altta kalır. */
+    var ui = document.getElementById("sp-app");
     var draw = document.getElementById("sp-draw");
     if (!ui || !draw || ui.dataset.proExtras) return;
     ui.dataset.proExtras = "1";
+    var kuyruk = document.getElementById("appTail");
+    function ekle(el) {
+      if (kuyruk && kuyruk.parentNode) kuyruk.parentNode.insertBefore(el, kuyruk);
+      else ekle(el);
+    }
 
     /* ---------------- ARAYÜZ ---------------- */
-    ui.appendChild(sec("Pro Arayüz"));
-    ui.appendChild(rowToggle("oAutoNight", "🌗 Otomatik Gece Modu",
+    ekle(sec("Görünüm İnceliği"));
+    ekle(rowToggle("oAutoNight", "🌗 Otomatik Gece Modu",
       "Akşam 19:00–07:00 arası koyu temaya, gündüz aydınlığa kendiliğinden geçer.",
       PS.autoNight, function (v) { PS.autoNight = v; applyAutoNight(); note(v ? "Otomatik gece modu açık 🌗" : "Otomatik gece modu kapalı"); }));
-    ui.appendChild(rowSeg("oGlass", "🫧 Cam Efekti Yoğunluğu",
+    ekle(rowSeg("oGlass", "🫧 Cam Efekti Yoğunluğu",
       "Panellerin arkasındaki buzlu cam bulanıklığı.",
       [["0", "Kapalı"], ["8", "Hafif"], ["18", "Normal"], ["30", "Yoğun"]], String(PS.glass),
       function (v) { PS.glass = +v; applyGlass(); }));
-    ui.appendChild(rowToggle("oStream", "📺 Yayın Modu",
-      "Video kaydı için: kenarlar belirginleşir, yazılar netleşir, arayüz ekranda daha okunur olur.",
-      PS.stream, function (v) { PS.stream = v; applyStream(); note(v ? "Yayın modu açık 📺" : "Yayın modu kapalı"); }));
-    ui.appendChild(rowToggle("oOled", "🖥️ OLED Ultra Görüntü",
+    ekle(rowToggle("oOled", "🖥️ OLED Ultra Görüntü",
       "Uygulamanın TAMAMI premium ekran hissine geçer: tuval kalıcı olarak en az 2× süper-örneklenir (4K his — çizimler, tahta ve arayüz yakınlaştırmada asla piksellenmez), koyu temalarda zemin gerçek OLED siyahına iner, metinler keskinleşir, renkler derinleşir. Bu opsiyon AÇIKKEN içe aktarılan PDF'ler 4K dokuya kadar yüksek çözünürlükte işlenir. YouTube kayıtları için birebir.",
       PS.oled, function (v) {
         PS.oled = v; applyOled(); applyEngine();
         note(v ? "OLED Ultra Görüntü açık 🖥️ — 4K his aktif" : "OLED Ultra Görüntü kapalı");
       }));
-    ui.appendChild(rowSeg("oCine", "✨ Sinematik Geçişler",
+    ekle(rowSeg("oCine", "✨ Sinematik Geçişler",
       "Panel, diyalog ve araçların açılış-kapanışına yumuşak, yaylı premium animasyonlar katar. 'Zarif' incecik hissettirir; 'Belirgin' video anlatımlarında göze görünür şıklık verir.",
       [["0", "Kapalı"], ["1", "Zarif"], ["2", "Belirgin"]], PS.cine,
       function (v) { PS.cine = v; applyCine(); }));
-    ui.appendChild(rowToggle("oVignette", "🎬 Sinema Vinyeti",
-      "Ekranın kenarlarına çok hafif bir karartma ekler — göz merkeze odaklanır, kayıtlar sinema karesi gibi derinlik kazanır. Tuvale çizilmez, dışa aktarımları etkilemez.",
-      PS.vignette, function (v) { PS.vignette = v; applyVignette(); note(v ? "Sinema vinyeti açık 🎬" : "Sinema vinyeti kapalı"); }));
-
+    
     /* ---------------- RENK & ŞEMA ---------------- */
-    ui.appendChild(sec("Pro Renk & Şema"));
-    ui.appendChild(rowColor("oAccent", "🎨 Vurgu Rengi",
+    ekle(sec("Pro Renk & Şema"));
+    ekle(rowColor("oAccent", "🎨 Vurgu Rengi",
       "Arayüzün ana vurgu rengini kendin seç — tüm butonlar ve göstergeler uyum sağlar.",
       PS.accent || "#FFB454", function (v) { PS.accent = v; applyAccent(); }));
-    ui.appendChild(rowSeg("oPalette", "🌈 Kalem Paleti Şeması",
+    ekle(rowSeg("oPalette", "🌈 Kalem Paleti Şeması",
       "Üst çubuktaki hızlı renklerin karakteri.",
       [["klasik", "Klasik"], ["canli", "Canlı"], ["pastel", "Pastel"], ["kontrast", "Kontrast"]], PS.palette,
       function (v) { PS.palette = v; applyPalette(); }));
-    ui.appendChild(rowRange("oWarm", "🌡️ Gece Işığı",
+    ekle(rowRange("oWarm", "🌡️ Gece Işığı",
       warmLabel(PS.warm), PS.warm, 0, 100, function (v, out) {
         PS.warm = v; applyWarm(); if (out) out.textContent = warmLabel(v); save();
       }));

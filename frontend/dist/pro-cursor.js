@@ -394,12 +394,17 @@
   }
 
   function build() {
-    var ui = $id("sp-ui");
+    var ui = $id("sp-app");
+    var kuyruk = $id("appTail");
+    function ekle(el) {
+      if (kuyruk && kuyruk.parentNode) kuyruk.parentNode.insertBefore(el, kuyruk);
+      else ekle(el);
+    }
     if (!ui || ui.dataset.proCursor) return;
     ui.dataset.proCursor = "1";
 
-    ui.appendChild(sec("Pro İmleç — Kalem Figürü"));
-    ui.appendChild(el('<div class="set-row" style="display:block"><div><div class="t">🖊️ İmleç Figürü</div>' +
+    ekle(sec("Pro İmleç — Kalem Figürü"));
+    ekle(el('<div class="set-row" style="display:block"><div><div class="t">🖊️ İmleç Figürü</div>' +
       '<div class="d">Çizim yaparken fare okunun yerine gerçek bir kalem görünür; mürekkep tam ucundan çıkar. ' +
       'Aşağıdan seç — her figür kendi boyutunda önizlenir. Kapalıyken uygulama eski imlecini kullanır.</div></div>' +
       '<div class="pcur-grid" id="oCurFig"></div></div>'));
@@ -407,24 +412,24 @@
 
     var prev = el('<div class="set-row"><div><div class="t">👁 Canlı Önizleme</div><div class="d">Seçtiğin figür + araca duyarlı imleçler, gerçek boyutta</div></div>' +
       '<span id="proCurPrev" style="display:flex;gap:12px;align-items:center"></span></div>');
-    ui.appendChild(prev);
+    ekle(prev);
 
-    ui.appendChild(rowRange("oCurSize", "📏 İmleç Boyutu", sizeLabel(P.size), P.size, 18, 64,
+    ekle(rowRange("oCurSize", "📏 İmleç Boyutu", sizeLabel(P.size), P.size, 18, 64,
       function (v, out) { P.size = v; if (out) out.textContent = sizeLabel(v); save(); lastKey = ""; sync(); preview(); }));
 
-    ui.appendChild(rowToggle("oCurFollow", "🎨 Kalem Rengini İzle",
+    ekle(rowToggle("oCurFollow", "🎨 Kalem Rengini İzle",
       "İmlecin mürekkebi seçili kalem rengine boyanır — hangi renkle çizdiğini imlece bakarak görürsün (fosforluda sarı).",
       P.follow, function (v) { P.follow = v; preview(); }));
 
-    ui.appendChild(rowToggle("oCurRing", "🎯 Uç Halkası",
+    ekle(rowToggle("oCurRing", "🎯 Uç Halkası",
       "Kalemin ucunda, <b>gerçek çizgi kalınlığı</b> kadar bir halka gösterilir; yakınlaştırdıkça büyür. Temas noktası milimetrik belli olur.",
       P.ring, function (v) { P.ring = v; preview(); }));
 
-    ui.appendChild(rowToggle("oCurOutline", "🌓 Koyu Zemin Kontürü",
+    ekle(rowToggle("oCurOutline", "🌓 Koyu Zemin Kontürü",
       "Figürün etrafına ince beyaz kontur eklenir — koyu tahtada, PDF'te ve videoda imleç her zaman net görünür.",
       P.outline, function (v) { P.outline = v; preview(); }));
 
-    ui.appendChild(rowToggle("oCurSmart", "🧠 Araca Duyarlı İmleç",
+    ekle(rowToggle("oCurSmart", "🧠 Araca Duyarlı İmleç",
       "Silgide silgi figürü, cetvel/pergel/çözüm modunda hassas nişangâh belirir; seçim ve metin araçlarında uygulamanın kendi imleci korunur.",
       P.smart, function (v) { P.smart = v; preview(); }));
 

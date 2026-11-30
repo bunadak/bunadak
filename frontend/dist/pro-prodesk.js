@@ -66,39 +66,16 @@
     const o = $i('oScaleOut'); if (o) o.textContent = '%' + Math.round(k * 100) + (k === 1 ? ' — fabrika ayarı' : '');
   }
 
-  /* --------------------------------------------- 2) HER ZAMAN ÜSTTE */
-  function ontop(v) {
-    try { localStorage.setItem(KT, v ? '1' : '0') } catch (_) { }
-    const A = api(); if (A && A.SetAlwaysOnTop) { try { A.SetAlwaysOnTop(!!v) } catch (_) { } }
-  }
-
-  /* ------------------------------------- 3) PENCERE ÇERÇEVESİ HAFIZASI */
-  function boxOn() { try { return localStorage.getItem(KBON) === '1' } catch (_) { return false } }
-  function boxSave() {
-    if (!boxOn()) return;
-    const A = api(); if (!A || !A.GetWindowBox) return;
-    Promise.resolve(A.GetWindowBox()).then(b => {
-      if (!b || !(b.w > 0) || !(b.h > 0)) return;
-      try { localStorage.setItem(KB, JSON.stringify(b)) } catch (_) { }
-    }).catch(() => { });
-  }
-  function boxRestore() {
-    if (!boxOn()) return;
-    const A = api(); if (!A || !A.SetWindowBox) return;
-    let b = null; try { b = JSON.parse(localStorage.getItem(KB) || 'null') } catch (_) { }
-    if (!b || !(b.w >= 480) || !(b.h >= 360)) return;
-    try { A.SetWindowBox(b.x | 0, b.y | 0, b.w | 0, b.h | 0) } catch (_) { }
-  }
-
   /* ------------------------------------------------------------- ARAYÜZ */
   function el(h) { const d = document.createElement('div'); d.innerHTML = h; return d.firstElementChild }
-  const YALNIZ = '<span style="opacity:.7"> · yalnız uygulamada</span>';
 
   function kur() {
-    const ui = $i('sp-ui');
+    /* Arayüz Ölçeği artık Uygulama Ayarları › Düzen grubunda, solak düzeni ve
+       kompakt arayüzün yanında duruyor: üçü de aynı konuya ait.
+       #appDuzenSon o grubun sonundaki çapadır. */
+    const ui = $i('sp-app');
     if (!ui || $i('oScale')) return;
-
-    const sec = el('<div class="pkx-sec">Pro Arayüz<span class="pkx-sub">uygulamanın onsuz yapamadığı şeyler</span></div>');
+    const capa = $i('appDuzenSon');
 
     const rowScale = el('<div class="set-row"><div><div class="t">🔎 Arayüz Ölçeği</div>' +
       '<div class="d">Araç rayı, üst panel, simgeler ve yazılar birlikte ölçeklenir. 4K ekranda arayüz ' +
@@ -107,28 +84,8 @@
       '<div class="d" id="oScaleOut" style="margin-top:6px;opacity:.85"></div></div>' +
       '<input type="range" id="oScale" min="85" max="130" step="5"></div>');
 
-    const rowTop = el('<div class="set-row"><div><div class="t">📌 Pencere Her Zaman Üstte</div>' +
-      '<div class="d">Tahta diğer bütün pencerelerin üstünde durur: tarayıcıya, bir sunuma ya da videoya ' +
-      'üstünden çizebilirsin, arkadaki uygulama görünmeye devam eder.' + (masaustu() ? '' : YALNIZ) +
-      '</div></div><label class="sw-toggle"><input type="checkbox" id="oOnTop"><i></i></label></div>');
-
-    const rowBox = el('<div class="set-row"><div><div class="t">🪟 Pencere Çerçevesini Hatırla</div>' +
-      '<div class="d">Uygulamayı hangi konumda ve boyutta kapattıysan bir sonraki açılışta aynı ' +
-      'çerçevede açılır. Çift ekranlı kurulumlarda tahtayı her seferinde yeniden yerleştirmekten kurtarır.' +
-      (masaustu() ? '' : YALNIZ) + '</div></div>' +
-      '<label class="sw-toggle"><input type="checkbox" id="oWinBox"><i></i></label></div>');
-
-    /* Kozmetik anahtarların başlığı dürüstleşsin: bunlar yetenek değil,
-       görünüm inceliğidir. Pro Arayüz bölümü onların ÜSTÜNE girer. */
-    const eskiSec = Array.from(ui.querySelectorAll('.pkx-sec, .set-sec-t'))
-      .find(x => /^\s*Pro Arayüz/.test(x.textContent));
-    if (eskiSec) {
-      eskiSec.innerHTML = 'Görünüm İnceliği<span class="pkx-sub">kayıt ve sunum için ince dokunuşlar</span>';
-      ui.insertBefore(rowBox, eskiSec); ui.insertBefore(rowTop, eskiSec);
-      ui.insertBefore(rowScale, eskiSec); ui.insertBefore(sec, eskiSec);
-    } else {
-      ui.appendChild(sec); ui.appendChild(rowScale); ui.appendChild(rowTop); ui.appendChild(rowBox);
-    }
+    if (capa && capa.parentNode) capa.parentNode.insertBefore(rowScale, capa);
+    else ui.appendChild(rowScale);
 
     const sc = $i('oScale');
     sc.value = oku();
@@ -137,38 +94,16 @@
       try { localStorage.setItem(KS, String(+sc.value)) } catch (_) { }
       try { if (typeof toast === 'function') toast('Arayüz ölçeği %' + sc.value) } catch (_) { }
     });
-
-    const ot = $i('oOnTop');
-    ot.checked = (() => { try { return localStorage.getItem(KT) === '1' } catch (_) { return false } })();
-    ot.disabled = !masaustu();
-    ot.addEventListener('change', () => {
-      ontop(ot.checked);
-      try { if (typeof toast === 'function') toast(ot.checked ? 'Pencere her zaman üstte 📌' : 'Pencere normal sıraya döndü') } catch (_) { }
-    });
-
-    const wb = $i('oWinBox');
-    wb.checked = boxOn();
-    wb.disabled = !masaustu();
-    wb.addEventListener('change', () => {
-      try { localStorage.setItem(KBON, wb.checked ? '1' : '0') } catch (_) { }
-      if (wb.checked) boxSave();
-      try { if (typeof toast === 'function') toast(wb.checked ? 'Pencere çerçevesi hatırlanacak 🪟' : 'Pencere çerçevesi hatırlanmayacak') } catch (_) { }
-    });
   }
 
   function boot() {
     kur();
     olcek(oku());
-    /* Kayıtlı durumlar uygulanır. Çerçeve, pencere ölçülebilir hâle geldikten
-       sonra geri verilir; açılış anında ölçüler henüz oturmamış olabilir. */
-    try { if (localStorage.getItem(KT) === '1') ontop(true) } catch (_) { }
-    setTimeout(boxRestore, 500);
-    setInterval(boxSave, 10000);
-    window.addEventListener('beforeunload', boxSave);
-    document.addEventListener('visibilitychange', () => { if (document.hidden) boxSave() });
+    /* "Her zaman üstte" ve "pencere çerçevesi hafızası" kaldırıldı:
+       kullanıcı bu iki yeteneği istemedi. Geriye yalnız Arayüz Ölçeği kaldı. */
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(boot, 820));
   else setTimeout(boot, 820);
 
-  window.proDesk = { scale: olcek, scaleValue: oku, ontop, boxSave, boxRestore, desktop: masaustu };
+  window.proDesk = { scale: olcek, scaleValue: oku, desktop: masaustu };
 })();

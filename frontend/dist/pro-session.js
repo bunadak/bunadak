@@ -106,8 +106,16 @@
       '<div class="d">Uygulamayı kapattığın andaki çalışman, sayfan, yakınlaştırman, kalemin ve rengin ' +
       'bir sonraki açılışta aynen geri gelir. Kapatırsan uygulama her zaman boş tahtayla başlar.</div></div>' +
       '<label class="sw-toggle"><input type="checkbox" id="oResume"><i></i></label>';
+    /* Bildirimler BAŞLIĞININ önüne: eskiden #appNotify'ın önüne giriyordu ve
+       Oturum bölümü "Bildirimler" başlığı ile kendi satırının arasına
+       sıkışıyordu. */
     const notif = document.getElementById('appNotify');
-    if (notif && notif.parentNode) { notif.parentNode.insertBefore(sec, notif); notif.parentNode.insertBefore(row, notif) }
+    let capa = notif;
+    if (notif) {
+      let p = notif.previousElementSibling;
+      if (p && p.classList.contains('pkx-sec')) capa = p;
+    }
+    if (capa && capa.parentNode) { capa.parentNode.insertBefore(sec, capa); capa.parentNode.insertBefore(row, capa) }
     else { host.appendChild(sec); host.appendChild(row) }
     const i = document.getElementById('oResume');
     i.checked = on();

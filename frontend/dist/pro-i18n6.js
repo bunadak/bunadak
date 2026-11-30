@@ -16,6 +16,29 @@
     const D = api.dict, DEL = api.elDict;
 
     Object.assign(D, {
+      // --------------------------- YENİ AYAR DÜZENİ (v3.9.3) başlık ve özetleri
+      'Düzen': ['Layout', 'Anordnung', 'Disposition', 'Disposición'],
+      'Çizgi Kalitesi': ['Line Quality', 'Linienqualität', 'Qualité du trait', 'Calidad del trazo'],
+      'Sabitleme, yumuşatma, tahta zemini, çizgi kalitesi': [
+        'Stabilization, smoothing, board background, line quality',
+        'Stabilisierung, Glättung, Tafelhintergrund, Linienqualität',
+        'Stabilisation, lissage, fond du tableau, qualité du trait',
+        'Estabilización, suavizado, fondo de pizarra, calidad del trazo'],
+      'Sabitleme, yumuşatma, hizalama, tahta zemini ve çizgi kalitesi.': [
+        'Stabilization, smoothing, alignment, board background and line quality.',
+        'Stabilisierung, Glättung, Ausrichtung, Tafelhintergrund und Linienqualität.',
+        'Stabilisation, lissage, alignement, fond du tableau et qualité du trait.',
+        'Estabilización, suavizado, alineación, fondo de pizarra y calidad del trazo.'],
+      'Dil, tema, düzen, karanlık mod, bildirimler': [
+        'Language, theme, layout, dark mode, notifications',
+        'Sprache, Thema, Anordnung, Dunkelmodus, Benachrichtigungen',
+        'Langue, thème, disposition, mode sombre, notifications',
+        'Idioma, tema, disposición, modo oscuro, notificaciones'],
+      'Dil, tema, düzen, karanlık mod, imleç, sunum ve bildirimler.': [
+        'Language, theme, layout, dark mode, cursor, presentation and notifications.',
+        'Sprache, Thema, Anordnung, Dunkelmodus, Zeiger, Präsentation und Benachrichtigungen.',
+        'Langue, thème, disposition, mode sombre, curseur, présentation et notifications.',
+        'Idioma, tema, disposición, modo oscuro, cursor, presentación y notificaciones.'],
       // ------------------------------ WEB SAYFASINI TAHTAYA YANSIT (pro-web)
       '🌐 Web Sayfasını Tahtaya Yansıt': ['🌐 Cast a Web Page to the Board', '🌐 Webseite auf die Tafel spiegeln',
         '🌐 Projeter une page web sur le tableau', '🌐 Proyectar una página web en la pizarra'],

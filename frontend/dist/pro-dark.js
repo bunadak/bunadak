@@ -649,20 +649,25 @@
   }
 
   function build() {
-    var ui = $id("sp-ui");
+    var ui = $id("sp-app");
+    var kuyruk = $id("appTail");
+    function ekle(el) {
+      if (kuyruk && kuyruk.parentNode) kuyruk.parentNode.insertBefore(el, kuyruk);
+      else ekle(el);
+    }
     if (!ui) return false;
     if (ui.dataset.dark) return true;
     ui.dataset.dark = "1";
 
-    ui.appendChild(sec("Karanlık Mod — tüm uygulama"));
-    ui.appendChild(rowToggle("oDark", "🌑 Karanlık Mod",
+    ekle(sec("Karanlık Mod — tüm uygulama"));
+    ekle(rowToggle("oDark", "🌑 Karanlık Mod",
       "Tek anahtar, kapsamı uygulamanın <b>tamamı</b>: arayüz, çalışma tahtası ve açtığın " +
       "PDF / slayt / belge sayfaları birlikte gece görünümüne geçer. Klasik ters çevirme değildir — " +
       "<b>fotoğraflar ve renkli grafikler negatife dönmez</b>, tonlarını korur. Kaydedilen veri ve dışa " +
       "aktarılan dosyalar <b>daima orijinaldir</b>; kapattığın anda her şey birebir eski hâline döner.",
       P.on, function (v) { set(v); }));
 
-    ui.appendChild(rowSeg("oDarkEng", "⚡ Belge Motoru",
+    ekle(rowSeg("oDarkEng", "⚡ Belge Motoru",
       "<b>Keskin</b> (önerilen): dönüşüm ekran kartında, çizim anında yapılır — sayfa <b>anında</b> doğru " +
       "renkte açılır, <b>tam çözünürlük</b> korunur (metin kılı kılına keskin kalır), bellek kullanmaz. " +
       "Metin ve şema ağırlıklı belgeler için en iyisi; fotoğraflar negatife döner. " +
@@ -671,38 +676,38 @@
       [["sharp", "Keskin"], ["photo", "Fotoğraf dostu"]], P.engine,
       function (v) { P.engine = v; if (P.on) refresh(); else save(); }));
 
-    ui.appendChild(rowSeg("oDarkLv", "🎚️ Karanlık Şiddeti",
+    ekle(rowSeg("oDarkLv", "🎚️ Karanlık Şiddeti",
       "<b>Yumuşak</b>: gözü zorlamayan gri · <b>Standart</b>: dengeli (önerilen) · <b>Derin</b>: en koyu.",
       [["soft", "Yumuşak"], ["standard", "Standart"], ["deep", "Derin"]], P.level,
       function (v) { P.level = v; if (P.on) refresh(); else save(); }));
 
-    ui.appendChild(rowSeg("oDarkTone", "🌡️ Kâğıt Tonu",
+    ekle(rowSeg("oDarkTone", "🌡️ Kâğıt Tonu",
       "Gece kâğıdının rengi. <b>Sıcak</b> mavi ışığı azaltır (uzun okuma), <b>Serin</b> daha kontrastlı görünür.",
       [["neutral", "Nötr"], ["warm", "Sıcak"], ["cool", "Serin"]], P.tone,
       function (v) { P.tone = v; if (P.on) refresh(); else save(); }));
 
-    ui.appendChild(rowToggle("oDarkColor", "🎨 Renkli Görselleri Koru",
+    ekle(rowToggle("oDarkColor", "🎨 Renkli Görselleri Koru",
       "Fotoğraf, grafik ve renkli tabloların <b>tonu ve doygunluğu korunur</b>; yalnız parlaklıkları dengelenir. " +
       "Kapatırsan her şey tek tip gri-ters çevrilir (bazı teknik çizimlerde tercih edilebilir).",
       P.color, function (v) { P.color = v; if (P.on) refresh(); else save(); }));
 
-    ui.appendChild(rowToggle("oDarkInk", "✒️ Mürekkebi Uyarla",
+    ekle(rowToggle("oDarkInk", "✒️ Mürekkebi Uyarla",
       "Koyu zeminde <b>siyah çizimler kaybolmasın</b> diye çizimlerinin rengi ekranda dengelenir. " +
       "Kaydedilen veri ve dışa aktarım <b>orijinal renklerdedir</b>. Fosforlu kalem koyu zeminde parlar.",
       P.ink, function (v) { P.ink = v; save(); try { redraw(); drawOverlay(); } catch (_) {} }));
 
-    ui.appendChild(rowToggle("oDarkBoard", "🟦 Boş Tahtayı da Koyult",
+    ekle(rowToggle("oDarkBoard", "🟦 Boş Tahtayı da Koyult",
       "Boş çalışma tahtasının zemini ve ızgarası da gece tonuna iner. Kapatırsan karanlık mod yalnız " +
       "arayüz ve belgeler için çalışır. (Kara Tahta / Matematik Tahtası stilleri zaten koyudur, değişmez.)",
       P.board, function (v) { P.board = v; save(); try { redraw(); } catch (_) {} }));
 
-    ui.appendChild(rowToggle("oDarkUI", "🖤 Arayüzü de Koyult",
+    ekle(rowToggle("oDarkUI", "🖤 Arayüzü de Koyult",
       "Üst çubuk, araç rayı, paneller ve pencereler gece paletine iner. <b>Temanı değiştirmez</b> — " +
       "seçtiğin vurgu rengi aynı kalır, yalnız yüzeyler koyulaşır ve kontrast uzun okuma için yumuşar. " +
       "Zaten koyu bir tema kullanıyorsan bir tık daha derine iner.",
       P.ui, function (v) { P.ui = v; save(); applyUI(); }));
 
-    ui.appendChild(rowRange("oDarkWarm", "🕯️ Sıcak Gece (mavi ışık azaltma)",
+    ekle(rowRange("oDarkWarm", "🕯️ Sıcak Gece (mavi ışık azaltma)",
       "Gece çalışırken ekranın mavi ışığını kısar. Yalnız ekrandaki görüntüyü etkiler; " +
       "kaydedilen ve dışa aktarılan hiçbir şey değişmez.",
       0, 100, 5, P.warm || 0, function (v) { return v ? "%" + v : "Kapalı"; },
