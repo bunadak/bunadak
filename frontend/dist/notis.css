@@ -1026,18 +1026,6 @@ body.present #rail,body.present #side,body.present #topbar{margin:0;border:none;
 .lib-sortseg button{padding:4px 6px;display:grid;place-items:center}
 .lib-sortseg button svg{width:12px;height:12px;display:block}
 
-/* Pro imleç figür kartları — figürler büyüdü, kart da okunur hâle geldi. */
-#oCurFig{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}
-.pcur-card{display:flex;flex-direction:column;align-items:center;gap:5px;padding:10px 6px 8px;
-  background:var(--p2);border:1.5px solid var(--line);border-radius:13px;transition:.16s;cursor:pointer;min-width:0}
-.pcur-card:hover{border-color:color-mix(in srgb,var(--acc) 55%,var(--line));transform:translateY(-1px)}
-.pcur-card.on{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 9%,var(--p2));
-  box-shadow:0 0 0 1px color-mix(in srgb,var(--acc) 35%,transparent)}
-.pcur-card .pc-ico{display:grid;place-items:center;width:46px;height:46px;border-radius:11px;
-  background:color-mix(in srgb,var(--p1) 86%,transparent);border:1px solid color-mix(in srgb,var(--tx) 8%,transparent)}
-.pcur-card .pc-n{font-size:10px;font-weight:800;color:var(--tx);text-align:center;line-height:1.2;
-  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
-
 /* Cam efekti ayarı (--glass) panellerden alındı; içerik üstünde açılan
    yüzen katmanlara taşındı — orada arka plan gerçekten içeriktir ve
    bulanıklık anlamlıdır. */

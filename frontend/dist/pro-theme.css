@@ -353,18 +353,39 @@ body.pro-web-live #proWebBar #pwMode { background: var(--acc2); color: #06281F; 
 body.pro-cur #cv, body.pro-cur #ovl, body.pro-cur #stage { cursor: var(--pro-cur) !important; }
 
 /* Pro İmleç — figür kartları */
-.pcur-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-top: 12px; }
-.pcur-card { display: flex; flex-direction: column; align-items: center; gap: 6px;
-  padding: 10px 6px 8px; border-radius: 12px; cursor: pointer;
-  background: var(--p2); border: 1px solid var(--line); color: var(--mut);
-  transition: .15s var(--ease); }
-.pcur-card:hover { background: var(--p3); color: var(--tx); transform: translateY(-1px); }
-.pcur-card.on { border-color: var(--acc); color: var(--tx);
-  background: color-mix(in srgb, var(--acc) 14%, var(--p2));
-  box-shadow: 0 0 0 1px var(--acc) inset, var(--acc-glow); }
-.pcur-card .pc-ico { display: flex; align-items: center; justify-content: center; height: 36px; }
-.pcur-card .pc-n { font-size: 10.5px; font-weight: 800; letter-spacing: .1px; text-align: center; line-height: 1.15; }
-@media (max-width: 900px) { .pcur-grid { grid-template-columns: repeat(3, 1fr); } }
+/* ========================================================================
+   PRO İMLEÇ — FİGÜR SEÇİCİ
+   ------------------------------------------------------------------------
+   Eski kartlar kendi görsel dilini konuşuyordu: koyu kutular içinde iri
+   beyaz kalem çizimleri, on sütunluk sıkışık bir ızgara ve minik adlar.
+   Ayar panelinin geri kalanıyla (şekil kütüphanesi, kısayol kapakları,
+   tema kartları) hiçbir ortak yanı yoktu.
+
+   Artık aynı kart dilini kullanır: yumuşak yüzey, seçilince vurgu kenarı,
+   ortalanmış simge ve okunur ad. Figür çizimi sabit yükseklikli bir
+   çerçeveye oturur, böylece on figür aynı ızgarada hizalı durur.
+   ===================================================================== */
+.pcur-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 7px; margin-top: 12px }
+.pcur-card { display: flex; flex-direction: column; align-items: center; gap: 7px;
+  padding: 11px 6px 9px; border-radius: 13px; cursor: pointer; font: inherit;
+  color: var(--tx); background: color-mix(in srgb, var(--tx) 5%, transparent);
+  border: 1.5px solid transparent;
+  transition: background .13s, border-color .13s, color .13s, transform .13s }
+.pcur-card:hover { transform: translateY(-1px); border-color: color-mix(in srgb, var(--acc) 45%, transparent);
+  background: color-mix(in srgb, var(--acc) 10%, transparent) }
+.pcur-card.on { border-color: var(--acc);
+  background: color-mix(in srgb, var(--acc) 16%, transparent) }
+.pcur-card .pc-ico { display: grid; place-items: center; width: 100%; height: 40px }
+.pcur-card .pc-ico svg { width: 38px; height: 38px; display: block }
+.pcur-card .pc-n { font-size: 10.5px; font-weight: 700; letter-spacing: .1px;
+  text-align: center; line-height: 1.15; color: var(--mut) }
+.pcur-card.on .pc-n, .pcur-card:hover .pc-n { color: var(--tx) }
+
+/* Canlı önizleme kutusu: figürler boşlukta yüzmesin, bir yüzeye otursun. */
+#proCurPrev { padding: 8px 14px; border-radius: 12px; min-height: 52px;
+  background: color-mix(in srgb, var(--tx) 6%, transparent);
+  border: 1px solid color-mix(in srgb, var(--tx) 11%, transparent) }
 
 /* Web katmanı — yerleşim tutamakları (iframe'in DIŞ kenarında; içeriği kapatmaz) */
 #proWebGrips { position: absolute; inset: 0; z-index: 95; pointer-events: none; display: none; }
@@ -496,74 +517,6 @@ dialog.ask-dlg::backdrop{background:rgba(6,9,16,.55)}
 
 
 /* ===========================================================================
-   ÇEKİM MODLARI — kadraj çerçevesi (pro-capture.js)
-   Katman gövdeye bağlıdır ve pointer-events almaz: hiçbir tıklamayı,
-   çizimi ya da araç kullanımını engellemez. z-index sahnenin (1) üstünde,
-   araç rayı (30) ve üst panelin (40) ALTINDADIR — paneller kadrajın
-   üstünde kalır ve her zaman kullanılabilir.
-   ========================================================================= */
-#capWrap { position: fixed; inset: 0; z-index: 22; pointer-events: none; display: none }
-#capWrap.on { display: block }
-
-/* Karartma: tek eleman, dev bir box-shadow ile DIŞARIYI karartır */
-#capWrap .cap-dim { position: fixed; box-shadow: 0 0 0 100vmax rgba(8, 10, 16, var(--cap-dim, .55)); }
-
-#capWrap .cap-frame { position: fixed; border: 1.5px solid color-mix(in srgb, var(--acc) 85%, transparent);
-  box-shadow: 0 0 0 1px rgba(0,0,0,.35), 0 0 22px -6px color-mix(in srgb, var(--acc) 60%, transparent);
-  border-radius: 2px }
-
-/* köşe işaretleri */
-#capWrap .cap-c { position: absolute; width: 18px; height: 18px; border: 2.5px solid var(--acc); border-radius: 1px }
-#capWrap .cap-c.tl { left: -2px; top: -2px; border-right: none; border-bottom: none }
-#capWrap .cap-c.tr { right: -2px; top: -2px; border-left: none; border-bottom: none }
-#capWrap .cap-c.bl { left: -2px; bottom: -2px; border-right: none; border-top: none }
-#capWrap .cap-c.br { right: -2px; bottom: -2px; border-left: none; border-top: none }
-
-/* üçte bir ızgarası */
-#capWrap .cap-thirds { position: absolute; inset: 0;
-  background:
-    linear-gradient(to right, transparent calc(33.333% - .5px), color-mix(in srgb, var(--acc) 55%, transparent) calc(33.333% - .5px),
-      color-mix(in srgb, var(--acc) 55%, transparent) calc(33.333% + .5px), transparent calc(33.333% + .5px)),
-    linear-gradient(to right, transparent calc(66.666% - .5px), color-mix(in srgb, var(--acc) 55%, transparent) calc(66.666% - .5px),
-      color-mix(in srgb, var(--acc) 55%, transparent) calc(66.666% + .5px), transparent calc(66.666% + .5px)),
-    linear-gradient(to bottom, transparent calc(33.333% - .5px), color-mix(in srgb, var(--acc) 55%, transparent) calc(33.333% - .5px),
-      color-mix(in srgb, var(--acc) 55%, transparent) calc(33.333% + .5px), transparent calc(33.333% + .5px)),
-    linear-gradient(to bottom, transparent calc(66.666% - .5px), color-mix(in srgb, var(--acc) 55%, transparent) calc(66.666% - .5px),
-      color-mix(in srgb, var(--acc) 55%, transparent) calc(66.666% + .5px), transparent calc(66.666% + .5px)) }
-
-/* merkez haçı */
-#capWrap .cap-cross { position: absolute; inset: 0;
-  background:
-    linear-gradient(to right, transparent calc(50% - .5px), color-mix(in srgb, var(--acc) 72%, transparent) calc(50% - .5px),
-      color-mix(in srgb, var(--acc) 72%, transparent) calc(50% + .5px), transparent calc(50% + .5px)),
-    linear-gradient(to bottom, transparent calc(50% - .5px), color-mix(in srgb, var(--acc) 72%, transparent) calc(50% - .5px),
-      color-mix(in srgb, var(--acc) 72%, transparent) calc(50% + .5px), transparent calc(50% + .5px)) }
-
-/* platformun arayüz güvenli alanı */
-#capWrap .cap-safe { position: absolute; border: 1.5px dashed color-mix(in srgb, var(--acc2, #4ADE80) 75%, transparent);
-  border-radius: 3px }
-
-#capWrap .cap-tag { position: fixed; font-size: 11px; font-weight: 800; letter-spacing: .02em;
-  color: var(--acc-ink, #20160A); background: var(--acc); padding: 3px 9px; border-radius: 999px;
-  box-shadow: 0 6px 16px -6px rgba(0,0,0,.6); white-space: nowrap }
-
-/* --- ayar kartları --- */
-.cap-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0 0 12px }
-.cap-card { display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
-  padding: 10px 12px; border-radius: 12px; cursor: pointer; text-align: left;
-  background: var(--p2); border: 1.5px solid var(--line); transition: .15s var(--ease) }
-.cap-card:hover { background: var(--p3); border-color: color-mix(in srgb, var(--acc) 45%, var(--line)) }
-.cap-card.on { border-color: var(--acc); background: color-mix(in srgb, var(--acc) 12%, var(--p2));
-  box-shadow: 0 0 0 1px var(--acc) inset }
-.cap-card .cap-ic { font-size: 16px; line-height: 1.1 }
-.cap-card .cap-n { font-size: 12.5px; font-weight: 800; color: var(--tx) }
-.cap-card .cap-s { font-size: 10.5px; font-weight: 600; color: var(--mut) }
-.cap-chk { display: flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 700; color: var(--mut); cursor: pointer }
-.cap-chk input { accent-color: var(--acc); width: 14px; height: 14px; cursor: pointer }
-.cap-chk:hover { color: var(--tx) }
-@media (max-width: 900px) { .cap-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) } }
-
-/* ===========================================================================
    TEMA STÜDYOSU (pro-studio.js)
    ========================================================================= */
 .st-cols { display: flex; gap: 10px; flex: 0 0 auto }
@@ -595,10 +548,6 @@ dialog.ask-dlg::backdrop{background:rgba(6,9,16,.55)}
   font-size: 11px; font-weight: 800; background: var(--acc); color: var(--acc-ink);
   border: none; transition: .14s var(--ease) }
 .st-fix:hover { filter: brightness(1.08); transform: translateY(-1px) }
-/* Kadraj "temiz" durumu: çizerken yalnız karartma kalır (kayda giren tek şey) */
-#capWrap.temiz .cap-tag, #capWrap.temiz .cap-c,
-#capWrap.temiz .cap-thirds, #capWrap.temiz .cap-cross, #capWrap.temiz .cap-safe { display: none !important }
-#capWrap .cap-frame, #capWrap .cap-tag { transition: opacity .18s var(--ease), border-color .18s var(--ease) }
 
 /* ========================================================================
    RGB KALEM — üst paneldeki kip şeridi

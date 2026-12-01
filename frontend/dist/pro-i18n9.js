@@ -22,6 +22,14 @@
         'Chaque trait tracé avec le stylo RVB de la barre de gauche porte le mode dans lequel il a été tracé. Ce que vous écrivez avec les stylos normaux n’est pas affecté ; ce que vous écrivez en RVB reste tel quel même si vous changez de mode ensuite. Le mode est enregistré dans le document et part tel quel dans les exports PNG et PDF — ce que vous enregistrez est ce que vous obtenez. Les trois valeurs ci-dessous sont le réglage fin commun à tous les modes.',
         'Cada trazo que dibujas con el lápiz RGB de la barra izquierda lleva el modo con el que se dibujó. Lo que escribes con los lápices normales no se ve afectado; lo que escribes con RGB permanece tal como se dibujó aunque cambies el modo después. El modo se guarda en el documento y va sin cambios a las exportaciones PNG y PDF — lo que grabas es lo que obtienes. Los tres valores de abajo son el ajuste fino común a todos los modos.'],
 
+      /* ------------------------------------------------------- İMLEÇ */
+      'İmleç': ['Cursor', 'Zeiger', 'Curseur', 'Cursor'],
+      'Çizerken fare okunun yerine gerçek bir kalem görünür ve mürekkep tam ucundan çıkar. Kapalıyken uygulamanın kendi imleci kullanılır.': [
+        'While you draw, a real pen replaces the mouse arrow and the ink comes out of its very tip. When off, the app’s own cursor is used.',
+        'Beim Zeichnen ersetzt ein echter Stift den Mauszeiger und die Tinte kommt genau aus seiner Spitze. Aus: der eigene Zeiger der App wird verwendet.',
+        'Pendant le dessin, un vrai stylo remplace la flèche de la souris et l’encre sort exactement de sa pointe. Désactivé : le curseur de l’application est utilisé.',
+        'Mientras dibujas, un lápiz real sustituye a la flecha del ratón y la tinta sale justo de su punta. Desactivado: se usa el cursor propio de la aplicación.'],
+
       /* --------------------------------------------------- METİN ARACI */
       'El Yazısı': ['Handwritten', 'Handschrift', 'Manuscrit', 'Manuscrita'],
       'Düz': ['Plain', 'Schlicht', 'Simple', 'Simple'],

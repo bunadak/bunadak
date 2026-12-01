@@ -186,7 +186,19 @@
       if (t - son < 66) return;                       // ~15 fps
       son = t;
       if (++kontrol % 15 === 0 && !canliVar()) { cancelAnimationFrame(dongu); dongu = 0; return }
+      /* Canlı RGB bütün tuvali saniyede 15 kez yeniden çizer. Bu, aynı anda
+         çalışan GERÇEK ZAMANLI katmanlarla yarışır: kalem kâğıttayken,
+         lazer izi ekrandayken ve spot ışığı imleci takip ederken ekranda
+         sürekli yeniden boyama olur, hareket takılır. Bu üç durumda ton
+         ilerletilmez ve yeniden çizim yapılmaz; hepsi bittiği an kaldığı
+         yerden devam eder. Sekme arkaplandayken de boşuna çalışmaz. */
+      if (document.hidden) return;
       try { if (typeof live !== 'undefined' && live) return } catch (_) { }
+      try { if (typeof laserTrail !== 'undefined' && laserTrail && laserTrail.length) return } catch (_) { }
+      /* İz sönene kadar değil, sönmesinden kısa bir süre sonrasına kadar:
+         iz 550 ms yaşar, 700 ms güvenli paydır. */
+      if ((t - (window.__laserT || 0)) < 700) return;
+      try { if (typeof spotOn !== 'undefined' && spotOn && (t - (window.__spotT || 0)) < 400) return } catch (_) { }
       ton = (ton + 4 + (P.hiz / 100) * 10) % 360;
       try { redraw() } catch (_) { }
     };
@@ -322,6 +334,7 @@
     opts: () => P, modes: KIPLER, apply: uygula,
     /* Motor çizgiye yazacağı kipi buradan okur. */
     mode: () => P.kip,
+    hue: () => ton,          /* testler ve tanılama: dönen tonun o anki değeri */
     set: (k) => { if (!GECERLI.has(k)) return false; P.kip = k; kaydet(); uygula();
       const s = $i('rgbSerit'); if (s) s.querySelectorAll('.rgb-k').forEach(x => x.classList.toggle('on', x.dataset.k === k));
       return true },

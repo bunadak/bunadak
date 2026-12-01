@@ -1292,6 +1292,89 @@ function chaikinProv(pts,passes){
    geldiği için proInkPts onu olduğu gibi kullanır (__ready). */
 const LF_ORT=24, LF_ILERI=48, LF_PAY=32, LF_KMAX=7;
 
+/* commitStroke, kalem kalkınca noktalara ÖNCE kendi Chaikin turlarını
+   uygular; bunlar yalnız nokta sıklığını değil çizginin BİÇİMİNİ değiştirir,
+   köşeleri içeri çeker. Canlı önizlemede bu tur yoktu: düz bir eğride fark
+   görünmüyordu ama harf köşelerinde çizgi, kalem kalkınca gözle görülür
+   biçimde "kendini içeri çekiyordu". Aynı tur önizlemeye de uygulanır ve
+   sayısı tek bir yerden okunur ki iki hat bir daha ayrışmasın. */
+function livePasses(o){
+  return o.cp?clamp(Math.round(o.cp.smoothing*1.6+o.cp.streamline*1.2),1,3)
+             :Math.round(S.smooth*2)+(o.tool==='smart'||o.tool==='rgb'?1:0);
+}
+/* KALINLIK MODELİ CANLI HATTA
+   commitStroke, kalem kalkınca penInk'i çağırıp her noktanın basıncını
+   hız modeline göre yeniden yazıyor ve uçları inceltiyor. Canlı önizleme
+   ham basınçla çiziliyordu: çizgi kalem kalkınca yalnız köşelerden değil
+   KALINLIKTAN da değişiyordu. Ölçümde en büyük sapma dolma kalemdeydi
+   (%15.7) — uç inceltmesi en güçlü olan kalem; bu da suçluyu gösteriyordu.
+
+   Model burada HAM noktalara uygulanır (commit onu Chaikin sonrasına
+   uygular). İkisi birebir aynı değildir ama fark küçüktür: inkTaper yay
+   uzunluğuyla çalışır, yani çözünürlükten bağımsızdır; hız eşlemesi de
+   v/vMed oranına dayandığı için örnekleme sıklığıyla ölçeklenmez. Geriye
+   yalnız hız süzgecinin pencere genişliği kalır.
+
+   vMed bir kez donar: çizgi uzadıkça ortanca kayarsa dondurulmuş baş
+   kısmın kalınlığı bayatlar. Uç inceltmesi ise yalnız canlı kuyrukta
+   uygulanır — baş kısım zaten ucun yanından geçmiştir. */
+function lfKalinlik(o,c){
+  const M=PEN_MODEL[o.tool]; if(!M)return null;
+  const P=o.points,n=P.length; if(n<3)return null;
+  const pw=new Array(n);
+  if(hasRealPressure(P)){ for(let i=0;i<n;i++)pw[i]=(P[i].p==null?.5:P[i].p) }
+  else{
+    const zam=P.every(q=>typeof q.t==='number'&&isFinite(q.t));
+    const v=new Array(n).fill(0);
+    for(let i=1;i<n;i++){const dt=zam?Math.max(1,P[i].t-P[i-1].t):1;v[i]=dist(P[i-1],P[i])/dt}
+    v[0]=v[1];
+    for(let k=0;k<2;k++){
+      for(let i=1;i<n;i++)v[i]=v[i-1]*.42+v[i]*.58;
+      for(let i=n-2;i>=0;i--)v[i]=v[i+1]*.42+v[i]*.58;
+    }
+    if(c.vMed==null||n<48){
+      const sorted=[...v].sort((a,b)=>a-b);
+      c.vMed=Math.max(sorted[Math.floor(n*.5)],.02);
+    }
+    const g1=(M.mid-M.base)/(1-M.base);
+    const R0=Math.pow(g1/Math.max(1e-6,1-g1),1/M.exp);
+    for(let i=0;i<n;i++){
+      const g=1/(1+Math.pow(Math.max(v[i]/c.vMed,0)/R0,M.exp));
+      pw[i]=clamp(M.base+(1-M.base)*g,M.base,1);
+    }
+  }
+  /* Uç inceltme — yay uzunluğunda, commitStroke'taki inkTaper ile aynı
+     formül. Baştaki uç sabittir; sondaki uç kalemin ucuyla birlikte ilerler
+     ve yalnız yeniden hesaplanan kuyrukta uygulanır. */
+  const kum=new Array(n).fill(0);
+  for(let i=1;i<n;i++)kum[i]=kum[i-1]+dist(P[i-1],P[i]);
+  const L=kum[n-1];
+  if(L>1e-6){
+    const uc=Math.min(L*M.taper,M.cap);
+    if(uc>1e-6)for(let i=0;i<n;i++){const d=Math.min(kum[i],L-kum[i]);
+      if(d<uc)pw[i]*=M.taperMin+(1-M.taperMin)*(d/uc)}
+  }
+  /* Dondurulmuş baş, uç inceltme bölgesine girmemeli: yoksa eski uçtaki
+     incelme orada asılı kalır. Kuyruk payı buna göre genişletilir. */
+  c.ucPay=0;
+  if(L>1e-6){const uc=Math.min(L*M.taper,M.cap);
+    let i=n-1; while(i>0&&(L-kum[i])<uc*1.25)i--;
+    c.ucPay=Math.max(0,n-1-i);
+  }
+  return pw;
+}
+
+/* Önizlemenin tam boru hattı: commit turları → /8 alçak geçiren →
+   hedef kirişe indiren turlar. Sıralama commitStroke + proInkSmooth ile
+   birebir aynıdır. */
+function lfBoru(dilim,pA,pB){
+  let P=dilim;
+  if(pA>0)P=chaikinProv(P,pA);
+  P=lfYumusat(P);
+  if(pB>0)P=chaikinProv(P,pB);
+  return P;
+}
+
 /* proInkSmooth'un ilk aşaması: merkez ağırlıklı /8 alçak geçiren. Yerel bir
    süzgeçtir (üç komşu), bu yüzden artımlı hesapta aynen uygulanabilir. */
 function lfYumusat(src){
@@ -1323,18 +1406,24 @@ function liveFaired(o){
      yuvarlamak bir geçiş daha ekliyor ve nokta sayısını boşuna ikiye
      katlıyordu (900 noktalık çizgide 57 600 yerine 28 800). */
   const esik=tgt*1.05;
-  let k=(ort>esik)?Math.ceil(Math.log2(ort/esik)):0;
+  /* A aşaması commitStroke'un turları; kirişi 2^pA kadar kısaltır. B aşaması
+     kalanı hedefe indirir. */
+  const pA=Math.max(0,Math.min(3,livePasses(o)));
+  const ortA=ort/Math.pow(2,pA);
+  let k=(ortA>esik)?Math.ceil(Math.log2(ortA/esik)):0;
   if(!isFinite(k)||k<0)k=0;
   if(k>LF_KMAX)k=LF_KMAX;
-  if(k<2&&ort>tgt*1.05)k=2;                 // proInkPasses ile aynı taban
-  if(c.k!==k||c.tgt!==tgt){c.k=k;c.tgt=tgt;c.B=0;c.out=[]}
-  if(k===0)return null;                      // girdi zaten yeterince sık
+  if(c.k!==k||c.tgt!==tgt||c.pA!==pA){c.k=k;c.tgt=tgt;c.pA=pA;c.B=0;c.out=[]}
+  if(k===0&&pA===0)return null;              // girdi zaten yeterince sık
 
+  const pw=lfKalinlik(o,c);
   const bas=Math.max(0,c.B-LF_ORT);
-  const kuyruk=chaikinProv(lfYumusat(P.slice(bas).map((q,i)=>({x:q.x,y:q.y,p:q.p,t:q.t,__i:i+bas}))),k);
+  const kuyruk=lfBoru(P.slice(bas).map((q,i)=>({x:q.x,y:q.y,
+    p:pw?pw[i+bas]:q.p,t:q.t,__i:i+bas})),pA,k);
   let i=0; while(i<kuyruk.length&&kuyruk[i].__i<c.B)i++;
-  if(n-c.B>LF_ILERI){
-    const yeniB=n-LF_PAY;
+  const pay=Math.max(LF_PAY,(c.ucPay|0)+8);
+  if(n-c.B>Math.max(LF_ILERI,pay+16)){
+    const yeniB=n-pay;
     while(i<kuyruk.length&&kuyruk[i].__i<yeniB){c.out.push(kuyruk[i]);i++}
     c.B=yeniB;
   }
@@ -1950,7 +2039,10 @@ function drawProtractor(){
     if(long)octx.fillText(a,x+Math.cos(t)*(R-30),y-Math.sin(t)*(R-30)+4)}
   octx.beginPath();octx.arc(x,y,3.5,0,7);octx.fill();octx.restore();
 }
-function pushLaser(e){laserKick();const r=stageRect||(stageRect=stage.getBoundingClientRect());laserTrail.push({x:e.clientX-r.left,y:e.clientY-r.top,t:performance.now()})}
+/* Son lazer noktasının zamanı: Canlı RGB döngüsü iz ekrandayken yeniden
+   çizim yapmasın diye okunuyor (pro-neon.js). İz dizisinin DOLU olmasına
+   bakmak yetmiyordu: ilk nokta eklenmeden önceki kare sızıyordu. */
+function pushLaser(e){laserKick();window.__laserT=performance.now();const r=stageRect||(stageRect=stage.getBoundingClientRect());laserTrail.push({x:e.clientX-r.left,y:e.clientY-r.top,t:performance.now()})}
 let laserRunning=false;
 function laserKick(){if(!laserRunning){laserRunning=true;requestAnimationFrame(laserLoop)}}
 function laserLoop(){
@@ -2029,11 +2121,17 @@ function spotTasi(x,y){
    olayda güncellenince ekranın göremeyeceği 2–3 kat fazla iş yapılıyordu.
    Artık son konum saklanır ve kareye yalnız BİR kez uygulanır. */
 let spotBek=0, spotX=0, spotY=0;
-function spotUygula(){spotBek=0;spotKur();spotTasi(spotX,spotY)}
+function spotUygula(){spotBek=0;spotKur();spotTasi(spotX,spotY);
+  /* Spot ışığının son hareket zamanı: Canlı RGB döngüsü bu sırada
+     yeniden çizim yapmasın diye okunuyor (pro-neon.js). */
+  window.__spotT=performance.now()}
 function moveSpot(e){const r=stageRect||(stageRect=stage.getBoundingClientRect());
   spotX=e.clientX-r.left; spotY=e.clientY-r.top;
   if(!spotBek)spotBek=requestAnimationFrame(spotUygula)}
 function toggleSpot(on){spotOn=on??!spotOn;spot.style.display=spotOn?'block':'none';
+  /* Açılış da bir hareket sayılır: ilk pointermove gelene kadar geçen
+     karede Canlı RGB bir tur ilerliyordu. */
+  window.__spotT=performance.now();
   if(spotOn){const r=stage.getBoundingClientRect();spotKur();spotTasi(r.width/2,r.height/2)}
   markRail()}
 /* moveSpot yukarıdaki ana pointermove dalında zaten çağrılıyor; burada

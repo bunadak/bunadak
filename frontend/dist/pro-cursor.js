@@ -426,10 +426,12 @@
     if (!ui || ui.dataset.proCursor) return;
     ui.dataset.proCursor = "1";
 
-    ekle(sec("Pro İmleç — Kalem Figürü"));
+    /* Başlık "Pro İmleç — Kalem Figürü" idi; panelin hiçbir başka bölümü
+       kendini "Pro" diye adlandırmıyor. Sade ad hem dürüst hem tutarlı. */
+    ekle(sec("İmleç"));
     ekle(el('<div class="set-row" style="display:block"><div><div class="t">🖊️ İmleç Figürü</div>' +
-      '<div class="d">Çizim yaparken fare okunun yerine gerçek bir kalem görünür; mürekkep tam ucundan çıkar. ' +
-      'Aşağıdan seç — her figür kendi boyutunda önizlenir. Kapalıyken uygulama eski imlecini kullanır.</div></div>' +
+      '<div class="d">Çizerken fare okunun yerine gerçek bir kalem görünür ve mürekkep tam ucundan çıkar. ' +
+      'Kapalıyken uygulamanın kendi imleci kullanılır.</div></div>' +
       '<div class="pcur-grid" id="oCurFig"></div></div>'));
     renderFigGrid();
 
