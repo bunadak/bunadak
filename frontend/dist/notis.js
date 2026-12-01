@@ -140,10 +140,10 @@ const INK={z:1,q:1}; // z: Living Ink zoom bağlamı · q: 1 doküman biriminin 
 // Living Ink: geçerli render'ın zoom bağlamı (dışa aktarımda 1)
 const ES={dx:0,dy:0,raf:0}; // Kenar oto-kaydırma: kare başına tek redraw
 let curCP=null;  // Çark kalemi (özel kalem) aktifse burada tutulur — normal araca geçince sıfırlanır
-const DEF={smart:2.2,ball:2.2,fountain:2.4,pencil:2.2,hl:18,text:24};const DEFV=2; // kalınlık kalibrasyon sürümü
-const KEYDEF={select:'v',smart:'a',ball:'b',fountain:'f',pencil:'p',hl:'h',eraser:'e',text:'t',line:'l',compass:'c',prot:'i',shapes:'g',fit:'0',randColor:'r',boardSwap:'w',panelCycle:'F9',blackPen:'k',darkMode:'d',solve:'q'};
+const DEF={smart:2.2,ball:2.2,fountain:2.4,pencil:2.2,hl:18,text:24,rgb:3.2};const DEFV=2; // kalınlık kalibrasyon sürümü
+const KEYDEF={select:'v',smart:'a',ball:'b',fountain:'f',pencil:'p',hl:'h',rgb:'n',eraser:'e',text:'t',line:'l',compass:'c',prot:'i',shapes:'g',fit:'0',randColor:'r',boardSwap:'w',panelCycle:'F9',blackPen:'k',darkMode:'d',solve:'q',laser:'j',spot:'o',wipe:'F8',sidePanel:'s',rgbCycle:'m',zoom100:'u'};
 let KEYMAP={...KEYDEF};
-const KEYLABELS={select:'Seçim aracı',smart:'Akıllı kalem',ball:'Tükenmez kalem',fountain:'Dolma kalem',pencil:'Kurşun kalem',hl:'Fosforlu kalem',eraser:'Silgi',text:'Metin',line:'Akıllı cetvel',compass:'Pergel',prot:'İletki (açıölçer)',shapes:'Şekiller paneli',fit:'Sığdır — çalışma alanına oturt (PDF/slayt/tahta)',randColor:'Rastgele renge geç',boardSwap:'Boş tahta ↔ son çalışmaya dön',panelCycle:'Panel gizle döngüsü (sol → sol+üst → hepsi görünür)',blackPen:'Siyah kaleme geç',darkMode:'Karanlık mod (tüm uygulama) aç/kapat',solve:'Çözüm modu (soru taşı)'};
+const KEYLABELS={select:'Seçim aracı',smart:'Akıllı kalem',rgb:'RGB kalem',ball:'Tükenmez kalem',fountain:'Dolma kalem',pencil:'Kurşun kalem',hl:'Fosforlu kalem',eraser:'Silgi',text:'Metin',line:'Akıllı cetvel',compass:'Pergel',prot:'İletki (açıölçer)',shapes:'Şekiller paneli',fit:'Sığdır — çalışma alanına oturt (PDF/slayt/tahta)',randColor:'Rastgele renge geç',boardSwap:'Boş tahta ↔ son çalışmaya dön',panelCycle:'Panel gizle döngüsü (sol → sol+üst → hepsi görünür)',blackPen:'Siyah kaleme geç',darkMode:'Karanlık mod (tüm uygulama) aç/kapat',solve:'Çözüm modu (soru taşı)',laser:'Lazer işaretçi',spot:'Spot ışığı aç/kapat',wipe:'Tahtayı temizle',sidePanel:'Yan paneli aç/kapat',rgbCycle:'RGB kalem — sıradaki kip',zoom100:'Gerçek boyut (%100)'};
 
 const SWATCH=['#243B6B','#111827','#C0392B','#E8590C','#0B7285','#2B8A3E','#845EF7','#FFE066'];
 const SWNAME=['Lacivert','Siyah','Kırmızı','Turuncu','Petrol','Yeşil','Mor','Sarı'];
@@ -670,6 +670,9 @@ function proInkPasses(a,rad){
 }
 function proInkPts(o){
   const src=o.points;
+  /* Canlı önizleme kendi kirişini zaten hedefe indirdi (bkz. liveFaired):
+     yeniden bölmek hem gereksiz hem de bütçeye takılıp kiriş kabalaştırır. */
+  if(o.__ready) return src;
   if(o.straight||!src||src.length<4) return src;
   const v=1; // orijinal motor: ayar bağımlılığı yok
   /* Geçerlilik: nokta sayısı + UÇ NOKTA KOORDİNATLARI.
@@ -820,9 +823,37 @@ function drawStroke(c,o){
   c.restore();
 }
 /* Yazı tipi: "Güzel El Yazısı" açıkken metin, Excalifont el yazısı fontuyla çizilir */
-function textFontCSS(size,scale){const s=size*(scale||1);
-  return `600 ${s}px Manrope, sans-serif`}
-function drawText(c,o){c.save();c.globalAlpha*=o.opacity??1;c.fillStyle=o.color;c.font=textFontCSS(o.size);c.textBaseline='top';
+/* METİN YAZI TİPLERİ
+   Uygulama çevrimdışı bir masaüstü gövdesidir; ağdan yazı tipi çekemez.
+   Bu yüzden üçlü, Windows'ta KURULU gelen ailelerden seçildi ve her biri
+   için sırayla yedek verildi. "El yazısı" ailesinin başındaki Ink Free
+   Windows 10/11 ile gelir ve el çizimi tahta görünümünü veren asıl yüzdür. */
+const TEXTFONTS={
+  el:'"Ink Free","Segoe Print","Bradley Hand","Comic Sans MS",cursive',
+  duz:'Manrope,"Segoe UI",system-ui,sans-serif',
+  kod:'"Cascadia Code",Consolas,"Courier New",ui-monospace,monospace'
+};
+const TEXTFONTADI={el:'El Yazısı',duz:'Düz',kod:'Daktilo'};
+let textFont='el', textAlign='left';
+function textFontCSS(size,scale,fam){const s=size*(scale||1);
+  const a=TEXTFONTS[fam||textFont]||TEXTFONTS.duz;
+  return (fam==='kod'||(!fam&&textFont==='kod')?'500 ':'600 ')+s+'px '+a}
+/* Satır genişliği gerçekten ÖLÇÜLÜR: eski bbox karakter sayısını sabit bir
+   katsayıyla çarpıyordu, oransız yazı tiplerinde seçim çerçevesi yazının
+   yanından kayıyordu. */
+let _olcC=null;
+function textOlc(o){
+  if(!_olcC)_olcC=document.createElement('canvas').getContext('2d');
+  _olcC.font=textFontCSS(o.size,1,o.font);
+  let w=0; for(const ln of String(o.text||'').split('\n'))w=Math.max(w,_olcC.measureText(ln).width);
+  return w;
+}
+function drawText(c,o){c.save();c.globalAlpha*=o.opacity??1;c.fillStyle=o.color;
+  c.font=textFontCSS(o.size,1,o.font);c.textBaseline='top';
+  const hiz=o.align||'left';
+  if(hiz!=='left'){const w=textOlc(o);c.textAlign=hiz==='center'?'center':'right';
+    const x=hiz==='center'?o.x+w/2:o.x+w;
+    o.text.split('\n').forEach((ln,i)=>c.fillText(ln,x,o.y+i*o.size*1.25));c.restore();return}
   o.text.split('\n').forEach((ln,i)=>c.fillText(ln,o.x,o.y+i*o.size*1.25));c.restore()}
 function drawImage(c,o){if(!o._img||!o._img.complete)return;c.save();c.globalAlpha*=o.opacity??1;
   c.translate(o.x+o.w/2,o.y+o.h/2);c.rotate(o.rot||0);c.drawImage(o._img,-o.w/2,-o.h/2,o.w,o.h);c.restore()}
@@ -830,7 +861,8 @@ function drawObj(c,o){const mk=o._mk;if(mk){c.save();c.globalAlpha*=.22}if(o.typ
 
 function bboxOf(o){
   if(o.type==='stroke'){let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const p of o.points){x0=Math.min(x0,p.x);y0=Math.min(y0,p.y);x1=Math.max(x1,p.x);y1=Math.max(y1,p.y)}const m=o.size/2+2;return{x0:x0-m,y0:y0-m,x1:x1+m,y1:y1+m}}
-  if(o.type==='text'){const lines=o.text.split('\n');const w=Math.max(...lines.map(l=>l.length))*o.size*.58;return{x0:o.x,y0:o.y,x1:o.x+w,y1:o.y+lines.length*o.size*1.25}}
+  if(o.type==='text'){const lines=o.text.split('\n');const w=textOlc(o);
+    return{x0:o.x,y0:o.y,x1:o.x+w,y1:o.y+lines.length*o.size*1.25}}
   if(o.type==='image'){const cx=o.x+o.w/2,cy=o.y+o.h/2,r=Math.hypot(o.w,o.h)/2;if(o.rot){return{x0:cx-r,y0:cy-r,x1:cx+r,y1:cy+r}}return{x0:o.x,y0:o.y,x1:o.x+o.w,y1:o.y+o.h}}
   if(o.type==='group'){let b={x0:1e9,y0:1e9,x1:-1e9,y1:-1e9};for(const ch of o.children){const cb=bboxOf(ch);b.x0=Math.min(b.x0,cb.x0);b.y0=Math.min(b.y0,cb.y0);b.x1=Math.max(b.x1,cb.x1);b.y1=Math.max(b.y1,cb.y1)}return b}
 }
@@ -1102,7 +1134,13 @@ stage.addEventListener('pointerdown',e=>{
   if(layer().locked){toast.error('Bu katman kilitli 🔒 — çizmek için katman panelinden kilidi aç.');return}
   const p0=S.pressure?(e.pressure||0.5):0.5;
   stabPt={x:pt.x,y:pt.y};
+  /* RGB kalemle çizilen her çizgi KENDİ kipini taşır. Efekt böylece genel
+     bir anahtar değil, nesnenin özelliğidir: normal kalemle yazılanlar RGB
+     açıldı diye değişmez, RGB ile yazılanlar kip sonradan değiştirilse bile
+     çizildikleri hâlde kalır ve dosyaya da öyle kaydedilir. */
+  const rgbKip=(tool==='rgb'&&window.proNeon)?window.proNeon.mode():null;
   live={type:'stroke',tool,color:tool==='hl'?'#FFE066':penColor,size:penSize,
+    rgb:rgbKip||undefined,
     opacity:(tool==='hl'?Math.min(penOp,.6):penOp)*(typeof pkFlowK==='function'?pkFlowK():1)*(curCP&&curCP.flow!=null?curCP.flow:1),
     pk:(typeof pkPressK==='function'?pkPressK():.8),nib:(typeof pkNibK==='function'?pkNibK():1),
     tp:(typeof pkTaperK==='function'?pkTaperK():undefined),
@@ -1205,11 +1243,112 @@ function finishPointer(e){
     if(lp&&dist(lp,pt)>0.05)live.points.push({x:pt.x,y:pt.y,p,t:performance.now()});
     commitStroke();fwLeave();azOut();return}
 }
+/* ===========================================================================
+   CANLI YUMUŞATMA — "yazarken tırtıklı, bırakınca düzgün" sorununun kökü
+   ---------------------------------------------------------------------------
+   Tırtık bir ÇÖZÜNÜRLÜK sorunu değildi; iki ayrı geometri çiziliyordu.
+   commitStroke, kalem kalkınca noktaları Chaikin ile 2–4 kez bölüyor ve
+   köşeleri yuvarlıyor. Canlı önizleme ise HAM noktalarla çiziliyordu: hızlı
+   yazarken noktalar seyrekleşiyor, kenar çokgeni gerçek eğriyi izleyemiyor
+   ve sınırda köşeler görünüyordu. Kalemi bırakınca aynı çizgi bölünüp
+   yeniden çizildiği için tırtık "kendiliğinden düzeliyor" sanılıyordu.
+
+   Çözüm, canlı önizlemeye AYNI bölmeyi uygulamak. Her karede baştan
+   hesaplamak pahalı olurdu (3 geçiş, 1500 noktalık bir çizgide karede ~10
+   bin nesne). Bunun yerine sonuç artımlı tutulur: çizginin geride kalan
+   kısmı bir kez hesaplanıp dondurulur, her karede yalnız SON ~80 nokta
+   yeniden bölünür. Chaikin yerel bir işlemdir — bir çıkış noktası yalnız
+   birkaç komşu giriş noktasına bağlıdır — bu yüzden 24 noktalık örtüşmeyle
+   yapılan ekleme, baştan hesaplamayla gözle ayırt edilemez.
+
+   Maliyet karede sabittir ve çizgi uzadıkça artmaz. */
+function chaikinProv(pts,passes){
+  let P=pts;
+  for(let k=0;k<passes;k++){
+    const np=[P[0]];
+    for(let j=0;j<P.length-1;j++){
+      const a=P[j],b=P[j+1],ta=a.t,tb=b.t,iki=(ta!=null&&tb!=null);
+      np.push({x:a.x*.75+b.x*.25,y:a.y*.75+b.y*.25,p:a.p,t:iki?(ta*.75+tb*.25):ta,__i:a.__i},
+              {x:a.x*.25+b.x*.75,y:a.y*.25+b.y*.75,p:b.p,t:iki?(ta*.25+tb*.75):tb,__i:a.__i});
+    }
+    np.push(P[P.length-1]);
+    P=np;
+  }
+  return P;
+}
+/* Canlı önizlemenin KİRİŞİ de kalıcı çizgininkiyle aynı olmalı.
+   Ölçüm (uzun ve hızlı bir çizgi, 300 nokta): canlı kiriş 1.73 px, hedef
+   0.75 px, kalıcı 0.768 px. Fark proInkPasses'teki bütçeden geliyordu —
+   n*2^k toplam nokta sınırı (INK_BUDGET) aşılınca geçiş sayısı düşürülür,
+   kiriş kalem yarıçapını aşar ve kenarda çokgen köşeleri görünür. Kalem
+   kalkınca commitStroke noktaları zaten böldüğü için aynı çizgi kendiliğinden
+   düzeliyordu; kullanıcının gördüğü "yazarken tırtıklı, bırakınca düzgün"
+   tam olarak buydu.
+
+   Bütçeyi yükseltmek her yeniden çizimi pahalılaştırırdı. Bunun yerine
+   bölme ARTIMLI yapılır: geride kalan kısım bir kez hesaplanıp dondurulur,
+   her karede yalnız son ~56 giriş noktası yeniden bölünür. Böylece kiriş
+   hedefe iner ama kare başına iş çizgi uzadıkça artmaz. Sonuç hazır
+   geldiği için proInkPts onu olduğu gibi kullanır (__ready). */
+const LF_ORT=24, LF_ILERI=48, LF_PAY=32, LF_KMAX=7;
+
+/* proInkSmooth'un ilk aşaması: merkez ağırlıklı /8 alçak geçiren. Yerel bir
+   süzgeçtir (üç komşu), bu yüzden artımlı hesapta aynen uygulanabilir. */
+function lfYumusat(src){
+  const n=src.length; if(n<3)return src.slice();
+  const P=q=>(q==null?0.6:q), a=[src[0]];
+  for(let i=1;i<n-1;i++){const p0=src[i-1],p1=src[i],p2=src[i+1];
+    a.push({x:(p0.x+6*p1.x+p2.x)/8,y:(p0.y+6*p1.y+p2.y)/8,
+            p:(P(p0.p)+6*P(p1.p)+P(p2.p))/8,t:p1.t,__i:p1.__i})}
+  a.push(src[n-1]); return a;
+}
+
+function liveFaired(o){
+  const P=o.points, n=P.length;
+  if(n<4)return null;
+  const rad=Math.max(.3,(o.size||2.2)*.5), tgt=proInkChord(rad);
+  let c=o.__lf;
+  if(!c)c=o.__lf={B:0,out:[],sum:0,cnt:0,k:-1,tgt:0};
+  /* Ortalama kiriş artımlı tutulur: her karede baştan toplanmaz. */
+  /* Tek bir sıçrama (kalem kalkıp başka yere inmesi, dokunma atlaması)
+     ortalamayı şişirip bütün çizgiyi gereksiz sıklaştırmasın: her kiriş
+     o ana kadarki ortalamanın en çok altı katı sayılır. */
+  for(let i=Math.max(1,c.cnt+1);i<n;i++){
+    const d=Math.hypot(P[i].x-P[i-1].x,P[i].y-P[i-1].y);
+    c.sum+=(c.cnt>4)?Math.min(d,(c.sum/c.cnt)*6):d;
+    c.cnt=i;
+  }
+  const ort=c.cnt?c.sum/c.cnt:0;
+  /* %5 tolerans: proInkPasses'in "yoğun" eşiğiyle aynı. Tam hedefe
+     yuvarlamak bir geçiş daha ekliyor ve nokta sayısını boşuna ikiye
+     katlıyordu (900 noktalık çizgide 57 600 yerine 28 800). */
+  const esik=tgt*1.05;
+  let k=(ort>esik)?Math.ceil(Math.log2(ort/esik)):0;
+  if(!isFinite(k)||k<0)k=0;
+  if(k>LF_KMAX)k=LF_KMAX;
+  if(k<2&&ort>tgt*1.05)k=2;                 // proInkPasses ile aynı taban
+  if(c.k!==k||c.tgt!==tgt){c.k=k;c.tgt=tgt;c.B=0;c.out=[]}
+  if(k===0)return null;                      // girdi zaten yeterince sık
+
+  const bas=Math.max(0,c.B-LF_ORT);
+  const kuyruk=chaikinProv(lfYumusat(P.slice(bas).map((q,i)=>({x:q.x,y:q.y,p:q.p,t:q.t,__i:i+bas}))),k);
+  let i=0; while(i<kuyruk.length&&kuyruk[i].__i<c.B)i++;
+  if(n-c.B>LF_ILERI){
+    const yeniB=n-LF_PAY;
+    while(i<kuyruk.length&&kuyruk[i].__i<yeniB){c.out.push(kuyruk[i]);i++}
+    c.B=yeniB;
+  }
+  return i?c.out.concat(kuyruk.slice(i)):(c.out.length?c.out.concat(kuyruk):kuyruk);
+}
+
 function drawLive(e){
   drawOverlay();
   const off=curOff();
   octx.save();octx.setTransform(DPR*view.s,0,0,DPR*view.s,Math.round(DPR*(view.x+off.x*view.s)),Math.round(DPR*(view.y+off.y*view.s)));
-  drawStroke(octx,live);
+  /* Önizleme, kalem kalkınca oluşacak geometrinin aynısıyla çizilir. */
+  const hazir=(live.points&&live.points.length>3)?liveFaired(live):null;
+  const onizleme=hazir?Object.assign({},live,{points:hazir,__ready:1}):live;
+  drawStroke(octx,onizleme);
   if(S.proPens&&live.points.length>1&&['smart','ball','fountain','hl'].includes(live.tool)){
     /* PRO İMZA: canlı uç ışıltısı — yalnız çizim ANINDA görünür, kayda girmez */
     const tip=live.points.at(-1);
@@ -1249,6 +1388,7 @@ function commitStroke(){
   let o=live;live=null;
   if(o.points.length<2){drawOverlay();return}
   const cp=o.cp;delete o.cp; // çark kalemi parametreleri — stroke'a serileştirilmez
+  delete o.__lf;             // canlı yumuşatma önbelleği de belgeye girmez
   const passes=cp?clamp(Math.round(cp.smoothing*1.6+cp.streamline*1.2),1,3):Math.round(S.smooth*2)+(o.tool==='smart'?1:0);
   /* t ARA DEĞERLENİR: Chaikin çıkışına zaman damgası yazılmıyordu, bu yüzden
      hız→basınç kullanan kalemlerde (akıllı kalem, çark kalemleri) "hız" diye
@@ -1331,6 +1471,8 @@ const PEN_MODEL={
   fountain:{base:.30, mid:.72, exp:2.0, taper:.16, taperMin:.22, cap:12},
   pencil:  {base:.58, mid:.78, exp:1.1, taper:.05, taperMin:.70, cap:4},
   ball:    {base:.80, mid:.92, exp:.8,  taper:.03, taperMin:.82, cap:3},
+  /* RGB kalem mürekkep DAVRANIŞI bakımından akıllı kalemdir; farkı rengidir. */
+  rgb:     {base:.42, mid:.70, exp:1.6, taper:.09, taperMin:.46, cap:7},
 };
 /* Aygıt gerçekten basınç veriyor mu? Kalemsiz girdide bütün örnekler aynı
    sabit değeri taşır; o zaman modele geçilir. */
@@ -1946,7 +2088,8 @@ function openTextEditor(pt,obj){
   textEdit.style.display='block';
   textEdit.style.left=((pt.x+off.x)*view.s+view.x)+'px';
   textEdit.style.top=((pt.y+off.y)*view.s+view.y-4)+'px';
-  textEdit.style.font=textFontCSS(size,view.s);
+  textEdit.style.font=textFontCSS(size,view.s,obj?obj.font:textFont);
+  textEdit.style.textAlign=obj?(obj.align||'left'):textAlign;
   textEdit.style.color=obj?obj.color:penColor;
   /* Genişlik içeriğe göre büyür (en çok 60ch) — uzun satır kutunun dışına
      taşıp görünmez olmuyor; sağ kenardan sürüklenerek de ayarlanabilir. */
@@ -1966,7 +2109,7 @@ function syncTextEditPos(){
   textEdit.style.left=((textPos.x+off.x)*view.s+view.x)+'px';
   textEdit.style.top=((textPos.y+off.y)*view.s+view.y-4)+'px';
   const size=editingObj?editingObj.size:DEF.text;
-  textEdit.style.font=textFontCSS(size,view.s);
+  textEdit.style.font=textFontCSS(size,view.s,editingObj?editingObj.font:textFont);
 }
 window.syncTextEditPos=syncTextEditPos;
 textEdit.addEventListener('input',()=>{textEdit.style.height='auto';textEdit.style.height=textEdit.scrollHeight+'px'});
@@ -1974,7 +2117,8 @@ function commitText(){
   if(textEdit.style.display==='none'||textEdit.style.display==='')return;
   const val=textEdit.value.trim();textEdit.style.display='none';
   if(editingObj){snapshotDeep();if(val){editingObj.text=textEdit.value;editingObj._bb=null}else{for(const l of page().layers)l.objects=l.objects.filter(o=>o!==editingObj)}editingObj=null}
-  else if(val){snapshot();layer().objects.push({type:'text',x:textPos.x,y:textPos.y,text:textEdit.value,size:DEF.text,color:penColor,opacity:penOp})}
+  else if(val){snapshot();layer().objects.push({type:'text',x:textPos.x,y:textPos.y,text:textEdit.value,
+    size:DEF.text,color:penColor,opacity:penOp,font:textFont,align:textAlign})}
   if(val)memStore(val);memHide();
   redraw();
 }
@@ -2281,9 +2425,22 @@ function ico(id,size,sw){
   return '<svg width="'+size+'" height="'+size+'" viewBox="0 0 32 32" fill="none">'+b+'</svg>';
 }
 const I=(()=>{const o={};for(const k in ICON)o[k]=ico(k,19,2.6);return o})();
+/* RGB kalem simgesi iki tonlu simge dilinin dışındadır ve olmalıdır: aracın
+   bütün anlamı renk tayfı. Gövde diğer kalemlerle aynı eğimde; ucundan çıkan
+   çizgi tayfın kendisi. */
+I.rgb='<svg width="19" height="19" viewBox="0 0 32 32" fill="none">'+
+  '<defs><linearGradient id="rgbG" x1="0" y1="1" x2="1" y2="0">'+
+  '<stop offset="0" stop-color="#FF3B6B"/><stop offset=".3" stop-color="#FFB454"/>'+
+  '<stop offset=".58" stop-color="#3DDC84"/><stop offset=".8" stop-color="#36C5F0"/>'+
+  '<stop offset="1" stop-color="#9B6BFF"/></linearGradient></defs>'+
+  '<path d="M4.6 27.4 10.9 24.1 24.6 10.4A2.3 2.3 0 0 0 21.3 7.1L7.6 20.8Z" '+
+  'stroke="currentColor" stroke-width="2.3" stroke-linejoin="round" fill="none"/>'+
+  '<path d="M7.6 20.8 10.9 24.1" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/>'+
+  '<path d="M16.6 27.6c3.4-4.6 7.2-6 12.8-5.8" stroke="url(#rgbG)" stroke-width="3.2" '+
+  'stroke-linecap="round" fill="none"/></svg>';
 const TOOLS=[
  {id:'select',n:'Seçim',k:'select'},{id:'pan',n:'Kaydır (El)',k:''},'—',
- {id:'smart',n:'Akıllı Kalem',k:'smart'},{id:'ball',n:'Tükenmez Kalem',k:'ball'},{id:'fountain',n:'Dolma Kalem',k:'fountain'},{id:'pencil',n:'Kurşun Kalem',k:'pencil'},{id:'hl',n:'Fosforlu Kalem',k:'hl'},{id:'eraser',n:'Akıllı Silgi',k:'eraser'},{id:'wipe',n:'Tahtayı Temizle',k:''},'—',
+ {id:'smart',n:'Akıllı Kalem',k:'smart'},{id:'ball',n:'Tükenmez Kalem',k:'ball'},{id:'fountain',n:'Dolma Kalem',k:'fountain'},{id:'pencil',n:'Kurşun Kalem',k:'pencil'},{id:'hl',n:'Fosforlu Kalem',k:'hl'},{id:'rgb',n:'RGB Kalem',k:'rgb'},{id:'eraser',n:'Akıllı Silgi',k:'eraser'},{id:'wipe',n:'Tahtayı Temizle',k:''},'—',
  {id:'text',n:'Metin',k:'text'},{id:'line',n:'Akıllı Cetvel',k:'line'},{id:'compass',n:'Dijital Pergel',k:'compass'},{id:'prot',n:'İletki (Açıölçer)',k:'prot'},{id:'shapes',n:'Şekiller & Figürler',k:'shapes'},'—',
  {id:'laser',n:'Lazer İşaretçi',k:''},{id:'spot',n:'Spot Işığı',k:''},'—',
  {id:'solve',n:'Çözüm Modu',k:'solve'}
@@ -2310,7 +2467,7 @@ function toDocCenterLocal(){const r=stage.getBoundingClientRect();const off=curO
 function markRail(){$$('.rtool').forEach(b=>{b.classList.toggle('on',b.dataset.t===tool);
   if(b.dataset.t==='spot')b.classList.toggle('on2',spotOn);
   if(b.dataset.t==='solve')b.classList.toggle('on2',!!scratch||tool==='solve')})}
-const TOOLNAMES={select:'Seçim',smart:'Akıllı Kalem',ball:'Tükenmez',fountain:'Dolma Kalem',pencil:'Kurşun Kalem',hl:'Fosforlu',eraser:'Akıllı Silgi',text:'Metin',line:'Akıllı Cetvel',compass:'Pergel',laser:'Lazer',spot:'Spot',pan:'Kaydır',sticker:'Çıkartma',solve:'Soru Taşı'};
+const TOOLNAMES={select:'Seçim',smart:'Akıllı Kalem',rgb:'RGB Kalem',ball:'Tükenmez',fountain:'Dolma Kalem',pencil:'Kurşun Kalem',hl:'Fosforlu',eraser:'Akıllı Silgi',text:'Metin',line:'Akıllı Cetvel',compass:'Pergel',laser:'Lazer',spot:'Spot',pan:'Kaydır',sticker:'Çıkartma',solve:'Soru Taşı'};
 function setTool(t){const _PENS=['smart','ball','fountain','pencil','hl'];if(_PENS.includes(tool)&&tool!==t)prevPen=tool;curCP=null;
   if(tool==='prot'&&t!=='prot'){protractor=null;try{drawOverlay()}catch(_){}}   // iletkiden çıkınca tuvalden kalkar
   tool=t;if(t!=='select'){selection=[];renderSelInfo();redraw()}
@@ -2323,11 +2480,14 @@ function setTool(t){const _PENS=['smart','ball','fountain','pencil','hl'];if(_PE
 function renderOpts(){
   $('#toolName').textContent=(tool==='smart'?'✦ ':'')+(TOOLNAMES[tool]||tool);
   // Bağlama duyarlı üst çubuk: yalnızca seçili araçla ilgili kontroller görünür
-  const PENS=['smart','ball','fountain','pencil','hl'];
+  const PENS=['smart','ball','fountain','pencil','hl','rgb'];
   const showColor=(PENS.includes(tool)&&tool!=='hl')||['text','line','compass'].includes(tool);
   const showSize=PENS.includes(tool)||['line','compass','eraser'].includes(tool);
   const showOp=PENS.includes(tool)||['line','compass'].includes(tool);
-  const showFav=PENS.includes(tool);
+  /* RGB kalemde kalem profilleri gizlenir: üst çubukta kip şeridine yer
+     açmak gerekiyor ve profiller klasik kalemlerin uç/basınç ayarları
+     için tutuluyor, RGB'nin ayarı kipidir. */
+  const showFav=PENS.includes(tool)&&tool!=='rgb';
   $('#colorWrap').style.display=showColor?'flex':'none';
   $('#sizeCtrl').style.display=showSize?'flex':'none';
   $('#opCtrl').style.display=showOp?'flex':'none';
@@ -3790,7 +3950,7 @@ window.addEventListener('keydown',e=>{
   const act=Object.keys(KEYMAP).find(a=>KEYMAP[a]===k);
   if(act){
     e.preventDefault();
-    const tm={select:1,smart:1,ball:1,fountain:1,pencil:1,hl:1,eraser:1,text:1,line:1,compass:1,prot:1};
+    const tm={select:1,smart:1,ball:1,fountain:1,pencil:1,hl:1,rgb:1,eraser:1,text:1,line:1,compass:1,prot:1};
     if(tm[act]){setTool(act);return}
     if(act==='shapes'){toggleShapePop();return}
     if(act==='fit'){fitSmart();return}
@@ -3800,6 +3960,32 @@ window.addEventListener('keydown',e=>{
     if(act==='blackPen'){blackPen();return}
     if(act==='darkMode'){toggleDark();return}
     if(act==='solve'){solveClick();return}
+    /* Sonradan eklenen eylemler. Hepsi tuş atamasından değiştirilebilir;
+       varsayılanları KEYDEF'te. */
+    if(act==='laser'){setTool('laser');return}
+    if(act==='spot'){toggleSpot();return}
+    if(act==='wipe'){wipeBoard();return}
+    if(act==='sidePanel'){const b=$('#sideBtn');if(b)b.click();return}
+    if(act==='zoom100'){setZoom(1);return}
+    if(act==='rgbCycle'){
+      try{
+        if(tool!=='rgb')setTool('rgb');
+        const M=window.proNeon&&window.proNeon.modes;
+        if(M&&M.length){const i=M.findIndex(x=>x[0]===window.proNeon.mode());
+          window.proNeon.set(M[(i+1)%M.length][0]);}
+      }catch(_){}
+      return;
+    }
+  }
+  /* Köşeli parantezler: kalem kalınlığı bir adım ince / kalın. Tek tuşla
+     ayarlanabilen kısayollar yalnız harf ve rakam olabildiği için bunlar
+     sabittir; Ctrl'lü hâlleri katman sırasıdır, karışmaz. */
+  if((k==='['||k===']')&&!e.ctrlKey&&!e.metaKey){
+    const r=$('#sizeRng'); if(r){
+      const ad=+r.step||.5, v=Math.max(+r.min,Math.min(+r.max,(+r.value)+(k===']'?ad:-ad)));
+      r.value=String(v); r.dispatchEvent(new Event('input',{bubbles:true}));
+      e.preventDefault(); return;
+    }
   }
   if(k==='x'&&!Object.values(KEYMAP).includes('x')){swapPen();return}
   if(['1','2','3','4','5','6'].includes(k)&&!Object.values(KEYMAP).includes(k)){applyFav(+k-1);return}
@@ -4133,7 +4319,7 @@ window.addEventListener('keydown',e=>{if(e.key==='Escape'&&ringOpen)closeRing(fa
    AKILLI KALEM GEÇİŞİ (PDF #10) — X tuşu / stylus yan tuşu
 ============================================================ */
 function swapPen(){
-  const PENS=['smart','ball','fountain','pencil','hl'];
+  const PENS=['smart','ball','fountain','pencil','hl','rgb'];
   if(!PENS.includes(prevPen))prevPen='ball';
   const target=prevPen;
   setTool(target);

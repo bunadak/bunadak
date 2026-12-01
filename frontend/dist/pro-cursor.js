@@ -211,7 +211,9 @@
   function glowColor() {
     try {
       var o = window.proNeon && window.proNeon.opts();
-      if (!o || o.kip === "off" || o.kip === "kapali") return "";
+      /* Hale YALNIZ RGB kalem seçiliyken: efekt artık genel bir anahtar
+         değil, o kaleme ait bir özellik. */
+      if (!o || typeof tool === "undefined" || tool !== "rgb") return "";
       if (o.kip === "akis" || o.kip === "canli") return "#58E6FF";
       if (o.kip === "kromatik") return "#FF1E8E";
       return inkColor();
@@ -259,7 +261,7 @@
   }
 
   /* --------------------------------------------------------------- UYGULA */
-  var PENS = { smart: 1, ball: 1, fountain: 1, pencil: 1, hl: 1, sticker: 1 };
+  var PENS = { smart: 1, ball: 1, fountain: 1, pencil: 1, hl: 1, rgb: 1, sticker: 1 };
   var PRECISE = { line: 1, compass: 1, solve: 1, shapes: 1, laser: 1, spot: 1 };
   /* Uygulamanın kendi imlecine bırakılan araçlar: metin (I işareti), seçim (ok),
      el/kaydırma (grab). Bunlar dışında her araçta kalem figürü görünür. */

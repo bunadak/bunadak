@@ -35,7 +35,11 @@
 
   /* ------------------------------------------------- 1) ARAYÜZ ÖLÇEĞİ */
   let st = null;
-  function oku() { const v = +(localStorage.getItem(KS) || 100); return (v >= 85 && v <= 130) ? v : 100 }
+  /* Fabrika ölçeği %85. Varsayılan %100'de araç rayı ve üst panel çalışma
+   alanından fazla yer alıyordu; %85 tuvale belirgin biçimde daha çok yer
+   bırakıyor ve yazılar hâlâ rahat okunuyor. */
+const OLCEK_FAB = 85;
+function oku() { const v = +(localStorage.getItem(KS) || OLCEK_FAB); return (v >= 85 && v <= 130) ? v : OLCEK_FAB }
   function olcek(yuzde) {
     const k = Math.max(85, Math.min(130, yuzde | 0)) / 100;
     if (!st) { st = document.createElement('style'); st.id = 'proUiScale'; document.head.appendChild(st) }
@@ -63,7 +67,8 @@
     /* Izgara değişimi window resize olayı doğurmaz: tuval elle yenilenir. */
     try { resize() } catch (_) { }
     try { if (typeof fitSmart === 'function') fitSmart(); else if (typeof fit === 'function') fit() } catch (_) { }
-    const o = $i('oScaleOut'); if (o) o.textContent = '%' + Math.round(k * 100) + (k === 1 ? ' — fabrika ayarı' : '');
+    const o = $i('oScaleOut');
+    if (o) o.textContent = '%' + Math.round(k * 100) + (Math.round(k * 100) === OLCEK_FAB ? ' — fabrika ayarı' : '');
   }
 
   /* ------------------------------------------------------------- ARAYÜZ */

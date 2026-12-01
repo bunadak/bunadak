@@ -354,12 +354,11 @@
       </div>
 
       <div class="set-pane" id="sp-keys">
-        <div class="pkx-sec">Tuş Atamaları<span class="pkx-sub">tuşa tıkla, yeni tuşa bas</span></div>
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>
-            <div class="d" style="margin:0 0 10px">Tuşa tıkla, yeni tuşa bas. Sabit: Ctrl+Z/Y, Ctrl+G/D/A, Del, Boşluk, Esc, +/−, PgUp/PgDn.</div>
+        <!-- Sabit kombinasyonlar artık bir cümle değil, panelin sonundaki
+             tablodur (pro-kisayol.js): aynı bilgiyi iki yerde tekrarlamak
+             yerine okunur bir listeye alındı. Kopuk SVG düğmesi de kaldırıldı. -->
         <div id="keyList"></div>
-        <div style="margin-top:12px;display:flex;justify-content:space-between;align-items:center">
-          <span style="font-size:11px;color:var(--mut);font-weight:600">Sabit: Ctrl+Z/Y, Ctrl+G/D/A, Del, Boşluk, Esc, +/−, PgUp/PgDn</span>
+        <div style="margin-top:16px;display:flex;justify-content:flex-end">
           <button class="ghost" id="keyReset">Varsayılanlara dön</button>
         </div>
       </div>
@@ -441,6 +440,7 @@
 <script src="pro-i18n6.js"></script>
 <script src="pro-i18n7.js"></script>
 <script src="pro-i18n8.js"></script>
+<script src="pro-i18n9.js"></script>
 <script src="pro-session.js"></script>
 <script src="pro-export.js"></script>
 <script src="pro-perfect.js"></script>
@@ -448,6 +448,9 @@
 <script src="pro-capture.js"></script>
 <script src="pro-studio.js"></script>
 <script src="pro-neon.js"></script>
+<script src="pro-metin.js"></script>
+<script src="pro-sekil.js"></script>
+<script src="pro-kisayol.js"></script>
 <script src="pro-num.js"></script>
 <script src="pro-present.js"></script>
 </body>

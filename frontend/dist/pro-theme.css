@@ -601,49 +601,20 @@ dialog.ask-dlg::backdrop{background:rgba(6,9,16,.55)}
 #capWrap .cap-frame, #capWrap .cap-tag { transition: opacity .18s var(--ease), border-color .18s var(--ease) }
 
 /* ========================================================================
-   IŞIKLI MÜREKKEP — üst çubuk düğmesi ve hızlı panel
-   Panel gövdenin çocuğudur: #stage'in z-index:1 yığma bağlamına hapsolup
-   üst çubuğun altında kalmasın diye. Aynı hata daha önce "tahtaya yansıt"
-   çubuğunda yaşanmıştı.
+   RGB KALEM — üst paneldeki kip şeridi
+   Yalnız RGB kalem seçiliyken görünür (pro-neon.js, renderOpts sarmalı).
+   Eski açılır menü kaldırıldı: kipler artık aracın kendi seçenekleri.
    ===================================================================== */
-#neonBtn.on { background: color-mix(in srgb, currentColor 16%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 42%, transparent) }
-
-#neonPop {
-  position: fixed; z-index: 70; width: 318px; padding: 12px;
-  border-radius: 16px; background: var(--pop-bg, var(--panel, #17204a));
-  border: 1px solid color-mix(in srgb, var(--fg, #fff) 14%, transparent);
-  box-shadow: 0 18px 48px rgba(0, 0, 0, .46), 0 2px 8px rgba(0, 0, 0, .3);
-  color: var(--fg, #e9edff); animation: npIn .14s ease-out;
-}
-@keyframes npIn { from { opacity: 0; transform: translateY(-6px) } to { opacity: 1; transform: none } }
-
-#neonPop .np-bas { font-weight: 700; font-size: 13px; letter-spacing: .2px; margin: 2px 2px 10px;
-  display: flex; align-items: baseline; gap: 8px }
-#neonPop .np-bas span { font-weight: 500; font-size: 11px; opacity: .62 }
-
-#neonPop .np-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px }
-#neonPop .np-k { display: flex; flex-direction: column; gap: 2px; text-align: left;
-  padding: 8px 10px; border-radius: 11px; cursor: pointer;
-  background: color-mix(in srgb, var(--fg, #fff) 6%, transparent);
-  border: 1px solid transparent; color: inherit; font: inherit; transition: background .12s, border-color .12s }
-#neonPop .np-k:hover { background: color-mix(in srgb, var(--fg, #fff) 11%, transparent) }
-#neonPop .np-k b { font-size: 12.5px; font-weight: 650 }
-#neonPop .np-k i { font-size: 10.5px; font-style: normal; opacity: .6; line-height: 1.25 }
-#neonPop .np-k.on { border-color: var(--acc, #ffb454);
-  background: color-mix(in srgb, var(--acc, #ffb454) 15%, transparent) }
-#neonPop .np-k[data-k="kapali"] { grid-column: 1 / -1; flex-direction: row; align-items: baseline; gap: 8px }
-
-#neonPop .np-sl { display: flex; align-items: center; gap: 9px; margin: 11px 2px 3px }
-#neonPop .np-sl label { font-size: 11.5px; opacity: .78; flex: 0 0 auto }
-#neonPop .np-sl input { flex: 1 1 auto; min-width: 0 }
-#neonPop .np-sl .np-v { font-size: 11.5px; opacity: .72; min-width: 34px; text-align: right;
-  font-variant-numeric: tabular-nums }
-
-#neonPop .np-tum { width: 100%; margin-top: 8px; padding: 7px; border-radius: 10px;
-  background: transparent; border: 1px dashed color-mix(in srgb, var(--fg, #fff) 22%, transparent);
-  color: inherit; opacity: .72; font: inherit; font-size: 11.5px; cursor: pointer }
-#neonPop .np-tum:hover { opacity: 1; background: color-mix(in srgb, var(--fg, #fff) 7%, transparent) }
+.rgb-serit { display: inline-flex; align-items: center; gap: 2px; padding: 2px;
+  border-radius: 999px; background: var(--p3); flex: 0 0 auto }
+.rgb-k { display: inline-flex; align-items: center; justify-content: center;
+  background: transparent; border: 1.5px solid transparent; cursor: pointer;
+  padding: 1.5px; border-radius: 8px; line-height: 0;
+  transition: background .13s, border-color .13s }
+.rgb-k canvas { display: block; border-radius: 6px }
+.rgb-k:hover { background: color-mix(in srgb, var(--tx) 11%, transparent) }
+.rgb-k.on { border-color: var(--acc);
+  background: color-mix(in srgb, var(--acc) 17%, transparent) }
 
 /* ========================================================================
    SAYIYA TIKLA, YAZ (pro-num.js)
@@ -730,3 +701,146 @@ dialog.ask-dlg::backdrop{background:rgba(6,9,16,.55)}
   vertical-align: -3px; color: var(--acc) }
 .set-row .t .ikon svg { width: 100%; height: 100% }
 
+
+/* RGB kalem seçiliyken üst çubukta kip şeridine yer açılır (pro-neon.js) */
+body.rgb-araci #sizeCtrl input[type=range],
+body.rgb-araci #opCtrl input[type=range] { width: 58px }
+body.rgb-araci #sizeCtrl, body.rgb-araci #opCtrl { gap: 5px }
+
+/* ========================================================================
+   METİN ARACI ŞERİDİ (pro-metin.js) — yalnız metin aracında görünür
+   ===================================================================== */
+.mt-serit { display: inline-flex; align-items: center; gap: 7px; flex: 0 0 auto }
+.mt-grp { display: inline-flex; align-items: center; gap: 2px; padding: 2px;
+  border-radius: 999px; background: var(--p3) }
+.mt-y, .mt-b, .mt-h { font: inherit; color: var(--mut); background: transparent;
+  border: none; cursor: pointer; border-radius: 999px; padding: 3px 9px;
+  line-height: 1.1; transition: background .13s, color .13s }
+.mt-y { font-size: 13px; font-weight: 700; min-width: 30px }
+.mt-y[data-y="el"] { font-family: "Ink Free","Segoe Print","Bradley Hand","Comic Sans MS",cursive }
+.mt-y[data-y="duz"] { font-family: Manrope,"Segoe UI",system-ui,sans-serif }
+.mt-y[data-y="kod"] { font-family: "Cascadia Code",Consolas,"Courier New",monospace; font-size: 11.5px }
+.mt-b { font-size: 10.5px; font-weight: 800; letter-spacing: .3px; min-width: 24px }
+.mt-h { display: inline-flex; padding: 3px 5px; line-height: 0 }
+.mt-y:hover, .mt-b:hover, .mt-h:hover { color: var(--tx);
+  background: color-mix(in srgb, var(--tx) 10%, transparent) }
+.mt-y.on, .mt-b.on, .mt-h.on { color: #0E1430; background: var(--acc);
+  box-shadow: 0 1px 5px rgba(0,0,0,.24) }
+
+/* Metin kutusu yazının kendisiyle aynı yüzü taşır: yazarken gördüğün,
+   kutudan çıkınca göreceğinle aynı olsun. */
+#textEdit { letter-spacing: 0 }
+
+/* ========================================================================
+   ŞEKİL KÜTÜPHANESİ (pro-sekil.js) — kategori, arama, adlar
+   ===================================================================== */
+#shapePop.sk-pop { width: 468px; max-width: calc(100vw - 24px);
+  max-height: min(600px, calc(100vh - 24px)); padding: 10px;
+  display: flex; flex-direction: column; gap: 9px; overflow: hidden }
+
+.sk-bas { display: flex; align-items: center; gap: 8px; flex: 0 0 auto;
+  padding: 0 10px; border-radius: 11px; color: var(--mut);
+  background: color-mix(in srgb, var(--tx) 7%, transparent);
+  border: 1px solid color-mix(in srgb, var(--tx) 13%, transparent);
+  transition: border-color .13s, box-shadow .13s }
+.sk-bas:focus-within { border-color: var(--acc);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--acc) 20%, transparent) }
+.sk-bas input { flex: 1 1 auto; min-width: 0; font: inherit; font-size: 12.5px;
+  font-weight: 600; color: var(--tx); background: none; border: none; outline: none;
+  padding: 8px 0 }
+.sk-bas input::placeholder { color: var(--mut); font-weight: 500 }
+.sk-bas input::-webkit-search-cancel-button { filter: invert(.6) }
+
+.sk-sek { display: flex; flex-wrap: wrap; gap: 4px; flex: 0 0 auto;
+  transition: opacity .15s }
+.sk-sek.sonuk { opacity: .35; pointer-events: none }
+.sk-t { font: inherit; font-size: 11px; font-weight: 700; color: var(--mut);
+  background: color-mix(in srgb, var(--tx) 6%, transparent); border: none;
+  padding: 5px 10px; border-radius: 999px; cursor: pointer;
+  transition: background .13s, color .13s }
+.sk-t:hover { color: var(--tx); background: color-mix(in srgb, var(--tx) 13%, transparent) }
+.sk-t.on { color: #0E1430; background: var(--acc) }
+
+.sk-gov { flex: 1 1 auto; overflow-y: auto; scrollbar-width: thin;
+  margin: 0 -4px; padding: 2px 4px }
+.sk-grup { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px }
+.sk-grup + .sk-grup { margin-top: 6px }
+.sk-grup-sem { grid-template-columns: repeat(8, 1fr) }
+
+.sk-kart { display: flex; flex-direction: column; align-items: center; gap: 4px;
+  padding: 9px 4px 7px; border-radius: 12px; cursor: pointer; color: var(--tx);
+  background: color-mix(in srgb, var(--tx) 5%, transparent);
+  border: 1.5px solid transparent; font: inherit;
+  transition: background .13s, border-color .13s, color .13s, transform .13s }
+.sk-kart:hover { border-color: var(--acc); color: var(--acc); transform: translateY(-1px);
+  background: color-mix(in srgb, var(--acc) 11%, transparent) }
+.sk-ad { font-size: 9.5px; font-weight: 650; line-height: 1.15; text-align: center;
+  color: var(--mut); letter-spacing: .1px }
+.sk-kart:hover .sk-ad { color: var(--acc) }
+
+.sk-sem { display: grid; place-items: center; height: 40px; border-radius: 11px;
+  font: inherit; font-size: 17px; font-weight: 600; color: var(--tx); cursor: pointer;
+  background: color-mix(in srgb, var(--tx) 5%, transparent); border: 1.5px solid transparent;
+  transition: background .13s, border-color .13s, color .13s }
+.sk-sem:hover { border-color: var(--acc); color: var(--acc);
+  background: color-mix(in srgb, var(--acc) 11%, transparent) }
+
+.sk-bos { padding: 18px 6px; text-align: center; font-size: 12px; color: var(--mut) }
+
+/* .sk-grup/.sk-kart/.sk-sem kuralları display verdiği için hidden özniteliği
+   etkisiz kalıyordu (aynı özgüllük, sonraki kural kazanır): sekme değişse de
+   bütün gruplar görünüyordu. Gizleme açıkça üstün kılınır. */
+.sk-grup[hidden], .sk-kart[hidden], .sk-sem[hidden], .sk-bos[hidden] { display: none !important }
+
+/* ========================================================================
+   KLAVYE VE KISAYOLLAR (pro-kisayol.js)
+   ===================================================================== */
+.ks-ara { display: flex; align-items: center; gap: 8px; margin: 0 0 14px;
+  padding: 0 11px; border-radius: 11px; color: var(--mut);
+  background: color-mix(in srgb, var(--tx) 7%, transparent);
+  border: 1px solid color-mix(in srgb, var(--tx) 13%, transparent);
+  transition: border-color .13s, box-shadow .13s }
+.ks-ara:focus-within { border-color: var(--acc);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--acc) 20%, transparent) }
+.ks-ara input { flex: 1 1 auto; min-width: 0; font: inherit; font-size: 12.5px;
+  font-weight: 600; color: var(--tx); background: none; border: none; outline: none; padding: 9px 0 }
+.ks-ara input::placeholder { color: var(--mut); font-weight: 500 }
+
+.ks-grup + .ks-grup { margin-top: 18px }
+.ks-bas { display: flex; align-items: center; gap: 9px; font-size: 12.5px;
+  font-weight: 800; letter-spacing: .2px; color: var(--tx); margin: 0 0 9px }
+.ks-bas::before { content: ''; width: 3px; height: 13px; border-radius: 99px;
+  background: var(--acc); flex: none }
+.ks-bas span { font-size: 10.5px; font-weight: 600; color: var(--mut); letter-spacing: 0 }
+
+.ks-tbl { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 10px }
+@media (max-width: 1100px) { .ks-tbl { grid-template-columns: 1fr } }
+.ks-sat { display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 7px 11px; border-radius: 11px;
+  background: color-mix(in srgb, var(--tx) 5%, transparent) }
+.ks-sat.cak { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, #FF6B6B 70%, transparent) }
+.ks-ad { font-size: 12px; font-weight: 600; color: var(--tx); line-height: 1.3 }
+
+/* Gerçek tuş kapağı: üstten açık, altta gölge — basılabilir görünür. */
+.ks-kap { flex: 0 0 auto; min-width: 30px; text-align: center;
+  font: inherit; font-size: 10.5px; font-weight: 800; letter-spacing: .4px;
+  color: var(--tx); padding: 4px 8px; border-radius: 7px; cursor: pointer;
+  background: linear-gradient(180deg,
+    color-mix(in srgb, var(--tx) 17%, transparent),
+    color-mix(in srgb, var(--tx) 9%, transparent));
+  box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 20%, transparent),
+              0 1.5px 0 color-mix(in srgb, var(--tx) 22%, transparent);
+  transition: transform .1s, box-shadow .1s, background .13s }
+.ks-kap:hover { background: color-mix(in srgb, var(--acc) 26%, transparent) }
+.ks-kap:active { transform: translateY(1.5px); box-shadow: inset 0 1px 0 rgba(255,255,255,.14) }
+.ks-kap:focus-visible { outline: none;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--acc) 75%, transparent) }
+.ks-kap.rec { background: var(--acc); color: #0E1430; cursor: default }
+.ks-kap.sabit { cursor: default; font-size: 10px; letter-spacing: .2px; opacity: .92 }
+.ks-kap.sabit:hover { background: linear-gradient(180deg,
+    color-mix(in srgb, var(--tx) 17%, transparent),
+    color-mix(in srgb, var(--tx) 9%, transparent)) }
+.ks-sabit .ks-ad { color: var(--mut); font-weight: 550 }
+
+.ks-bos { padding: 20px 4px; text-align: center; font-size: 12px; color: var(--mut) }
+.ks-grup[hidden], .ks-sat[hidden], .ks-bos[hidden] { display: none !important }
