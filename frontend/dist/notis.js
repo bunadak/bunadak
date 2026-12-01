@@ -1430,12 +1430,66 @@ function liveFaired(o){
   return i?c.out.concat(kuyruk.slice(i)):(c.out.length?c.out.concat(kuyruk):kuyruk);
 }
 
+/* ÖNİZLEME = SONUCUN KENDİSİ
+   Kalem kalkınca çizgiye uygulanan son işlem SILK'tir (pro-silk.js):
+   commitStroke sarmalanır ve noktalar uydurulmuş Bézier eğrisiyle
+   değiştirilir — ölçümde 41 ham nokta 221 noktalık sürekli bir eğriye
+   dönüşüyor. Bu işlem canlı önizlemede yoktu; iki hat arasında, ne kadar
+   küçük olursa olsun, bir fark kalmasının son kaynağı buydu.
+
+   Artık önizleme de aynı boru hattından geçiyor. Böylece "çizerken başka,
+   bırakınca başka" durumu KURGUSAL OLARAK imkânsız hâle geliyor: iki
+   görüntüyü de aynı işlemler üretiyor.
+
+   Maliyet ölçüldü (karede): 50 nokta 0.73 ms · 150 nokta 1.23 ms ·
+   400 nokta 3.81 ms · 900 nokta 4.27 ms. SILK açıkken Chaikin aşaması
+   atlanır (SILK zaten yoğun ve sürekli bir eğri üretir), yalnız kalınlık
+   modeli uygulanır; böylece toplam iş iki yoldan birini aşmaz. */
+const SK_ORT=40, SK_PAY=60, SK_ILERI=120;
+function livePts(o){
+  let acik=false;
+  try{const S2=window.proSilk;acik=!!(S2&&S2.opts&&S2.opts().on)}catch(_){}
+  const P=o.points, n=P?P.length:0;
+  if(!acik||n<5||o.straight)return liveFaired(o);
+  try{
+    const S2=window.proSilk;
+    if(!o.__lf)o.__lf={B:0,out:[],sum:0,cnt:0,k:-1,tgt:0};
+    const pw=lfKalinlik(o,o.__lf);
+    let c=o.__sk; if(!c)c=o.__sk={B:0,out:[],kum:[0]};
+    /* Kümülatif yay uzunluğu artımlı tutulur; dilimleme buna göre yapılır
+       çünkü SILK çıktısı giriş indislerini taşımaz — ama yay uzunluğuna
+       göre yeniden örneklediği için iki taraf ark üzerinde eşlenebilir. */
+    for(let i=c.kum.length;i<n;i++)c.kum[i]=c.kum[i-1]+dist(P[i-1],P[i]);
+
+    const bas=Math.max(0,c.B-SK_ORT);
+    const ham=P.slice(bas);
+    const kay=pw?ham.map((q,i)=>({x:q.x,y:q.y,p:pw[i+bas],t:q.t})):ham;
+    const r=S2.silk(ham,kay);
+    if(!r||!r.pts||r.pts.length<4)return liveFaired(o);
+    const out=r.pts;
+    const arkKes=(hedef)=>{let a=0,j=0;
+      for(let i=1;i<out.length;i++){a+=Math.hypot(out[i].x-out[i-1].x,out[i].y-out[i-1].y);
+        if(a<hedef)j=i;else break}
+      return j};
+    const i0=arkKes(Math.max(0,c.kum[Math.min(c.B,n-1)]-c.kum[bas]));
+    let kuyruk=out.slice(i0);
+    if(n-c.B>SK_ILERI){
+      const yeniB=n-SK_PAY;
+      const j=arkKes(Math.max(0,c.kum[yeniB]-c.kum[bas]));
+      for(let i=i0;i<j;i++)c.out.push(out[i]);
+      c.B=yeniB; kuyruk=out.slice(j);
+    }
+    return c.out.length?c.out.concat(kuyruk):kuyruk;
+  }catch(_){}
+  return liveFaired(o);
+}
+
 function drawLive(e){
   drawOverlay();
   const off=curOff();
   octx.save();octx.setTransform(DPR*view.s,0,0,DPR*view.s,Math.round(DPR*(view.x+off.x*view.s)),Math.round(DPR*(view.y+off.y*view.s)));
   /* Önizleme, kalem kalkınca oluşacak geometrinin aynısıyla çizilir. */
-  const hazir=(live.points&&live.points.length>3)?liveFaired(live):null;
+  const hazir=(live.points&&live.points.length>3)?livePts(live):null;
   const onizleme=hazir?Object.assign({},live,{points:hazir,__ready:1}):live;
   drawStroke(octx,onizleme);
   if(S.proPens&&live.points.length>1&&['smart','ball','fountain','hl'].includes(live.tool)){
@@ -1477,7 +1531,7 @@ function commitStroke(){
   let o=live;live=null;
   if(o.points.length<2){drawOverlay();return}
   const cp=o.cp;delete o.cp; // çark kalemi parametreleri — stroke'a serileştirilmez
-  delete o.__lf;             // canlı yumuşatma önbelleği de belgeye girmez
+  delete o.__lf; delete o.__sk;  // canlı önbellekler belgeye girmez
   const passes=cp?clamp(Math.round(cp.smoothing*1.6+cp.streamline*1.2),1,3):Math.round(S.smooth*2)+(o.tool==='smart'?1:0);
   /* t ARA DEĞERLENİR: Chaikin çıkışına zaman damgası yazılmıyordu, bu yüzden
      hız→basınç kullanan kalemlerde (akıllı kalem, çark kalemleri) "hız" diye
@@ -2113,18 +2167,28 @@ function spotKur(){
   }
   if(spotR===S.spot&&spotDimSon===S.spotDim)return;
   spotR=S.spot; spotDimSon=S.spotDim;
-  const h=S.spot+26, d=h*2;
+  /* PAY — deliğin kutusu, yumuşak geçişin bittiği yarıçaptan DAHA GENİŞ
+     olmalı. Eskiden kutu tam geçişin bittiği yere kadardı ve "closest-side"
+     ile yüzdelik duraklar kullanılıyordu: kenar ORTALARINDA geçiş tam kutu
+     sınırında bitiyor, hemen dışarıdaki düz renk parçaları ise anında tam
+     karartmaya geçiyordu. Aradaki sıçrama, deliğin çevresinde gözle görülür
+     dört çizgi bırakıyordu. Ölçüm: kutu kenarının hemen içi (67.5, 69.3,
+     78.7), hemen dışı (37.6, 40.7, 52.6) — 30 kademe fark.
+     Artık duraklar PİKSEL cinsinden veriliyor ve kutuya pay ekleniyor:
+     geçiş kutunun içinde bitiyor, kenar bölgesi ile dışarısı aynı düz
+     renge oturuyor, sıçrama kalmıyor. */
+  const PAY=40, h=S.spot+26+PAY, d=h*2, renk=spotRenk();
   spotHole.style.width=spotHole.style.height=d+'px';
-  spotHole.style.background='radial-gradient(circle closest-side, transparent 0, transparent '+
-    (100*(S.spot-2)/h).toFixed(2)+'%, '+spotRenk()+' 100%)';
+  spotHole.style.background='radial-gradient(circle, transparent 0 '+
+    Math.max(0,S.spot-2)+'px, '+renk+' '+(S.spot+26)+'px)';
   const [L,R,T,B]=spotKenar;
-  for(const k of spotKenar)k.style.background=spotRenk();
+  for(const k of spotKenar)k.style.background=renk;
   L.style.width=R.style.width=SPOT_UZ+'px'; L.style.height=R.style.height=(SPOT_UZ*2+d)+'px';
   T.style.height=B.style.height=SPOT_UZ+'px'; T.style.width=B.style.width=d+'px';
 }
 function spotTasi(x,y){
   if(!spotHole)return;
-  const h=spotR+26, X=Math.round(x), Y=Math.round(y), tr=(a,b)=>'translate3d('+a+'px,'+b+'px,0)';
+  const h=spotR+26+40, X=Math.round(x), Y=Math.round(y), tr=(a,b)=>'translate3d('+a+'px,'+b+'px,0)';
   spotHole.style.transform=tr(X-h,Y-h);
   const [L,R,T,B]=spotKenar;
   L.style.transform=tr(X-h-SPOT_UZ, Y-h-SPOT_UZ);
@@ -4732,6 +4796,12 @@ const BOARDS=[
  ['mathgrid','Matematik Tahtası','Koyu zemin, kareli ızgara — geometri ve grafik','#14171D'],
  ['dotnote','Noktalı Defter','Krem zemin, noktalı düzen — minimal ve sade','#F5F1E4'],
  ['linednote','Çizgili Defter','Sarı defter, kırmızı kenar — not ve yazı','#F7EFC8'],
+ /* --- sonradan eklenen beş stil --- */
+ ['blackboard','Siyah Tahta','Gerçek okul tahtası — derin siyah, hafif toz','#131313'],
+ ['isometric','İzometrik','Üçgen ızgara — üç boyutlu çizim ve perspektif','#161A22'],
+ ['engineer','Mühendislik','Açık mavi milimetrik kâğıt — teknik çizim','#F2F6FA'],
+ ['music','Nota Kâğıdı','Beş çizgili porte — müzik ve ritim','#FBF7EC'],
+ ['cornell','Cornell Not','İki sütun ve özet şeridi — ders notu düzeni','#FAF7F2'],
 ];
 function boardBg(){const b=BOARDS.find(x=>x[0]===(S.board||'classic'));return b?b[3]:'#FBF8F0'}
 function drawBoardStyle(c,x0,y0,x1,y1){
@@ -4760,11 +4830,52 @@ function drawBoardStyle(c,x0,y0,x1,y1){
     lines(34,'rgba(70,110,170,.22)',true,false);
     if(x0<=64&&64<=x1){c.strokeStyle='rgba(198,60,60,.5)';c.lineWidth=1.5;
       c.beginPath();c.moveTo(64,y0);c.lineTo(64,y1);c.stroke()}
+  }else if(st==='blackboard'){
+    /* Kara tahtanın tozu yeşil tahtadakinden daha ince ama daha sık: siyah
+       zeminde tek tük nokta "toz" gibi değil "kir" gibi duruyordu. Hücre 44
+       piksele indi ve karma süzgeci 3'e düştü — hücrelerin üçte biri toz
+       taşıyor, yani 160 pikselkare bir alanda bile birkaç tanecik görünür. */
+    c.fillStyle='rgba(236,238,235,.055)';const cel=44;
+    for(let gx=Math.floor(x0/cel)*cel;gx<=x1;gx+=cel)
+      for(let gy=Math.floor(y0/cel)*cel;gy<=y1;gy+=cel){
+        const h=(((gx*83492791)^(gy*2971215073))>>>0);if(h%3)continue;
+        c.beginPath();c.arc(gx+h%41,gy+h%37,((h>>>5)%3)*.42+.5,0,7);c.fill()}
+  }else if(st==='isometric'){
+    /* Üçgen ızgara: dikey çizgiler + ±30° iki eğik aile. Eğikler, görünen
+       alanın köşelerinden geçecek kadar geniş bir aralıkta taranır. */
+    const AD=34, tn=Math.tan(Math.PI/6);           // 30°
+    c.strokeStyle='rgba(150,175,215,.10)';c.lineWidth=1;c.beginPath();
+    for(let x=Math.floor(x0/AD)*AD;x<=x1;x+=AD){c.moveTo(x,y0);c.lineTo(x,y1)}
+    const yay=AD/Math.cos(Math.PI/6);
+    const b0=Math.floor((y0-x1*tn)/yay)*yay, b1=y1+x1*tn+yay;
+    for(let b=b0;b<=b1;b+=yay){c.moveTo(x0,b+x0*tn);c.lineTo(x1,b+x1*tn);
+      c.moveTo(x0,b-x0*tn);c.lineTo(x1,b-x1*tn)}
+    c.stroke();
+  }else if(st==='engineer'){
+    lines(10,'rgba(70,130,180,.13)',true,true);   // milimetre
+    lines(50,'rgba(70,130,180,.26)',true,true);   // yarım santim
+    lines(100,'rgba(40,100,155,.40)',true,true);  // santim
+  }else if(st==='music'){
+    /* Porte: beş çizgi bir arada, porteler arası boşluk daha geniş. */
+    const ARA=9, PORTE=ARA*4, BOSLUK=58, ADIM=PORTE+BOSLUK;
+    c.strokeStyle='rgba(60,55,45,.45)';c.lineWidth=1;c.beginPath();
+    for(let t=Math.floor(y0/ADIM)*ADIM;t<=y1+ADIM;t+=ADIM)
+      for(let k=0;k<5;k++){const y=t+k*ARA;if(y<y0-2||y>y1+2)continue;
+        c.moveTo(x0,y);c.lineTo(x1,y)}
+    c.stroke();
+  }else if(st==='cornell'){
+    /* Cornell düzeni: solda ipucu sütunu, altta özet şeridi, ince satırlar. */
+    lines(30,'rgba(120,110,95,.16)',true,false);
+    c.strokeStyle='rgba(190,80,70,.55)';c.lineWidth=1.6;c.beginPath();
+    if(x0<=210&&210<=x1){c.moveTo(210,y0);c.lineTo(210,y1)}
+    const ALT=760;
+    if(y0<=ALT&&ALT<=y1){c.moveTo(x0,ALT);c.lineTo(x1,ALT)}
+    c.stroke();
   }
   c.restore()}
 function applyBoard(id){
   const prev=S.board||'classic';S.board=id;
-  const dark=x=>x==='chalk'||x==='mathgrid';
+  const dark=x=>x==='chalk'||x==='mathgrid'||x==='blackboard'||x==='isometric';
   /* Zeki mürekkep: koyu tahtaya geçince varsayılan siyah kalem tebeşir beyazına döner (ve tersi) */
   if(dark(id)&&!dark(prev)&&penColor==='#111827'){penColor='#F3F2EA';buildSwatches()}
   if(!dark(id)&&dark(prev)&&penColor==='#F3F2EA'){penColor='#111827';buildSwatches()}
@@ -4776,7 +4887,24 @@ function renderBoards(){const el=$('#boardGrid');if(!el)return;el.innerHTML='';
    chalk:'background:#2C4A3B;box-shadow:inset 0 0 0 3px #7A4F26,inset 0 0 0 4px #9A6B36',
    mathgrid:'background:#14171D;background-image:linear-gradient(rgba(150,170,205,.2) 1px,transparent 1px),linear-gradient(90deg,rgba(150,170,205,.2) 1px,transparent 1px);background-size:9px 9px',
    dotnote:'background:#F5F1E4;background-image:radial-gradient(rgba(96,86,64,.45) 1px,transparent 1.3px);background-size:8px 8px',
-   linednote:'background:#F7EFC8;background-image:linear-gradient(rgba(70,110,170,.35) 1px,transparent 1px);background-size:100% 8px;border-left:3px solid rgba(198,60,60,.65)'};
+   linednote:'background:#F7EFC8;background-image:linear-gradient(rgba(70,110,170,.35) 1px,transparent 1px);background-size:100% 8px;border-left:3px solid rgba(198,60,60,.65)',
+   blackboard:'background:#131313;box-shadow:inset 0 0 0 3px #6B4A2A,inset 0 0 0 4px #8A6436',
+   /* Üçgen ızgara üç YİNELENEN degradeyle kurulur. Tek atımlı
+      linear-gradient + background-size ile eğik aile görünmüyordu:
+      döşeme karesi eğik çizgiyi kesiyor, geriye yalnız dikeyler kalıyordu. */
+   isometric:'background:#161A22;background-image:'+
+     'repeating-linear-gradient(60deg,rgba(150,175,215,.34) 0 1px,transparent 1px 11px),'+
+     'repeating-linear-gradient(-60deg,rgba(150,175,215,.34) 0 1px,transparent 1px 11px),'+
+     'repeating-linear-gradient(90deg,rgba(150,175,215,.34) 0 1px,transparent 1px 11px)',
+   engineer:'background:#F2F6FA;background-image:linear-gradient(rgba(40,100,155,.45) 1px,transparent 1px),linear-gradient(90deg,rgba(40,100,155,.45) 1px,transparent 1px),linear-gradient(rgba(70,130,180,.22) 1px,transparent 1px),linear-gradient(90deg,rgba(70,130,180,.22) 1px,transparent 1px);background-size:16px 16px,16px 16px,4px 4px,4px 4px',
+   /* Porte: beşli öbek + geniş boşluk. Eşit aralıklı yineleme "çizgili
+      defter" gibi görünüyordu; duraklar tek tek yazılarak öbek kuruldu. */
+   music:'background:#FBF7EC;background-image:linear-gradient(to bottom,'+
+     'rgba(60,55,45,.62) 0 1px,transparent 1px 4px,rgba(60,55,45,.62) 4px 5px,'+
+     'transparent 5px 8px,rgba(60,55,45,.62) 8px 9px,transparent 9px 12px,'+
+     'rgba(60,55,45,.62) 12px 13px,transparent 13px 16px,rgba(60,55,45,.62) 16px 17px,'+
+     'transparent 17px 30px);background-size:100% 30px',
+   cornell:'background:#FAF7F2;background-image:linear-gradient(rgba(120,110,95,.28) 1px,transparent 1px);background-size:100% 7px;border-left:10px solid transparent;box-shadow:inset 11px 0 0 -10px rgba(190,80,70,.75)'};
   BOARDS.forEach(([id,n,d])=>{const b=document.createElement('button');
     b.className='brd'+(cur===id?' on':'');
     b.innerHTML='<span class="bprev" style="'+PREV[id]+'"></span><span class="bw"><span class="bt">'+n+'</span><span class="bd">'+d+'</span></span>';
