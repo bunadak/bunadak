@@ -130,6 +130,20 @@
         'Buscar atajos — lápiz, página, deshacer'],
     });
 
+    /* İmleç boyutu etiketleri — dördü de tek bir kalıpla. */
+    api.rules.push(
+      [/^(\d+) px — küçük ve net \(fabrika\)$/,
+        ['$1 px — small and crisp (factory)', '$1 px — klein und scharf (Werk)',
+          '$1 px — petit et net (usine)', '$1 px — pequeño y nítido (fábrica)']],
+      [/^(\d+) px — normal$/,
+        ['$1 px — normal', '$1 px — normal', '$1 px — normal', '$1 px — normal']],
+      [/^(\d+) px — büyük$/,
+        ['$1 px — large', '$1 px — groß', '$1 px — grand', '$1 px — grande']],
+      [/^(\d+) px — devasa \(video\/sunum için\)$/,
+        ['$1 px — huge (for video and presenting)', '$1 px — riesig (für Video und Präsentation)',
+          '$1 px — énorme (pour la vidéo et la présentation)', '$1 px — enorme (para vídeo y presentación)']]
+    );
+
     api.rules.push(
       [/^%(\d+) — fabrika ayarı$/,
         ['$1 % — factory setting', '$1 % — Werkseinstellung',

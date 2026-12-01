@@ -149,7 +149,11 @@ input,select,textarea{font-family:inherit}
 /* Delik ve dört karartma parçası yalnız transform ile taşınır: düz renk
    katmanının taşınması boyama değil, bileştirme işidir. */
 #spotHole,.spot-k{position:absolute; top:0; left:0; will-change:transform}
-#spotHole{border-radius:50%}
+/* border-radius YOK: kutuyu daireye kırpmak, kutunun DÖRT KÖŞESİNİ
+   boyanmamış bırakıyordu ve oralardan sahne sızıyordu (açık temada
+   kâğıdın köşeleri karartmasız görünüyordu). Daireyi gradyanın kendisi
+   çizer; köşeler gradyanın son durağıyla, yani tam karartmayla dolar. */
+#spotHole{border-radius:0}
 .spot-k{background:rgba(6,9,24,.86)}
 #textEdit{position:absolute; display:none; background:transparent; color:inherit; border:1.5px dashed var(--acc2); border-radius:6px; outline:none; resize:none; overflow:hidden; line-height:1.25; padding:2px 4px; z-index:25; min-width:40px}
 

@@ -652,8 +652,7 @@ dialog.ask-dlg::backdrop{background:rgba(6,9,16,.55)}
 
 
 /* RGB kalem seçiliyken üst çubukta kip şeridine yer açılır (pro-neon.js) */
-body.rgb-araci #sizeCtrl input[type=range],
-body.rgb-araci #opCtrl input[type=range] { width: 58px }
+/* RGB kalemde daraltma artık kaydırak bloğunda (body.rgb-araci .ctrl). */
 body.rgb-araci #sizeCtrl, body.rgb-araci #opCtrl { gap: 5px }
 
 /* ========================================================================
@@ -793,3 +792,64 @@ body.rgb-araci #sizeCtrl, body.rgb-araci #opCtrl { gap: 5px }
 
 .ks-bos { padding: 20px 4px; text-align: center; font-size: 12px; color: var(--mut) }
 .ks-grup[hidden], .ks-sat[hidden], .ks-bos[hidden] { display: none !important }
+
+/* ========================================================================
+   KAYDIRAKLAR (pro-kaydirak.js) — dolu ray, net tutamak
+   ------------------------------------------------------------------------
+   Üst çubuk, mini çubuk ve ayar satırlarındaki kaydıraklar. Kalem
+   Stüdyosu'nun kendi renkli rayları (#sp-pens .pk-slider) dokunulmadan
+   bırakıldı: onlar değeri renkle anlatıyor, dolguya ihtiyaçları yok.
+   ===================================================================== */
+.ctrl input[type=range],
+#miniBar input[type=range],
+.set-row input[type=range] {
+  -webkit-appearance: none; appearance: none;
+  height: 18px; background: transparent; cursor: pointer; outline: none;
+}
+.ctrl input[type=range]::-webkit-slider-runnable-track,
+#miniBar input[type=range]::-webkit-slider-runnable-track,
+.set-row input[type=range]::-webkit-slider-runnable-track {
+  height: 6px; border-radius: 99px;
+  background:
+    linear-gradient(90deg, var(--acc) 0 var(--doluluk, 50%),
+      color-mix(in srgb, var(--tx) 16%, transparent) var(--doluluk, 50%) 100%);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, .22);
+}
+.ctrl input[type=range]::-webkit-slider-thumb,
+#miniBar input[type=range]::-webkit-slider-thumb,
+.set-row input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none;
+  width: 15px; height: 15px; border-radius: 50%; margin-top: -4.5px;
+  background: var(--acc); border: none;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--p1) 92%, transparent),
+              0 1px 4px rgba(0, 0, 0, .34);
+  transition: transform .12s var(--ease), box-shadow .12s var(--ease);
+}
+.ctrl input[type=range]:hover::-webkit-slider-thumb,
+#miniBar input[type=range]:hover::-webkit-slider-thumb,
+.set-row input[type=range]:hover::-webkit-slider-thumb { transform: scale(1.12) }
+.ctrl input[type=range]:active::-webkit-slider-thumb,
+#miniBar input[type=range]:active::-webkit-slider-thumb,
+.set-row input[type=range]:active::-webkit-slider-thumb {
+  transform: scale(1.18);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--p1) 92%, transparent),
+              0 0 0 7px color-mix(in srgb, var(--acc) 26%, transparent);
+}
+.ctrl input[type=range]:focus-visible::-webkit-slider-thumb,
+.set-row input[type=range]:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--p1) 92%, transparent),
+              0 0 0 6px color-mix(in srgb, var(--acc) 70%, transparent);
+}
+
+/* Üst çubuktaki iki denetim: biraz daha geniş ray, daha rahat tutamak. */
+.ctrl { gap: 8px }
+.ctrl input[type=range] { width: 84px }
+body.rgb-araci .ctrl input[type=range] { width: 62px }
+.ctrl svg { opacity: .72 }
+.ctrl:hover svg { opacity: 1 }
+
+/* Şekil çekmecesinin kapatma düğmesi */
+.sk-kapat { flex: 0 0 auto; display: grid; place-items: center; width: 26px; height: 26px;
+  margin-right: -4px; border: none; border-radius: 8px; cursor: pointer;
+  color: var(--mut); background: transparent; transition: background .13s, color .13s }
+.sk-kapat:hover { color: var(--tx); background: color-mix(in srgb, var(--tx) 12%, transparent) }

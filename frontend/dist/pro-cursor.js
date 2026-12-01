@@ -26,7 +26,8 @@
                           fare oku görmek bir çizim uygulamasında yanlıştı.
                           İnce uç, tuvali kapatmayan en küçük figürdür ve
                           uç halkasıyla birlikte gerçek kalınlığı gösterir. */
-    size: 32,          // 18–64 px
+    size: 20,          // 18–64 px — fabrika 20: tuvali kapatmayan,
+                       //   uç noktasını net gösteren ölçü
     follow: true,      // kalem rengini izle
     outline: true,     // koyu zeminde görünürlük kontürü
     ring: true,        // uç halkası (gerçek kalınlık)
@@ -461,8 +462,8 @@
     preview();
   }
   function sizeLabel(v) {
-    return v <= 22 ? v + " px — küçük ve zarif"
-      : v <= 34 ? v + " px — normal (önerilen)"
+    return v <= 22 ? v + " px — küçük ve net (fabrika)"
+      : v <= 34 ? v + " px — normal"
       : v <= 48 ? v + " px — büyük"
       : v + " px — devasa (video/sunum için)";
   }

@@ -131,7 +131,7 @@ window.toast=toast;
 
 const S={smooth:.45,stab:.22,pressure:true,predict:false,shapeFix:false,snapHl:true,miniBar:true,ring:true,grain:true,leftHanded:false,
   unit:'cm',eraseSplit:false,lasso:false,
-  snapGrid:false,grid:20,guides:true,angleSnap:false,laser:'#FF4D5E',spot:150,spotDim:100,
+  snapGrid:false,grid:20,guides:true,angleSnap:false,laser:'#FF4D5E',spot:150,spotDim:88,
   applyDefaults:true,wheelPage:true,
   /* Opsiyonlar — hepsi kapalı başlar */
   smartSnap:false,focusWrite:false,autoZoom:false,livingInk:false,penDNA:false,memCanvas:false,compact:true,edgeScroll:false,cornerUI:false,hideLeft:false,hideTop:false,ultraInk:false,inkQ:1,proPens:false,board:'classic',
@@ -2087,8 +2087,23 @@ let spotHole=null, spotR=-1, spotKenar=null, spotDimSon=-1;
    Ölçüm (yazılım rasterleyici, 1340x880): ışık kapalı 16.52 ms, %86 saydam
    26.29 ms, tam opak 16.55 ms. Yani saydamlık kareye ~10 ms ekliyordu;
    kullanıcının "ışık açılınca kasıyor" dediği şey buydu. */
-function spotRenk(){const a=Math.max(60,Math.min(100,+S.spotDim||100))/100;
+/* KARARTMA YOĞUNLUĞU
+   Fabrika değeri %88: dışarısı hafifçe görünür. 4.3.0'da bunu %100 yapmıştım
+   çünkü opak bir katmanın altındaki her şey bileştiricide eleniyor ve kare
+   süresi tabana iniyordu. Ama görüntü bozuldu: açık temada sahne tamamen
+   kapanıyordu. Görünüm, kazanılan milisaniyeden önemli.
+
+   Saydamlığı katman düzeyine (#spot{opacity}) taşımayı da denedim; ölçüm
+   onu eledi — grup opaklığı ekran dışı bir ara tampon açtığı için en pahalı
+   seçenek çıktı. Temiz sayfada, 1340x880, kare süresi:
+     ışık kapalı 16.6 ms · renkte alfa %88 27.0 ms · katman opaklığı 37.0 ms
+     · tam opak %100 17.3 ms
+   Bu yüzden saydamlık RENGE yazılır ve %100 hâlâ bedava seçenek olarak
+   ayarda durur. Asıl kasma düzeltmeleri (kareye tek güncelleme, çift
+   çağrının kaldırılması, hareketin yalnız transform olması) yerinde. */
+function spotRenk(){const a=Math.max(60,Math.min(100,+S.spotDim||88))/100;
   return a>=1?'rgb(6,9,24)':'rgba(6,9,24,'+a.toFixed(2)+')'}
+function spotAlfa(){spot.style.opacity='';spotR=-1;if(spotOn)spotKur()}
 const SPOT_UZ=6000;
 function spotKur(){
   if(!spotHole){
@@ -2132,7 +2147,7 @@ function toggleSpot(on){spotOn=on??!spotOn;spot.style.display=spotOn?'block':'no
   /* Açılış da bir hareket sayılır: ilk pointermove gelene kadar geçen
      karede Canlı RGB bir tur ilerliyordu. */
   window.__spotT=performance.now();
-  if(spotOn){const r=stage.getBoundingClientRect();spotKur();spotTasi(r.width/2,r.height/2)}
+  if(spotOn){const r=stage.getBoundingClientRect();spotKur();spotAlfa();spotTasi(r.width/2,r.height/2)}
   markRail()}
 /* moveSpot yukarıdaki ana pointermove dalında zaten çağrılıyor; burada
    ikinci kez çağırmak aynı işi iki katına çıkarıyordu. Yalnız araç spot
@@ -3819,10 +3834,10 @@ bindT('#sApplyDef','applyDefaults');bindT('#sWheelPage','wheelPage');
 
 bindR('#sGrid','grid',1,()=>{$('#sGridOut').textContent=S.grid+' px';redraw()});
 bindR('#sSpot','spot',1,()=>$('#sSpotOut').textContent=S.spot+' px · sunumda fare tekeriyle de ayarlanır');
-bindR('#sSpotDim','spotDim',1,()=>{spotR=-1;if(spotOn)spotKur();
+bindR('#sSpotDim','spotDim',1,()=>{spotAlfa();
   $('#sSpotDimOut').textContent=S.spotDim>=100
-    ? '%100 — dışarısı tamamen kapalı; en akıcı seçenek'
-    : '%'+S.spotDim+' — dışarısı hafifçe görünür; akıcılık için %100 seç'});
+    ? '%100 — dışarısı tamamen kapalı'
+    : '%'+S.spotDim+' — dışarısı hafifçe görünür (fabrika: %88)'});
 $('#sLaser').addEventListener('input',e=>S.laser=e.target.value);
 /* Tema kimlikleri NÖTRDÜR. Önceki sürümlerde iç kimlikler ve README, tanınmış
    marka adlarını taşıyordu; ticari dağıtımda bu doğrudan marka hakkı ihlali
@@ -3992,7 +4007,27 @@ window.addEventListener('keydown',e=>{
  $$('.set-tab').forEach(t=>t.addEventListener('click',()=>recStop()));}
 $('#keyReset').addEventListener('click',()=>{KEYMAP={...KEYDEF};recStop();buildRail();saveOpts();toast('Kısayollar sıfırlandı')});
 $('#setBtn').addEventListener('click',()=>openSettings());
-$('#fs2Btn').addEventListener('click',()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen());
+/* TAM EKRAN — masaüstü gövdesinde tarayıcı API'si çalışmaz.
+   Düğme requestFullscreen/exitFullscreen çağırıyordu. Bu, tarayıcıda
+   çalışır ama uygulama WebView2 içinde koştuğu için orada sessizce hiçbir
+   şey yapmaz: düğmeye basınca bir şey olmuyordu. Masaüstünde pencere
+   durumunu Go tarafı yönetir (SetFullscreen/IsFullscreen — sunum modunun
+   da kullandığı yol); tarayıcıda eski davranış aynen korunur.
+   F11 de aynı işleve bağlandı: WebView2 bu tuşu kendiliğinden işlemiyor. */
+function goApp(){try{return window.go&&window.go.main&&window.go.main.App}catch(_){return null}}
+async function tamEkranAc(){
+  const A=goApp();
+  if(A&&A.SetFullscreen&&A.IsFullscreen){
+    try{const simdi=await A.IsFullscreen();await A.SetFullscreen(!simdi);
+      try{toast(!simdi?'Tam ekran — F11 ile çık':'Tam ekrandan çıkıldı')}catch(_){}
+      return true}catch(_){}
+  }
+  try{if(document.fullscreenElement)document.exitFullscreen();
+      else document.documentElement.requestFullscreen();return true}catch(_){}
+  return false;
+}
+window.tamEkranAc=tamEkranAc;
+$('#fs2Btn').addEventListener('click',()=>{tamEkranAc()});
 $('#homeBtn').addEventListener('click',async()=>{
   const hasContent=doc.pages.some(p=>p.layers.some(l=>l.objects.length))||doc.pages.length>1;
   /* Tahta kaydı varsayılan KAPALI olduğu için bu işlem çalışmayı tamamen
@@ -4412,6 +4447,13 @@ window.addEventListener('pointerdown',e=>{
   }
 },{capture:true});
 window.addEventListener('keydown',e=>{if(e.key==='Escape'&&ringOpen)closeRing(false)});
+window.addEventListener('keydown',e=>{
+  if(e.key!=='F11'||e.ctrlKey||e.altKey||e.metaKey)return;
+  const a=document.activeElement;
+  if(a&&(a.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)))return;
+  if(typeof recAction!=='undefined'&&recAction)return;   // kısayol atanıyor
+  e.preventDefault();tamEkranAc();
+},true);
 
 /* ============================================================
    AKILLI KALEM GEÇİŞİ (PDF #10) — X tuşu / stylus yan tuşu

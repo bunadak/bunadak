@@ -84,8 +84,14 @@
     bas.className = 'sk-bas';
     bas.innerHTML = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
       'stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>' +
-      '<input type="search" id="skAra" placeholder="Şekil ara — üçgen, küp, π" spellcheck="false" autocomplete="off">';
+      '<input type="search" id="skAra" placeholder="Şekil ara — üçgen, küp, π" spellcheck="false" autocomplete="off">' +
+      '<button type="button" class="sk-kapat" id="skKapat" title="Kapat (Esc)" aria-label="Kapat">' +
+      '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+      'stroke-width="2.3" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>';
     pop.appendChild(bas);
+    /* Her zaman görünür bir çıkış: kullanıcı çekmeceyi kapatmanın tek yolunun
+       kısayol olmasıyla karşılaşmasın. */
+    bas.querySelector('#skKapat').addEventListener('click', (e) => { e.stopPropagation(); kapat() });
 
     /* --- kategori sekmeleri --- */
     const sek = document.createElement('div'); sek.className = 'sk-sek'; sek.id = 'skSek';
