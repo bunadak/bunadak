@@ -682,9 +682,18 @@ body.rgb-araci #sizeCtrl, body.rgb-araci #opCtrl { gap: 5px }
 /* ========================================================================
    ŞEKİL KÜTÜPHANESİ (pro-sekil.js) — kategori, arama, adlar
    ===================================================================== */
+/* DİKKAT — display BURADA VERİLMEZ.
+   Panelin görünürlüğünü motor ".pop{display:none} / .pop.on{display:block}"
+   ile yönetiyor. Bu kuralın özgüllüğü kimlik+sınıf (1,1,0), motorunki ise
+   yalnız sınıf (0,1,0): display'i burada yazdığımda ".on" kalksa bile
+   display:flex kazanıyor ve panel EKRANDA KALIYORDU. Kullanıcının
+   "çekmece hiçbir şekilde kapanmıyor" dediği şey tam olarak buydu; sınıf
+   doğru biçimde kaldırılıyordu ama görünürlüğü belirleyen o değildi.
+   Düzen yalnız panel AÇIKKEN tanımlanır. */
 #shapePop.sk-pop { width: 468px; max-width: calc(100vw - 24px);
   max-height: min(600px, calc(100vh - 24px)); padding: 10px;
-  display: flex; flex-direction: column; gap: 9px; overflow: hidden }
+  gap: 9px; overflow: hidden }
+#shapePop.sk-pop.on { display: flex; flex-direction: column }
 
 .sk-bas { display: flex; align-items: center; gap: 8px; flex: 0 0 auto;
   padding: 0 10px; border-radius: 11px; color: var(--mut);

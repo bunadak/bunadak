@@ -272,7 +272,7 @@ func (a *App) ReadFileAsDataURL(path string) (string, error) {
 func (a *App) AppInfo() map[string]string {
 	return map[string]string{
 		"name":    "Notis Pro",
-		"version": "4.5.1",
+		"version": "4.5.2",
 		"channel": "pro",
 	}
 }
