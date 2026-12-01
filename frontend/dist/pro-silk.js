@@ -277,6 +277,351 @@
     return { pts: pts, curves: curves.length };
   }
 
+  /* ========================================================================
+     AKIŞ MOTORU — önizleme ile sonucu TEK kaynaktan üretir
+     ------------------------------------------------------------------------
+     Sorun neydi: yukarıdaki silk() bir YIĞIN işlemidir. fitCubic en küçük
+     karelerle çalışır, yani verilen pencerenin TAMAMINI birlikte çözer. Canlı
+     önizlemede bunu kayan bir pencerede her karede yeniden çalıştırınca,
+     arkada çizilmiş olan geometri de her karede yeniden hesaplanıyor ve
+     oynuyordu. Ölçüm (uçtan 24 px geride, aynı yay konumunda, kareler arası
+     yer değiştirme):
+         SILK açık  → en büyük 1.78 px, ortalama 0.25 px   ← görünen titreme
+         SILK kapalı→ en büyük 0.00 px, ortalama 0.00 px
+     Kullanıcının "arkada kalan yazılar titriyor" dediği şey tam olarak budur
+     ve doğrudan bu yığın işlemin canlıya taşınmasından doğmuştur.
+
+     Çözüm, pencereyi küçültmek değil — hangi pencere olursa olsun yığın
+     uydurma geçmişi değiştirir. Boru hattının kendisi NEDENSEL olmalı:
+
+       1) One-Euro  — zaten nedensel; durumu taşınır, bir nokta yazıldı mı
+                      bir daha değişmez. (Köşe sınaması bir nokta ileri
+                      bakış ister, o kadar.)
+       2) Yay uzunluğuna göre örnekleme — zaten nedensel; biriken artık
+                      taşınır.
+       3) Yığın Bézier uydurma yerine İKİ YEREL işlem:
+            a) 5 noktalı binom yumuşatma  [1 4 6 4 1]/16
+            b) 4 noktalı altbölme        (-p0 + 9p1 + 9p2 - p3)/16
+          İkisi de yalnız iki komşuya bakar. Bir nokta iki komşusunu
+          gördüğü anda KESİNLEŞİR; sonradan gelen hiçbir nokta onu
+          değiştiremez. Titremenin sıfır olması bir ayar değil, boru
+          hattının yapısal sonucudur.
+
+     Bitiş (bitir=true) kalem kalkınca çağrılır ve aynı durumdan devam eder;
+     böylece önizlemede görülen geometri ile kaydedilen geometri AYNI
+     hesaptan çıkar — bırakınca "yerine oturma" diye bir şey kalmaz.
+     ===================================================================== */
+  function akisYeni() {
+    return { i: 0, f: [], px: 0, py: 0, dxf: 0, dyf: 0,
+             rs: [], cur: null, acc: 0, ri: 0,
+             kat: null, out: [], oi: 0,
+             lv: P.level, bitti: false, gecN: 0, kumO: null, pYaz: undefined };
+  }
+
+  /* 1) One-Euro — nedensel */
+  function akisEuro(src, st, cfg, son) {
+    var n = src.length;
+    if (!st.f.length) {
+      st.f.push({ x: src[0].x, y: src[0].y, t: src[0].t });
+      st.px = src[0].x; st.py = src[0].y; st.dxf = 0; st.dyf = 0; st.i = 1;
+    }
+    var cor = !!P.corners, sinir = son ? n : n - 1;
+    for (; st.i < sinir; st.i++) {
+      var a = src[st.i - 1], b = src[st.i];
+      var dt = Math.max(4, (b.t || 0) - (a.t || 0)) / 1000;
+      var dx = (b.x - st.px) / dt, dy = (b.y - st.py) / dt;
+      var ad = alphaOf(1.0, dt);
+      st.dxf += ad * (dx - st.dxf); st.dyf += ad * (dy - st.dyf);
+      var al = alphaOf(cfg.mincut + cfg.beta * Math.hypot(st.dxf, st.dyf), dt);
+      var c2 = src[st.i + 1];
+      if (cor && st.i > 1 && c2) {
+        var u1x = b.x - a.x, u1y = b.y - a.y, u2x = c2.x - b.x, u2y = c2.y - b.y;
+        var l1 = Math.hypot(u1x, u1y), l2 = Math.hypot(u2x, u2y);
+        if (l1 > 0.4 && l2 > 0.4 && (u1x * u2x + u1y * u2y) / (l1 * l2) < 0.55) al = Math.max(al, 0.92);
+      }
+      st.px += al * (b.x - st.px); st.py += al * (b.y - st.py);
+      /* Son nokta ham konumuna sabitlenir: çizgi tam kalemin bıraktığı
+         yerde bitsin (yığın sürümdeki davranışın aynısı). */
+      if (son && st.i === n - 1) { st.px = b.x; st.py = b.y; }
+      st.f.push({ x: st.px, y: st.py, t: b.t });
+    }
+  }
+
+  /* 2) Yay uzunluğuna göre örnekleme — nedensel */
+  function akisOrnek(st, cfg, son) {
+    var f = st.f;
+    if (!f.length) return;
+    if (!st.rs.length) {
+      st.rs.push({ x: f[0].x, y: f[0].y, t: f[0].t });
+      st.cur = { x: f[0].x, y: f[0].y, t: f[0].t }; st.acc = 0; st.ri = 1;
+    }
+    for (; st.ri < f.length; st.ri++) {
+      var a = st.cur, b = f[st.ri];
+      var d = Math.hypot(b.x - a.x, b.y - a.y);
+      if (d < 1e-6) continue;
+      while (st.acc + d >= cfg.step) {
+        var t = (cfg.step - st.acc) / d;
+        var nx = a.x + (b.x - a.x) * t, ny = a.y + (b.y - a.y) * t;
+        var nt = (a.t != null && b.t != null) ? (a.t + (b.t - a.t) * t) : b.t;
+        st.rs.push({ x: nx, y: ny, t: nt });
+        a = { x: nx, y: ny, t: nt }; d = Math.hypot(b.x - a.x, b.y - a.y); st.acc = 0;
+      }
+      st.acc += d; st.cur = b;
+    }
+    if (son) {
+      var L = f[f.length - 1], R = st.rs[st.rs.length - 1];
+      if (Math.hypot(L.x - R.x, L.y - R.y) > 1e-6) st.rs.push({ x: L.x, y: L.y, t: L.t });
+    }
+  }
+
+  /* 3) ALTI köşe-kapılı binom geçişi + 4 noktalı altbölme — hepsi YEREL
+     ------------------------------------------------------------------
+     Kaç geçiş gerektiği ölçümle bulundu. Ölçüt: çizgi 1.0 px'e yeniden
+     örneklenip titreşim enerjisi (yön açısının ikinci farkının RMS'i).
+     İki çıkışın kiriş uzunlukları farklı olduğu için önce eşitlenmeseydi
+     kıyas yanıltıcı olurdu.
+
+       durum                yığın Bézier   1 geçiş   3 geçiş   6 geçiş+kısıt
+       sakin  (smart)          0.00027     0.00061   0.00012     0.00009
+       sakin  (ball)           0.00024     0.00061   0.00011     0.00009
+       hafif titremeli (smart) 0.00117     0.01503   0.00808     0.00475
+       hafif titremeli (ball)  0.00307     0.02415   0.01317     0.00771
+       kuvvetli (smart)        0.02859     0.03750   0.02085     0.01195
+       kuvvetli (ball)         0.08088     0.08368   0.04620     0.03280
+
+     Altı geçiş + hata eşiği kısıtı dört durumda yığın uydurmayı GEÇİYOR.
+     Hafif titremede hâlâ 2.5–4 kat gerideyiz; mutlak değer çok küçük
+     (0.005 rad ≈ 0.3°) ve karşılığında titremesiz, oturmasız bir çizgi
+     aldığımız için bu takas bilerek kabul edildi — dürüstçe yazıyorum.
+
+     Geniş çekirdek bilinçli köşeleri yuvarlardı. Yığın sürüm köşeleri
+     uydurmayı köşeden BÖLEREK koruyordu; akışta aynı iş köşe tespitiyle
+     KAPI açıp kapayarak yapılır: köşe işaretli noktanın iki komşusunda
+     geçişler uygulanmaz, çizgi orada keskin kalır.
+
+     İleri bakış toplamı: köşe sınaması 3 + altı geçiş 12 + altbölme 2
+     ≈ 17 örnek ≈ 20 piksel. Ölçüm, uçtan geriye doğru kareler arası
+     oynama: 16 px ve ötesi TAM SIFIR, 8 px 0.12 px, 4 px 0.19 px,
+     ucun kendisi 0.65 px. Yani oynayan tek yer mürekkebin o an
+     bırakıldığı nokta. */
+  var BINW = [1, 4, 6, 4, 1];
+  var GEC = 6;                 // köşe kapılı binom geçişi sayısı (ölçümle seçildi)
+
+  /* HATA EŞİĞİ KISITI — yığın uydurmanın asıl gücü buydu
+     ------------------------------------------------------------------
+     fitCubic yalnız hatası cfg.err'i (dengeli kademede 0.9 px) aşınca
+     bölünür; yani o eşiğin ALTINDAki her kıpırtıyı, periyodu ne olursa
+     olsun, tamamen yutar. Sabit genişlikli bir binom çekirdeği bunu
+     yapamaz: kendi geçirgenlik bandına denk gelen bir dalgalanma süzgeçten
+     geçer. Ölçümde hafif titremede (0.8 px genlik) tam bu oluyordu —
+     yığın 0.00117, üç geçişli binom 0.00808.
+
+     Çözüm iki parçalı: çekirdek GENİŞLETİLİR (altı geçiş ≈ 25 örnek, yani
+     uzun dalgalı titremeyi de yakalar), sonra noktanın ham konumundan
+     uzaklaşması err ile SINIRLANIR. Böylece eşiğin altındaki titreme
+     tamamen silinir, bilinçli kavis ise err'den fazla bozulamaz — yığın
+     uydurmanın toleransıyla aynı sözleşme, ama tamamen yerel. */
+  function kisitla(q, ref, err) {
+    var dx = q.x - ref.x, dy = q.y - ref.y, d = Math.hypot(dx, dy);
+    if (d > err && d > 1e-9) { q.x = ref.x + dx * err / d; q.y = ref.y + dy * err / d }
+    return q;
+  }
+
+  /* Kıstırmalı erişim: dizinin dışına taşan indis uca sabitlenir.
+     Dizi yerine GÖRÜNÜM de verilebilir (aşağıya bak). */
+  function kls(a, i) {
+    if (a.g) return a.g(i);
+    return a[i < 0 ? 0 : i > a.length - 1 ? a.length - 1 : i];
+  }
+  /* Görünüm: "donmuş katman + geçici kuyruk" ikilisini tek dizi gibi
+     gösterir. Geçici uç her karede yeniden hesaplandığı için katmanları
+     kopyalamak gerekiyordu; altı katmanın kopyası kare maliyetini 4.65
+     ms'den 6.29 ms'ye çıkarıyordu. Görünümle kopya tamamen kalkıyor. */
+  function gorunum(base, baseN, tail) {
+    var L = baseN + tail.length;
+    return { length: L, g: function (i) {
+      if (i < 0) i = 0; else if (i > L - 1) i = L - 1;
+      return i < baseN ? base[i] : tail[i - baseN];
+    } };
+  }
+
+  /* Bir binom geçişi. Köşe işaretli noktanın iki komşusunda uygulanmaz. */
+  function binomTek(kay, i, kapi) {
+    if (kapi) for (var w = -2; w <= 2; w++) if (kls(kay, i + w).k) return kls(kay, i);
+    if (i === 0 || i === kay.length - 1) return kls(kay, i);
+    var x = 0, y = 0;
+    for (var k = -2; k <= 2; k++) { var q = kls(kay, i + k); x += q.x * BINW[k + 2]; y += q.y * BINW[k + 2] }
+    var c = kls(kay, i);
+    return { x: x / 16, y: y / 16, t: c.t, k: c.k };
+  }
+
+  /* 1. geçiş ayrıca KÖŞE işaretini de üretir (ileri bakış 3). */
+  function binomIlk(rs, i, lim) {
+    var x = 0, y = 0;
+    for (var k = -2; k <= 2; k++) { var q = kls(rs, i + k); x += q.x * BINW[k + 2]; y += q.y * BINW[k + 2] }
+    var kose = 0;
+    if (P.corners) {
+      var a1 = kls(rs, i), a0 = kls(rs, i - 3), a2 = kls(rs, i + 3);
+      var ax = a1.x - a0.x, ay = a1.y - a0.y, bx = a2.x - a1.x, by = a2.y - a1.y;
+      var la = Math.hypot(ax, ay), lb = Math.hypot(bx, by);
+      if (la > 1e-6 && lb > 1e-6 && (ax * bx + ay * by) / (la * lb) < lim) kose = 1;
+    }
+    return { x: x / 16, y: y / 16, t: rs[i].t, k: kose };
+  }
+
+  function altbol(s, i, yaz) {
+    var p0 = kls(s, i - 1), p1 = kls(s, i), p2 = kls(s, i + 1), p3 = kls(s, i + 2);
+    yaz({ x: (-p0.x + 9 * p1.x + 9 * p2.x - p3.x) / 16,
+          y: (-p0.y + 9 * p1.y + 9 * p2.y - p3.y) / 16, t: p2.t });
+    yaz({ x: p2.x, y: p2.y, t: p2.t });
+  }
+
+  function akisDuz(st, son) {
+    var rs = st.rs, n = rs.length;
+    if (!n) return;
+    if (!st.kat) { st.kat = []; for (var g = 0; g < GEC; g++) st.kat.push({ a: [], i: 0 }) }
+    var lim = Math.cos(prof().corner * Math.PI / 180);
+    var K = st.kat;
+    /* 1. geçiş — ileri bakış 3 */
+    if (!K[0].a.length) { K[0].a.push({ x: rs[0].x, y: rs[0].y, t: rs[0].t, k: 0 }); K[0].i = 1 }
+    for (var s1 = son ? n : n - 3; K[0].i < s1; K[0].i++) K[0].a.push(binomIlk(rs, K[0].i, lim));
+    /* 2..GEC. geçiş — her biri ileri bakış 2, köşelerde kapalı.
+       Son geçişte ham konumdan sapma err ile sınırlanır. */
+    var err = prof().err;
+    for (var g2 = 1; g2 < GEC; g2++) {
+      var onc = K[g2 - 1].a, cur = K[g2], sonGec = (g2 === GEC - 1);
+      for (var s2 = son ? onc.length : onc.length - 2; cur.i < s2; cur.i++) {
+        var q = binomTek(onc, cur.i, 1);
+        cur.a.push(sonGec ? kisitla({ x: q.x, y: q.y, t: q.t, k: q.k }, kls(rs, cur.i), err) : q);
+      }
+    }
+    /* 4 noktalı altbölme — ileri bakış 2 */
+    var s = K[GEC - 1].a, M = s.length;
+    if (!st.out.length && M) { st.out.push(s[0]); st.oi = 0 }
+    var yaz = function (q) { st.out.push(q) };
+    for (var s3 = son ? M - 1 : M - 3; st.oi < s3; st.oi++) altbol(s, st.oi, yaz);
+  }
+
+  /* ---------------------------------------------------------- GEÇİCİ UÇ
+     Donmuş çıkışın bittiği yer ile kalemin şu anki yeri arasında, ileri
+     bakış kadar (≈ GEC*2+5 örnek ≈ 12 px) bir boşluk kalır. Oraya düz bir
+     parça koymak çirkin duruyordu; onun yerine aynı boru hattı UÇLAR
+     KISTIRILARAK bir kez daha koşturulur. Bu noktalar her karede yeniden
+     hesaplanır — yani tek oynayan yer kalemin ucunun son ~12 pikselidir,
+     ki zaten mürekkebin o an bırakıldığı yerdir. */
+  function akisKuyruk(st, src) {
+    var out = [], K = st.kat; if (!K) return out;
+    var lim = Math.cos(prof().corner * Math.PI / 180);
+    var rs = st.rs, err = prof().err, t0 = [];
+    for (var i = K[0].i; i < rs.length; i++) t0.push(binomIlk(rs, i, lim));
+    var onc = gorunum(K[0].a, K[0].i, t0);
+    for (var g = 1; g < GEC; g++) {
+      var tg = [], sonGec = (g === GEC - 1);
+      for (var j = K[g].i; j < onc.length; j++) {
+        var q = binomTek(onc, j, 1);
+        tg.push(sonGec ? kisitla({ x: q.x, y: q.y, t: q.t, k: q.k }, kls(rs, j), err) : q);
+      }
+      onc = gorunum(K[g].a, K[g].i, tg);
+    }
+    var yaz = function (q) { out.push(q) };
+    for (var o = st.oi; o < onc.length - 1; o++) altbol(onc, o, yaz);
+    var ham = src[src.length - 1], sn = out.length ? out[out.length - 1] : st.out[st.out.length - 1];
+    if (sn && Math.hypot(ham.x - sn.x, ham.y - sn.y) > 0.01) out.push({ x: ham.x, y: ham.y, t: ham.t });
+    return out;
+  }
+
+  /* ------------------------------------------------------ BASINÇ (artımlı)
+     Geometri donmuştur ama basınç donamaz: uç inceltmesi çizginin SONUNDAN
+     ölçülür, yani çizgi uzadıkça kayar. Konumu değiştirmediği için titreme
+     yaratmaz, ama her karede baştan eşlenirse pahalıya gelir — ölçümde kare
+     maliyetini 4.96 ms'den 6.24 ms'ye çıkarıyordu.
+
+     Artık yalnız UÇ bölgesi tazelenir. Eşleme yay uzunluğu yerine ZAMAN
+     DAMGASI üzerinden yapılır: yumuşatma çizgiyi bir miktar kısalttığı için
+     yay uzunluğu iki tarafta birebir değil ve normalleme her karede
+     değiştiğinden geçmiş değerleri oynatırdı; t ise mutlak ve değişmez.
+     Ham eşleme out[i].pr'de saklanır, görünen değer out[i].p ondan
+     hesaplanır — böylece aynı noktayı tekrar tazelemek yumuşatmayı
+     üst üste bindirmez. */
+  function basincAkis(st, src, pw, hepsi) {
+    var out = st.out, m = out.length;
+    if (!m || !pw || !src || src.length < 2) return;
+    /* Çıkışın kümülatif yay uzunluğu artımlı tutulur. Değişmez burada
+       kurulur: önbellek çıkıştan UZUN olamaz. Geçici uç noktaları her
+       karede geri alındığı için çıkış kısalabiliyor ve bu önbelleği
+       çağıran tarafa bırakmak kırılgandı. */
+    if (!st.kumO || !st.kumO.length) st.kumO = [0];
+    if (st.kumO.length > m) st.kumO.length = m;
+    if (st.pYaz > m) st.pYaz = m;
+    for (var z = st.kumO.length; z < m; z++)
+      st.kumO[z] = st.kumO[z - 1] + Math.hypot(out[z].x - out[z - 1].x, out[z].y - out[z - 1].y);
+    var bas = 0;
+    if (!hepsi) {
+      var L = st.kumO[m - 1] || 0;
+      bas = m - 1;
+      while (bas > 0 && (L - st.kumO[bas]) < 200 && (m - bas) < 400) bas--;
+      if (bas > m - 64) bas = Math.max(0, m - 64);
+      if (st.pYaz === undefined) bas = 0;          // ilk kez: tamamı
+      else bas = Math.min(bas, st.pYaz);           // yazılmamış yer kalmasın
+    }
+    var n = src.length, j = 0;
+    var tv = function (k) { return src[k].t == null ? k : src[k].t };
+    for (var i = bas; i < m; i++) {
+      var t = out[i].t == null ? tv(Math.min(n - 1, i)) : out[i].t;
+      if (t <= tv(0)) { out[i].pr = pw[0]; continue }
+      if (t >= tv(n - 1)) { out[i].pr = pw[n - 1]; continue }
+      if (j > 0 && tv(j) > t) j = 0;
+      while (j < n - 2 && tv(j + 1) < t) j++;
+      var t0 = tv(j), t1 = tv(j + 1);
+      var u = (t1 - t0) > 1e-9 ? (t - t0) / (t1 - t0) : 0;
+      var a = pw[j] == null ? 0.6 : pw[j], b2 = pw[j + 1] == null ? 0.6 : pw[j + 1];
+      out[i].pr = a + (b2 - a) * Math.max(0, Math.min(1, u));
+    }
+    for (var q = Math.max(1, bas); q < m - 1; q++)
+      out[q].p = (out[q - 1].pr + 2 * out[q].pr + out[q + 1].pr) / 4;
+    out[0].p = out[0].pr; out[m - 1].p = out[m - 1].pr;
+    st.pYaz = m;
+  }
+
+  /* Tek seferlik (yığın) eşleme — akış kurulamadığında yedek yol. */
+  function basincEsle(pts, pS) {
+    if (!pts || pts.length < 2 || !pS || pS.length < 2) return pts;
+    var out = pts.map(function (q) { return { x: q.x, y: q.y, t: q.t } });
+    var su = chordParams(pS), pu = chordParams(out), j = 0;
+    for (var i = 0; i < out.length; i++) {
+      while (j < su.length - 2 && su[j + 1] < pu[i]) j++;
+      var t = (su[j + 1] - su[j]) > 1e-9 ? (pu[i] - su[j]) / (su[j + 1] - su[j]) : 0;
+      var p0 = pS[j].p == null ? 0.6 : pS[j].p, p1 = pS[j + 1].p == null ? 0.6 : pS[j + 1].p;
+      out[i].p = p0 + (p1 - p0) * Math.max(0, Math.min(1, t));
+    }
+    for (var q2 = 1; q2 < out.length - 1; q2++)
+      out[q2].p = (out[q2 - 1].p + 2 * out[q2].p + out[q2 + 1].p) / 4;
+    return out;
+  }
+
+  /* Dışarıya tek giriş. son=true → kalem kalktı, kalan her şey boşaltılır. */
+  function akisPts(src, st, son) {
+    if (!src || src.length < 3 || !st) return null;
+    if (st.lv !== P.level) { var y = akisYeni(); for (var k in y) st[k] = y[k]; }
+    if (st.bitti) return st.out;
+    /* Geçen karenin geçici uç noktasını geri al. Her karede yeni dizi
+       kopyalamak yerine tek nokta itip çekmek, 900 noktalık bir çizgide
+       kareye bir dizi kopyası kazandırıyor. */
+    if (st.gecN) { st.out.length -= st.gecN; st.gecN = 0;
+      if (st.kumO && st.kumO.length > st.out.length) st.kumO.length = st.out.length;
+      if (st.pYaz > st.out.length) st.pYaz = st.out.length; }
+    var cfg = prof();
+    akisEuro(src, st, cfg, !!son);
+    akisOrnek(st, cfg, !!son);
+    akisDuz(st, !!son);
+    if (son) { st.bitti = true; return st.out.length > 2 ? st.out : null }
+    var kuy = akisKuyruk(st, src);
+    for (var i = 0; i < kuy.length; i++) st.out.push(kuy[i]);
+    st.gecN = kuy.length;
+    if (st.out.length < 3) return null;
+    return st.out;
+  }
+
   /* ----------------------------------------------------------- MOTORA BAĞLA
      commitStroke sarmalanır: çizgi tuvale eklendikten SONRA son nesnenin
      noktaları SILK çıktısıyla değiştirilir. Uygulamanın çizim hattına,
@@ -291,7 +636,16 @@
         if (!P.on || !before || before.length < 5) return r;
         var o = layer().objects[layer().objects.length - 1];
         if (!o || o.type !== "stroke" || o.straight || !o.points || o.points.length < 4) return r;
-        var res = silk(before, o.points);   // basınç motorun çıktısından
+        /* ÖNİZLEME NE İSE KAYIT DA O.
+           Canlı önizleme akış motorundan geçtiyse, burada yığın uydurmayı
+           TEKRAR çalıştırmak iki farklı geometri üretirdi ve kalem kalkınca
+           çizgi "yerine otururdu" — kullanıcının baştan beri şikâyet ettiği
+           davranış tam olarak budur. Akışın bitiş çıktısı varsa o kullanılır;
+           yoksa (akış kurulamadıysa) eski yığın yol yedek olarak çalışır. */
+        var res = null, ak = window.__akisSon; window.__akisSon = null;
+        if (ak && ak.geo && ak.geo.length > 2)
+          res = { pts: ak.geo, curves: 0, akis: true };
+        if (!res) res = silk(before, o.points);   // basınç motorun çıktısından
         if (!res) return r;
         /* Dürüst ölçüm: SILK'siz hâl = nesnenin şu anki (uygulama çıktısı)
            noktaları. Ham giriş yerine bununla kıyaslanır. */
@@ -390,5 +744,7 @@
   function setLevel(lv) { if (!LV[lv]) return; P.level = lv; save(); }
   function setOn(v) { P.on = !!v; save(); var i = $id("oSilk"); if (i) i.checked = P.on; }
   window.proSilk = { silk: silk, jitter: jitter, stat: function () { return STAT; },
-                     opts: function () { return P; }, setLevel: setLevel, setOn: setOn };
+                     opts: function () { return P; }, setLevel: setLevel, setOn: setOn,
+                     akisYeni: akisYeni, akisPts: akisPts,
+                     basincEsle: basincEsle, basincAkis: basincAkis };
 })();

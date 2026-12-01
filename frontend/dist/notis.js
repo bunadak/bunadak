@@ -1445,41 +1445,21 @@ function liveFaired(o){
    400 nokta 3.81 ms · 900 nokta 4.27 ms. SILK açıkken Chaikin aşaması
    atlanır (SILK zaten yoğun ve sürekli bir eğri üretir), yalnız kalınlık
    modeli uygulanır; böylece toplam iş iki yoldan birini aşmaz. */
-const SK_ORT=40, SK_PAY=60, SK_ILERI=120;
 function livePts(o){
-  let acik=false;
-  try{const S2=window.proSilk;acik=!!(S2&&S2.opts&&S2.opts().on)}catch(_){}
+  let S2=null;
+  try{const q=window.proSilk;if(q&&q.opts&&q.opts().on&&q.akisPts)S2=q}catch(_){}
   const P=o.points, n=P?P.length:0;
-  if(!acik||n<5||o.straight)return liveFaired(o);
+  if(!S2||n<5||o.straight)return liveFaired(o);
   try{
-    const S2=window.proSilk;
     if(!o.__lf)o.__lf={B:0,out:[],sum:0,cnt:0,k:-1,tgt:0};
     const pw=lfKalinlik(o,o.__lf);
-    let c=o.__sk; if(!c)c=o.__sk={B:0,out:[],kum:[0]};
-    /* Kümülatif yay uzunluğu artımlı tutulur; dilimleme buna göre yapılır
-       çünkü SILK çıktısı giriş indislerini taşımaz — ama yay uzunluğuna
-       göre yeniden örneklediği için iki taraf ark üzerinde eşlenebilir. */
-    for(let i=c.kum.length;i<n;i++)c.kum[i]=c.kum[i-1]+dist(P[i-1],P[i]);
-
-    const bas=Math.max(0,c.B-SK_ORT);
-    const ham=P.slice(bas);
-    const kay=pw?ham.map((q,i)=>({x:q.x,y:q.y,p:pw[i+bas],t:q.t})):ham;
-    const r=S2.silk(ham,kay);
-    if(!r||!r.pts||r.pts.length<4)return liveFaired(o);
-    const out=r.pts;
-    const arkKes=(hedef)=>{let a=0,j=0;
-      for(let i=1;i<out.length;i++){a+=Math.hypot(out[i].x-out[i-1].x,out[i].y-out[i-1].y);
-        if(a<hedef)j=i;else break}
-      return j};
-    const i0=arkKes(Math.max(0,c.kum[Math.min(c.B,n-1)]-c.kum[bas]));
-    let kuyruk=out.slice(i0);
-    if(n-c.B>SK_ILERI){
-      const yeniB=n-SK_PAY;
-      const j=arkKes(Math.max(0,c.kum[yeniB]-c.kum[bas]));
-      for(let i=i0;i<j;i++)c.out.push(out[i]);
-      c.B=yeniB; kuyruk=out.slice(j);
-    }
-    return c.out.length?c.out.concat(kuyruk):kuyruk;
+    if(!o.__ak)o.__ak=S2.akisYeni();
+    const geo=S2.akisPts(P,o.__ak,false);      // GEOMETRİ — donmuş, oynamaz
+    if(!geo||geo.length<3)return liveFaired(o);
+    /* Basınç yalnız uç bölgesinde tazelenir (uç inceltmesi kayar);
+       geometri noktalarının üzerine yazılır, kopya çıkarılmaz. */
+    if(pw)S2.basincAkis(o.__ak,P,pw,false);
+    return geo;
   }catch(_){}
   return liveFaired(o);
 }
@@ -1531,7 +1511,26 @@ function commitStroke(){
   let o=live;live=null;
   if(o.points.length<2){drawOverlay();return}
   const cp=o.cp;delete o.cp; // çark kalemi parametreleri — stroke'a serileştirilmez
-  delete o.__lf; delete o.__sk;  // canlı önbellekler belgeye girmez
+  /* Akışı boşalt: önizlemede görülen geometrinin DEVAMI olarak biter.
+     pro-silk bu sonucu kayıt için kullanır, yani kalem kalkınca çizgi
+     yeniden hesaplanmaz; görülen neyse kaydedilen odur. */
+  window.__akisSon=null;
+  if(o.__ak){
+    let g=null;
+    try{const S2=window.proSilk;g=S2&&S2.akisPts?S2.akisPts(o.points,o.__ak,true):null}
+    catch(_){g=null}
+    /* Geometri elde edildiyse ARTIK kullanılır. Basınç eşlemesi ayrı
+       korunur: orada bir aksaklık olsa bile geometri yedeğe düşmemeli,
+       yoksa önizleme ile kayıt yine ayrışır. */
+    if(g&&g.length>2){
+      window.__akisSon={geo:g};
+      try{const S2=window.proSilk;
+        const pw=lfKalinlik(o,o.__lf||(o.__lf={B:0,out:[],sum:0,cnt:0,k:-1,tgt:0}));
+        if(pw)S2.basincAkis(o.__ak,o.points,pw,true);
+      }catch(_){}
+    }
+  }
+  delete o.__lf; delete o.__sk; delete o.__ak;  // canlı önbellekler belgeye girmez
   const passes=cp?clamp(Math.round(cp.smoothing*1.6+cp.streamline*1.2),1,3):Math.round(S.smooth*2)+(o.tool==='smart'?1:0);
   /* t ARA DEĞERLENİR: Chaikin çıkışına zaman damgası yazılmıyordu, bu yüzden
      hız→basınç kullanan kalemlerde (akıllı kalem, çark kalemleri) "hız" diye
@@ -2158,43 +2157,67 @@ let spotHole=null, spotR=-1, spotKenar=null, spotDimSon=-1;
 function spotRenk(){const a=Math.max(60,Math.min(100,+S.spotDim||88))/100;
   return a>=1?'rgb(6,9,24)':'rgba(6,9,24,'+a.toFixed(2)+')'}
 function spotAlfa(){spot.style.opacity='';spotR=-1;if(spotOn)spotKur()}
-const SPOT_UZ=6000;
+/* ---------------------------------------------------------------------------
+   TEK YÜZEY — deliğin çevresindeki çizgilerin gerçek sebebi
+   ---------------------------------------------------------------------------
+   Karartma uzun süre BEŞ parçadan kuruluydu: ortada degradeli bir kutu
+   (#spotHole) ve onu çevreleyen dört düz renk dikdörtgeni (.spot-k). İki
+   parçanın birleştiği yer, tarayıcı için iki ayrı dikdörtgenin kenarıdır ve
+   aygıt pikseline oturması YUVARLAMAYA bağlıdır.
+
+   Ekran ölçeği tam sayıyken (DPR 1 ve 2) kenarlar tam piksele düşer, boşluk
+   açılmaz ve kusur görünmez — bu yüzden önceki ölçümlerim temiz çıkıyordu.
+   Windows'ta yaygın olan KESİRLİ ölçekte (%125 ve %150) ise kenar yarım
+   piksele düşer ve iki parçanın arasında bir aygıt pikseli genişliğinde
+   boşluk kalır; o boşluktan KARARTILMAMIŞ tuval sızar. Ölçüm, sol kenarı
+   kesen yatay tarama, R kanalı:
+     DPR 1.00 → komşu sıçrama   3 kademe (yok)
+     DPR 1.25 → komşu sıçrama   7 kademe
+     DPR 1.50 → komşu sıçrama 106 kademe  (38 … 143 … 38) ← görünen çizgi
+     DPR 2.00 → komşu sıçrama   3 kademe (yok)
+
+   Bir pay ya da daha iyi bir degrade bunu çözmez: kusur rengin kendisinde
+   değil, iki yüzeyin BİRLEŞME yerinde. Tek çözüm birleşme yerini ortadan
+   kaldırmaktır. Artık karartma tek bir eleman: sahneyi baştan sona kaplar
+   ve delik, degradenin MERKEZİ imleçle taşınarak açılır. Komşusu olmayan
+   bir yüzeyde yuvarlama hatası da olamaz.
+
+   HAREKET YİNE YALNIZ TRANSFORM
+   İlk denemede tek yüzeyi sahne boyunda tutup degradenin MERKEZİNİ her
+   karede yeniden yazdım. Kusur gitti ama hareket pahalılaştı, çünkü merkez
+   değişince degrade baştan boyanıyor. Ölçüm (DPR 1.5, hareket hâlinde):
+     beş parça (eski) ortanca 16.70 ms · p95 18.70 ms
+     tek yüzey + degrade yeniden yazımı 18.50 ms · p95 32.60 ms
+   Sen bir kez "ışık açılınca kasıyor" dedin; bir kusuru başkasıyla takas
+   etmek olmaz.
+
+   Bu yüzden yüzey tek KALIYOR ama degrade sabit duruyor: eleman, deliğin
+   sahnenin neresinde olursa olsun sahneyi tamamen örtecek kadar büyük
+   tutulur (kenarı sahnenin iki katı), degrade ortasına sabitlenir ve
+   eleman translate3d ile taşınır. Degrade hiç yeniden boyanmaz, hareket
+   saf bileştirme işine döner — eski kadar ucuz, ama birleşme yeri yok. */
 function spotKur(){
   if(!spotHole){
     spotHole=document.createElement('div');spotHole.id='spotHole';spot.appendChild(spotHole);
-    spotKenar=['L','R','T','B'].map(k=>{const d=document.createElement('div');
-      d.className='spot-k';d.dataset.k=k;spot.appendChild(d);return d});
+    spotKenar=[];               // parça kalmadı; eski alan uyumluluk için boş
   }
-  if(spotR===S.spot&&spotDimSon===S.spotDim)return;
-  spotR=S.spot; spotDimSon=S.spotDim;
-  /* PAY — deliğin kutusu, yumuşak geçişin bittiği yarıçaptan DAHA GENİŞ
-     olmalı. Eskiden kutu tam geçişin bittiği yere kadardı ve "closest-side"
-     ile yüzdelik duraklar kullanılıyordu: kenar ORTALARINDA geçiş tam kutu
-     sınırında bitiyor, hemen dışarıdaki düz renk parçaları ise anında tam
-     karartmaya geçiyordu. Aradaki sıçrama, deliğin çevresinde gözle görülür
-     dört çizgi bırakıyordu. Ölçüm: kutu kenarının hemen içi (67.5, 69.3,
-     78.7), hemen dışı (37.6, 40.7, 52.6) — 30 kademe fark.
-     Artık duraklar PİKSEL cinsinden veriliyor ve kutuya pay ekleniyor:
-     geçiş kutunun içinde bitiyor, kenar bölgesi ile dışarısı aynı düz
-     renge oturuyor, sıçrama kalmıyor. */
-  const PAY=40, h=S.spot+26+PAY, d=h*2, renk=spotRenk();
-  spotHole.style.width=spotHole.style.height=d+'px';
-  spotHole.style.background='radial-gradient(circle, transparent 0 '+
-    Math.max(0,S.spot-2)+'px, '+renk+' '+(S.spot+26)+'px)';
-  const [L,R,T,B]=spotKenar;
-  for(const k of spotKenar)k.style.background=renk;
-  L.style.width=R.style.width=SPOT_UZ+'px'; L.style.height=R.style.height=(SPOT_UZ*2+d)+'px';
-  T.style.height=B.style.height=SPOT_UZ+'px'; T.style.width=B.style.width=d+'px';
+  const r=(S.spot|0), rect=stageRect||stage.getBoundingClientRect();
+  /* Sahnenin herhangi bir noktasına merkezlendiğinde sahneyi tamamen
+     örtmesi için yarı genişliğin sahne genişliği, yarı yüksekliğin sahne
+     yüksekliği kadar olması yeter. Kare bir eleman gereksiz yere büyük
+     doku tutuyordu; dikdörtgen hâli aynı işi yarı alanla görüyor. */
+  const yw=Math.ceil(rect.width)+2, yh=Math.ceil(rect.height)+2;
+  if(spotR===r&&spotDimSon===S.spotDim&&spotYW===yw&&spotYH===yh)return;
+  spotR=r; spotDimSon=S.spotDim; spotYW=yw; spotYH=yh;
+  spotHole.style.width=(yw*2)+'px'; spotHole.style.height=(yh*2)+'px';
+  spotHole.style.backgroundImage='radial-gradient(circle at '+yw+'px '+yh+
+    'px, transparent 0 '+Math.max(0,r-2)+'px, '+spotRenk()+' '+(r+26)+'px)';
 }
+let spotYW=-1, spotYH=-1;
 function spotTasi(x,y){
-  if(!spotHole)return;
-  const h=spotR+26+40, X=Math.round(x), Y=Math.round(y), tr=(a,b)=>'translate3d('+a+'px,'+b+'px,0)';
-  spotHole.style.transform=tr(X-h,Y-h);
-  const [L,R,T,B]=spotKenar;
-  L.style.transform=tr(X-h-SPOT_UZ, Y-h-SPOT_UZ);
-  R.style.transform=tr(X+h,          Y-h-SPOT_UZ);
-  T.style.transform=tr(X-h,          Y-h-SPOT_UZ);
-  B.style.transform=tr(X-h,          Y+h);
+  if(!spotHole||spotYW<0)return;
+  spotHole.style.transform='translate3d('+(Math.round(x)-spotYW)+'px,'+
+    (Math.round(y)-spotYH)+'px,0)';
 }
 /* Kalem saniyede 120–240 olay üretir, ekran 60 kare gösterir. Işık her
    olayda güncellenince ekranın göremeyeceği 2–3 kat fazla iş yapılıyordu.

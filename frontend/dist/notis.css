@@ -146,15 +146,13 @@ input,select,textarea{font-family:inherit}
 #cv,#ovl{position:absolute; inset:0; width:100%; height:100%}
 #ovl{pointer-events:none}
 #spot{position:absolute; inset:0; pointer-events:none; display:none; z-index:20; overflow:hidden; contain:strict}
-/* Delik ve dört karartma parçası yalnız transform ile taşınır: düz renk
-   katmanının taşınması boyama değil, bileştirme işidir. */
-#spotHole,.spot-k{position:absolute; top:0; left:0; will-change:transform}
-/* border-radius YOK: kutuyu daireye kırpmak, kutunun DÖRT KÖŞESİNİ
-   boyanmamış bırakıyordu ve oralardan sahne sızıyordu (açık temada
-   kâğıdın köşeleri karartmasız görünüyordu). Daireyi gradyanın kendisi
-   çizer; köşeler gradyanın son durağıyla, yani tam karartmayla dolar. */
-#spotHole{border-radius:0}
-.spot-k{background:rgba(6,9,24,.86)}
+/* TEK YÜZEY: karartma sahnenin tamamını kaplayan bir elemandır, deliği
+   degradenin merkezi açar. Eskiden ortada degradeli bir kutu ve çevresinde
+   dört düz dikdörtgen vardı; kesirli ekran ölçeğinde (%125/%150) bu beş
+   parçanın birleşme yerinde bir aygıt pikseli boşluk açılıyor ve altındaki
+   karartılmamış tuval ince çizgiler hâlinde sızıyordu. Komşusu olmayan bir
+   yüzeyde yuvarlama hatası da olamaz. */
+#spotHole{position:absolute; top:0; left:0; will-change:transform}
 #textEdit{position:absolute; display:none; background:transparent; color:inherit; border:1.5px dashed var(--acc2); border-radius:6px; outline:none; resize:none; overflow:hidden; line-height:1.25; padding:2px 4px; z-index:25; min-width:40px}
 
 /* ---------- SOL ALT KÖŞE KONTROLLERİ ---------- */
