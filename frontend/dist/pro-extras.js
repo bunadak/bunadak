@@ -15,7 +15,7 @@
     glass: 18,             // 🫧 cam efekti yoğunluğu (px)
     stream: false,         // 📺 yayın modu
     accent: "",            // 🎨 vurgu rengi (boş = temanın kendi rengi)
-    palette: "klasik",     // 🌈 kalem paleti şeması
+    palette: "canli",      // 🌈 kalem paleti şeması — fabrika ayarı CANLI
     warm: 0,               // 🌡️ gece ışığı (0–100)
     oled: false,           // 🖥️ OLED Ultra Görüntü (uygulama geneli 4K his)
     cine: "0",             // ✨ sinematik geçişler: 0=kapalı, 1=zarif, 2=belirgin
@@ -23,10 +23,22 @@
   };
   var PS = load();
 
+  /* PALET SÜRÜMÜ — yeni fabrika ayarı bir kez uygulanır
+     Kalem paleti şemasının fabrika ayarı "Canlı" oldu. Kayıt dosyasında bu
+     anahtar zaten yazılı olduğu için (save() bütün alanları yazar) yalnız
+     DEF'i değiştirmek mevcut kurulumlarda hiçbir şeyi değiştirmezdi.
+     pro-silk'teki aynı desen kullanılıyor: sürüm damgası uyuşmuyorsa yeni
+     varsayılan BİR KEZ uygulanır; kullanıcı bundan sonra Klasik'e dönerse
+     tercihi kalıcı olur, bir daha üzerine yazılmaz. */
+  var PALV = 2;
   function load() {
     var o = {};
     try { o = JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch (_) {}
-    var out = {};
+    if (o.palv !== PALV) {
+      o.palette = DEF.palette; o.palv = PALV;
+      try { localStorage.setItem(KEY, JSON.stringify(o)); } catch (_) {}
+    }
+    var out = { palv: PALV };
     for (var k in DEF) out[k] = (o[k] === undefined ? DEF[k] : o[k]);
     return out;
   }

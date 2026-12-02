@@ -107,6 +107,27 @@
     } catch (_) {}
     b.style.top = (ust + 10) + "px";
     b.style.right = sag + "px";
+    paylariYaz();
+  }
+  /* PANEL PAYLARI — iframe kutusu panellerin altında kalmasın.
+     #stage üst panelin ve sol araç rayının ALTINA uzanır; iframe sahnenin
+     0,0'ından başlayınca sol üst köşesi onların arkasında kalıyordu.
+     Motorun kendi viewInset()'i bu payları zaten ölçüyor (çizim görünümü
+     de ona göre sığdırılıyor); aynı ölçüyü CSS'e değişken olarak
+     geçiriyoruz, böylece tek bir doğru kaynak kalıyor. */
+  function paylariYaz() {
+    var l = 0, t = 0, r = 0;
+    try {
+      if (typeof window.viewInset === "function") {
+        var ins = window.viewInset();
+        l = ins.l || 0; t = ins.t || 0; r = ins.r || 0;
+      }
+    } catch (_) {}
+    var s = document.body.style;
+    s.setProperty("--pw-l", l + "px");
+    s.setProperty("--pw-t", t + "px");
+    s.setProperty("--pw-r", r + "px");
+    return { l: l, t: t, r: r };
   }
   /* Düzen değişimlerini izle: panel boyutu/gizlenmesi, pencere boyutu ve
      gövde sınıfları (sıkışık · üst gizli · sunum · yan panel açık). */
@@ -284,11 +305,14 @@
   }
   function applyBox(b) {
     var f = $id("proWebFrame"); if (!f || !b) return;
-    var s = stage.getBoundingClientRect();
-    var w = Math.max(220, Math.min(b.w, s.width));
-    var h = Math.max(140, Math.min(b.h, s.height));
-    var x = Math.max(-w + 90, Math.min(b.x, s.width - 90));
-    var y = Math.max(0, Math.min(b.y, s.height - 60));
+    var s = stage.getBoundingClientRect(), ins = paylariYaz();
+    var w = Math.max(220, Math.min(b.w, s.width - ins.l - ins.r));
+    var h = Math.max(140, Math.min(b.h, s.height - ins.t));
+    /* Kutu panellerin ALTINA sokulamaz. Kullanıcı sürükleyerek de,
+       eskiden kaydedilmiş bir konumla da oraya gidebiliyordu; sayfanın
+       görünmeyen bir köşesi kalmasın diye paylar alt sınır. */
+    var x = Math.max(ins.l, Math.min(b.x, s.width - ins.r - 90));
+    var y = Math.max(ins.t, Math.min(b.y, s.height - 60));
     f.style.left = x + "px"; f.style.top = y + "px";
     f.style.width = w + "px"; f.style.height = h + "px";
     f.style.right = "auto"; f.style.bottom = "auto"; f.style.aspectRatio = "auto";
@@ -393,4 +417,6 @@
 
   /* Üst paneldeki 🌐 düğmesi (index.html #webBtn) bu diyaloğu açar */
   window.proWebAsk = ask;
+  window.proWebOpen = openWeb;      // ölçüm ve test için doğrudan açış
+  window.proWebPay = paylariYaz;   // panel paylarını ölç/yaz
 })();

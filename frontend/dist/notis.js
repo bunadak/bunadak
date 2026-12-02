@@ -2885,14 +2885,29 @@ function gotoPage(i){if(scratch)return;i=clamp(i,0,doc.pages.length-1);switchPag
     scrollDetectLock=true;try{view.y=-off.y*view.s+26;redraw()}finally{scrollDetectLock=false}}
   else redraw();
   updCornerPg()}
+/* YENİ SAYFA — TAHTADAN BELGEYE GEÇİŞTE GÖRÜNÜM SIĞDIRILIR
+   Sonsuz tahtadayken "+" basıldığında tahta bir sayfaya dönüştürülüyor ama
+   GÖRÜNÜM tahtadaki yerinde bırakılıyordu. Tahtada view.x serbesttir (nereye
+   kaydırdıysan orada); belgeye geçince sayfa düzenin kendi koordinatına
+   oturuyor, dolayısıyla kâğıt ekranın yarısında kalıyor ve geri kalan yer
+   sahnenin koyu zemini olarak görünüyordu — kullanıcının "tahta böyle
+   oluyor" dediği görüntü buydu. Sayfa kipinde fit() kâğıdı çalışma alanının
+   genişliğine tam oturtur, yani koyu bant diye bir şey kalmaz.
+   Aynı sığdırma, Sayfa Özellikleri'ndeki "sonsuz" anahtarında zaten vardı
+   (#pgInf); eksik olan yalnız bu iki yoldu. */
 $('#pgAdd').addEventListener('click',()=>{
-  if(boardMode())doc.pages[0].infinite=false; // tahtadan belgeye geç
+  const tahtaydi=boardMode();
+  if(tahtaydi)doc.pages[0].infinite=false; // tahtadan belgeye geç
   doc.pages.splice(cur+1,0,newPage(page().paper==='plain'&&doc.pages.length===1?'dotted':page().paper));
-  invalidateLayout();renderPages();gotoPage(cur+1);toast('Yeni sayfa eklendi')});
+  invalidateLayout();renderPages();gotoPage(cur+1);
+  if(tahtaydi)fit();
+  toast('Yeni sayfa eklendi')});
 $('#pgDup').addEventListener('click',()=>{const c=sanitizePage(JSON.parse(JSON.stringify(serializePage(page()),jsonSafe)));c.id=uid();c.name+=' (kopya)';
   c.layers.forEach(l=>l.objects.forEach(hydrate));if(page().bgImg)c.bgImg=page().bgImg;
-  if(boardMode())doc.pages[0].infinite=false;
-  doc.pages.splice(cur+1,0,c);invalidateLayout();renderPages();gotoPage(cur+1)});
+  const tahtaydi=boardMode();
+  if(tahtaydi)doc.pages[0].infinite=false;
+  doc.pages.splice(cur+1,0,c);invalidateLayout();renderPages();gotoPage(cur+1);
+  if(tahtaydi)fit()});   // bkz. #pgAdd: tahtadan belgeye geçişte sığdırma şart
 let pageDlgIdx=0;
 function openPageDlg(i){pageDlgIdx=i;const p=doc.pages[i];
   $('#pgName').value=p.name;$('#pgPaper').value=p.paper;$('#pgInf').checked=p.infinite;$('#pgBk').checked=p.bookmark;
