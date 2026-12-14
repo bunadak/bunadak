@@ -91,7 +91,7 @@
       g.fillStyle = boardBg(); g.fillRect(box.x0, box.y0, W, H);
       try { paperPattern(g, p.paper, box.x0, box.y0, box.x1, box.y1) } catch (_) { }
       try { drawBoardStyle(g, box.x0, box.y0, box.x1, box.y1) } catch (_) { }
-    } else { g.fillStyle = '#FBF8F0'; g.fillRect(box.x0, box.y0, W, H) }
+    } else { g.fillStyle = (typeof kagitRengi==='function'?kagitRengi():boardBg()); g.fillRect(box.x0, box.y0, W, H) }
     for (const l of p.layers) {
       if (!l.visible) continue;
       g.save(); g.globalAlpha = l.opacity;

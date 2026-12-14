@@ -139,7 +139,7 @@ const S={smooth:.45,stab:.22,pressure:true,predict:false,shapeFix:false,snapHl:t
   protR:160,protRot:0,protFull:false,protRead:true,protOp:90,
   applyDefaults:true,wheelPage:true,
   /* Opsiyonlar — hepsi kapalı başlar */
-  smartSnap:false,focusWrite:false,autoZoom:false,livingInk:false,penDNA:false,memCanvas:false,compact:true,edgeScroll:false,cornerUI:false,hideLeft:false,hideTop:false,ultraInk:false,inkQ:1,proPens:false,board:'classic',
+  smartSnap:false,focusWrite:false,autoZoom:false,livingInk:false,penDNA:false,memCanvas:false,compact:true,edgeScroll:false,cornerUI:false,hideLeft:false,hideTop:false,ultraInk:false,inkQ:1,proPens:false,board:'white',
   defColor:'#111827',defOp:1};
 const INK={z:1,q:1}; // z: Living Ink zoom bağlamı · q: 1 doküman biriminin kaç aygıt pikseline düştüğü (kiriş sıklığı buna göre seçilir)
 // Living Ink: geçerli render'ın zoom bağlamı (dışa aktarımda 1)
@@ -902,9 +902,9 @@ let scrollDetectLock=false;
  * kâğıdın içinde erir, siyah bant kalmaz. Renk sayfa başına bir kez hesaplanır.
  * ------------------------------------------------------------------------- */
 function pageEdgeColor(pg){
-  if(!pg)return '#FBF8F0';
+  if(!pg)return kagitRengi();
   if(pg._edge)return pg._edge;
-  if(!(pg.bgImg&&pg.bgImg.complete&&pg.bgImg.naturalWidth))return pg.bg?null:'#FBF8F0';
+  if(!(pg.bgImg&&pg.bgImg.complete&&pg.bgImg.naturalWidth))return pg.bg?null:kagitRengi();
   try{
     /* Görselin EN DIŞ 1 piksellik şeridi dört kenardan ayrı ayrı örneklenir
        (küçültme karışımı olmadan) ve medyanı alınır — sayfanın gerçek kenar
@@ -920,7 +920,7 @@ function pageEdgeColor(pg){
     for(let i=0;i<d.length;i+=4){R.push(d[i]);G.push(d[i+1]);B.push(d[i+2])}
     const med=a=>{a.sort((p,q)=>p-q);return a[a.length>>1]};
     pg._edge='rgb('+med(R)+','+med(G)+','+med(B)+')';
-  }catch(e){pg._edge='#FBF8F0'}
+  }catch(e){pg._edge=kagitRengi()}
   return pg._edge;
 }
 /* Kesintisiz zemin: PDF/belge ve slayt sayfalarında, kâğıdın dışında kalan
@@ -958,7 +958,7 @@ function redraw(){ctx.imageSmoothingQuality='high';
     let seam=null;
     if(seamlessBg()){
       ensureBg(doc.pages[cur]);
-      seam=pageEdgeColor(doc.pages[cur])||'#FBF8F0';  // görsel yüklenene dek kâğıt rengi
+      seam=pageEdgeColor(doc.pages[cur])||kagitRengi();  // görsel yüklenene dek kâğıt rengi
       ctx.save();ctx.fillStyle=seam;ctx.fillRect(vx0,vy0,vx1-vx0,vy1-vy0);ctx.restore();
     }
     for(let i=0;i<doc.pages.length;i++){
@@ -970,7 +970,7 @@ function redraw(){ctx.imageSmoothingQuality='high';
       ctx.save();
       /* Zemin kesintisizken gölge çizilmez — yoksa kâğıdın etrafında halka olur */
       if(!seam){ctx.shadowColor='rgba(4,8,25,.5)';ctx.shadowBlur=26/view.s;ctx.shadowOffsetY=6/view.s}
-      ctx.fillStyle='#FBF8F0';ctx.fillRect(0,0,pg.w,pg.h);ctx.restore();
+      ctx.fillStyle=kagitRengi();ctx.fillRect(0,0,pg.w,pg.h);ctx.restore();
       ctx.save();ctx.beginPath();ctx.rect(0,0,pg.w,pg.h);ctx.clip();
       if(pg.bgImg&&pg.bgImg.complete)drawPageBg(ctx,pg,pg.w,pg.h);
       else if(pg.bg){ // görsel yolda: zarif yüklenme göstergesi (boş sayfa sanılmasın)
@@ -2864,7 +2864,7 @@ function capturePageRegion(pg,x0,y0,w,h){
   // Soru büyük gösterileceği için yakalama çözünürlüğü bölge genişliğine göre artar (keskin görüntü)
   const k=clamp(1000/Math.max(w,1),2,4),c=document.createElement('canvas');c.width=Math.max(2,Math.round(w*k));c.height=Math.max(2,Math.round(h*k));
   const g=c.getContext('2d');g.imageSmoothingQuality='high';g.scale(k,k);g.translate(-x0,-y0);
-  g.fillStyle='#FBF8F0';g.fillRect(x0,y0,w,h);
+  g.fillStyle=kagitRengi();g.fillRect(x0,y0,w,h);
   if(pg.bgImg&&pg.bgImg.complete)drawPageBg(g,pg,pg.w,pg.h);
   paperPattern(g,pg.paper,x0,y0,x0+w,y0+h);
   for(const l of pg.layers){if(!l.visible)continue;g.save();g.globalAlpha=l.opacity;for(const o of l.objects)drawObj(g,o);g.restore()}
@@ -2939,7 +2939,7 @@ function saveSolveToLibrary(sp){
     if(!url){LIB.saveExternal(title,[sp],'solve').then(done).catch(()=>{});return}
     const tw=220,th=Math.max(80,Math.min(300,Math.round(tw*h/w)));
     const c=document.createElement('canvas');c.width=tw;c.height=th;
-    const g=c.getContext('2d');g.fillStyle='#FBF8F0';g.fillRect(0,0,tw,th);
+    const g=c.getContext('2d');g.fillStyle=kagitRengi();g.fillRect(0,0,tw,th);
     const im=new Image();
     im.onload=()=>{try{g.drawImage(im,0,0,tw,th)}catch(e){}
       LIB.saveExternal(title,[sp],'solve',null,c.toDataURL('image/jpeg',.72)).then(done).catch(()=>{})};
@@ -3229,7 +3229,7 @@ $$('.stab').forEach(t=>t.addEventListener('click',()=>{
   if(t.dataset.p==='library'&&window.LIB)LIB.renderLib();
 }));
 function renderPageTo(c,p,scale){INK.z=1;INK.q=scale;const g=c.getContext('2d');g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,c.width,c.height);
-  g.setTransform(scale,0,0,scale,0,0);g.fillStyle='#FBF8F0';g.fillRect(0,0,p.w,p.h);
+  g.setTransform(scale,0,0,scale,0,0);g.fillStyle=kagitRengi();g.fillRect(0,0,p.w,p.h);
   if(p.bgImg&&p.bgImg.complete)drawPageBg(g,p,p.w,p.h);
   paperPattern(g,p.paper,0,0,p.w,p.h);
   for(const l of p.layers){if(!l.visible)continue;g.save();g.globalAlpha=l.opacity;for(const o of l.objects)drawObj(g,o);g.restore()}}
@@ -4028,7 +4028,7 @@ $('#expGo').addEventListener('click',async()=>{
       c.width=Math.round(W*k);c.height=Math.round(H*k);
       const g=c.getContext('2d');INK.z=1;INK.q=k;
       g.scale(k,k);g.translate(-(b.x0-PAD),-(b.y0-PAD));
-      g.fillStyle='#FBF8F0';g.fillRect(b.x0-PAD,b.y0-PAD,W,H);
+      g.fillStyle=kagitRengi();g.fillRect(b.x0-PAD,b.y0-PAD,W,H);
       for(const l of sp.layers){if(!l.visible)continue;
         g.save();g.globalAlpha=l.opacity;for(const o of l.objects)drawObj(g,o);g.restore()}
       dl(c.toDataURL('image/png'),title+'-cozum.png');
@@ -4157,7 +4157,7 @@ function pageToSVG(p){
   parts.push('<?xml version="1.0" encoding="UTF-8"?>');
   parts.push('<svg xmlns="http://www.w3.org/2000/svg" width="'+p.w+'" height="'+p.h+
     '" viewBox="0 0 '+p.w+' '+p.h+'">');
-  parts.push('<rect width="'+p.w+'" height="'+p.h+'" fill="#FBF8F0"/>');
+  parts.push('<rect width="'+p.w+'" height="'+p.h+'" fill="'+kagitRengi()+'"/>');
   if(p.bg)parts.push('<image href="'+svgEsc(p.bg)+'" x="0" y="0" width="'+p.w+'" height="'+p.h+'"/>');
   const num=v=>(Math.round(v*100)/100);
   const emit=o=>{
@@ -5270,6 +5270,7 @@ function renderCPenSet(){const box=$('#cpenSet');if(!box)return;box.innerHTML=''
 
 /* --- Tahta Stilleri (opsiyon): sonsuz tahtanın zemini — varsayılan Klasik --- */
 const BOARDS=[
+ ['white','Beyaz','Saf beyaz — eklenen görseller ve ekran görüntüleriyle birebir uyum','#FFFFFF'],
  ['classic','Klasik','Orijinal krem tuval','#FBF8F0'],
  ['chalk','Kara Tahta','Yeşil tebeşir tahtası — klasik his, toz dokusu','#2C4A3B'],
  ['mathgrid','Matematik Tahtası','Koyu zemin, kareli ızgara — geometri ve grafik','#14171D'],
@@ -5282,7 +5283,15 @@ const BOARDS=[
  ['music','Nota Kâğıdı','Beş çizgili porte — müzik ve ritim','#FBF7EC'],
  ['cornell','Cornell Not','İki sütun ve özet şeridi — ders notu düzeni','#FAF7F2'],
 ];
-function boardBg(){const b=BOARDS.find(x=>x[0]===(S.board||'classic'));return b?b[3]:'#FBF8F0'}
+function boardBg(){const b=BOARDS.find(x=>x[0]===(S.board||'white'));return b?b[3]:'#FFFFFF'}
+/* KÂĞIT RENGİ — tahtayla ASLA ayrışmaz
+   Sayfa zemini dokuz ayrı yerde '#FBF8F0' olarak sabit yazılmıştı: ekranda,
+   küçük resimlerde, PNG/SVG dışa aktarımında ve çözüm modunda. Tahta stili
+   değiştiğinde bunlar olduğu gibi kalıyordu; beyaz bir görsel eklendiğinde
+   krem zeminle arasındaki fark gözle görülüyordu. Artık hepsi tek kaynaktan
+   beslenir: kâğıt, seçili tahtanın yüzeyidir. Böylece ekranda gördüğün ile
+   dışa aktardığın da birebir aynı kalır. */
+function kagitRengi(){return boardBg()}
 function drawBoardStyle(c,x0,y0,x1,y1){
   const st=S.board||'classic';if(st==='classic')return;
   c.save();c.lineWidth=1;
@@ -5362,6 +5371,7 @@ function applyBoard(id){
 function renderBoards(){const el=$('#boardGrid');if(!el)return;el.innerHTML='';
   const cur=S.board||'classic';
   const PREV={
+   white:'background:#FFFFFF',
    classic:'background:#FBF8F0',
    chalk:'background:#2C4A3B;box-shadow:inset 0 0 0 3px #7A4F26,inset 0 0 0 4px #9A6B36',
    mathgrid:'background:#14171D;background-image:linear-gradient(rgba(150,170,205,.2) 1px,transparent 1px),linear-gradient(90deg,rgba(150,170,205,.2) 1px,transparent 1px);background-size:9px 9px',
@@ -5393,7 +5403,7 @@ function renderBoards(){const el=$('#boardGrid');if(!el)return;el.innerHTML='';
 const OPTKEYS={oSnap:'smartSnap',oFocusW:'focusWrite',oAutoZoom:'autoZoom',oLiving:'livingInk',oPenDNA:'penDNA',oMemCanvas:'memCanvas',oEdge:'edgeScroll'};
 function saveOpts(){try{lsSet('notis_opts',JSON.stringify({
   smartSnap:S.smartSnap,focusWrite:S.focusWrite,autoZoom:S.autoZoom,livingInk:S.livingInk,
-  penDNA:S.penDNA,memCanvas:S.memCanvas,compact:S.compact,edgeScroll:S.edgeScroll,esD:2,cornerUI:S.cornerUI,board:S.board,defColor:S.defColor,defOp:S.defOp,DEF,DEFV,CPV,
+  penDNA:S.penDNA,memCanvas:S.memCanvas,compact:S.compact,edgeScroll:S.edgeScroll,esD:2,cornerUI:S.cornerUI,board:S.board,boardV:2,defColor:S.defColor,defOp:S.defOp,DEF,DEFV,CPV,
   S2:{...S},                                   // TÜM ayarlar — hiçbir ayar unutulmaz
   FAVS:favs,                                   // kalem profilleri (her açılışta sıfırlanıyordu)
   ERT:{...eraserTypes},                        // silgi neyi siler
@@ -5408,6 +5418,18 @@ function loadOpts(){try{const o=JSON.parse(localStorage.getItem('notis_opts')||'
     if(o[k]!==undefined)S[k]=o[k];
   if(S.defColor==='#243B6B')S.defColor='#111827'; // eski varsayılan lacivert → siyah geçişi
   if(o.S2)for(const k in o.S2){if(k==='edgeScroll')continue;if(k in S)S[k]=o.S2[k]}  // genel ayar geri yüklemesi
+  /* S2 GERİ YÜKLEMESİNDEN SONRA OLMALI: S2 bütün S alanlarını, board dahil,
+     eski değeriyle geri yazar; geçiş ondan önce çalışsaydı etkisiz kalırdı.
+     TAHTA FABRİKA AYARI: KREM → BEYAZ (tek seferlik)
+     Tahtanın zemini '#FBF8F0' kremdi; beyaz bir görsel ya da ekran
+     görüntüsü eklendiğinde aradaki fark gözle görülüyordu. Fabrika ayarı
+     beyaz oldu, ama kayıt dosyasında bu anahtar zaten yazılı olduğu için
+     yalnız varsayılanı değiştirmek mevcut kurulumlarda hiçbir şeyi
+     değiştirmezdi. Palet şemasındaki desenin aynısı: sürüm damgası
+     uyuşmuyorsa yeni varsayılan BİR KEZ uygulanır. Kullanıcı bundan sonra
+     Klasik'e (ya da başka bir stile) dönerse tercihi kalıcı olur; damga
+     kayıtlı kaldığı için bir daha üzerine yazılmaz. */
+  if(o.boardV!==2){if(!o.board||o.board==='classic')S.board='white';}
   if(o.KEYS)for(const a in KEYDEF)if(a in o.KEYS)KEYMAP[a]=o.KEYS[a];                 // klavye kısayolları
   if(Array.isArray(o.FAVS)&&o.FAVS.length)favs=o.FAVS.slice(0,6);                     // kalem profilleri
   if(o.ERT)Object.assign(eraserTypes,o.ERT);                                          // silgi kapsamı
@@ -5457,7 +5479,7 @@ $('#sCompact').addEventListener('change',e=>{S.compact=e.target.checked;applyCom
 /* Fabrika değerleri — Sıfırla için parse anında dondurulur (loadOpts'tan önce) */
 const FACTORY={
  S:{smartSnap:false,focusWrite:false,autoZoom:false,livingInk:false,penDNA:false,memCanvas:false,
-    edgeScroll:false,compact:true,cornerUI:false,board:'classic',defColor:'#111827',defOp:1},
+    edgeScroll:false,compact:true,cornerUI:false,board:'white',defColor:'#111827',defOp:1},
  DEF:{...DEF},
  CP:CPENS.map(p=>({width:p.width,op:p.op,pressure:p.pressure,velocity:p.velocity,
    streamline:p.streamline,smoothing:p.smoothing,stab:p.stab,predict:p.predict,taperS:p.taperS,taperE:p.taperE}))};
@@ -5933,7 +5955,7 @@ const LIB=(()=>{
     let th=thumbOverride||'';
     try{if(!th){const p=pages[0];const w=220,h=Math.max(80,Math.min(300,Math.round(w*p.h/p.w)));
       const c=document.createElement('canvas');c.width=w;c.height=h;
-      const g=c.getContext('2d');g.fillStyle='#FBF8F0';g.fillRect(0,0,w,h);
+      const g=c.getContext('2d');g.fillStyle=kagitRengi();g.fillRect(0,0,w,h);
       if(p.bgImg&&p.bgImg.complete)drawPageBg(g,p,w,h);
       else if(p.bg){const im=new Image();
         await new Promise(r=>{im.onload=r;im.onerror=r;im.src=p.bg});

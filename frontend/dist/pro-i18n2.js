@@ -122,6 +122,12 @@
     'Koyu zemin, kareli ızgara — geometri ve grafik': ['Dark ground, square grid — geometry and graphs', 'Dunkler Grund, Karoraster — Geometrie und Grafik', 'Fond sombre, grille — géométrie et graphiques', 'Fondo oscuro, cuadrícula — geometría y gráficas'],
     'Krem zemin, noktalı düzen — minimal ve sade': ['Cream ground, dot layout — minimal and plain', 'Cremefarbener Grund, Punktraster — minimal', 'Fond crème, pointillés — minimal et sobre', 'Fondo crema, puntos — minimalista'],
     'Sarı defter, kırmızı kenar — not ve yazı': ['Yellow pad, red margin — notes and writing', 'Gelber Block, roter Rand — Notizen und Text', 'Bloc jaune, marge rouge — notes et écriture', 'Bloc amarillo, margen rojo — notas y escritura'],
+    'Beyaz': ['White', 'Weiß', 'Blanc', 'Blanco'],
+    'Saf beyaz — eklenen görseller ve ekran görüntüleriyle birebir uyum': [
+      'Pure white — matches inserted images and screenshots exactly',
+      'Reines Weiß — passt genau zu eingefügten Bildern und Screenshots',
+      'Blanc pur — s’accorde exactement aux images et captures insérées',
+      'Blanco puro — coincide exactamente con imágenes y capturas insertadas'],
     /* --- sonradan eklenen beş tahta --- */
     'Siyah Tahta': ['Black Slate', 'Schwarze Tafel', 'Ardoise noire', 'Pizarra negra'],
     'İzometrik': ['Isometric', 'Isometrisch', 'Isométrique', 'Isométrico'],
