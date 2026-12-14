@@ -54,6 +54,28 @@
       'Işık yarıçapı': ['Light radius', 'Lichtradius', 'Rayon de lumière', 'Radio de luz'],
       'Kenar yumuşaklığı': ['Edge softness', 'Kantenweichheit', 'Douceur du bord', 'Suavidad del borde'],
 
+      /* --------------------------------------------------------- fosforlu */
+      'Fosforlu rengi': ['Highlighter colour', 'Textmarkerfarbe', 'Couleur du surligneur', 'Color del marcador'],
+      'Uç tipi': ['Nib', 'Spitze', 'Pointe', 'Punta'],
+      '▬ Kesik': ['▬ Chisel', '▬ Keil', '▬ Biseautée', '▬ Bisel'],
+      '● Yuvarlak': ['● Round', '● Rund', '● Ronde', '● Redonda'],
+      'Karışım': ['Blend', 'Mischung', 'Fusion', 'Mezcla'],
+      'Çarpma': ['Multiply', 'Multiplizieren', 'Produit', 'Multiplicar'],
+      'Düz': ['Normal', 'Normal', 'Normal', 'Normal'],
+      'Parlak': ['Glow', 'Leuchtend', 'Éclat', 'Brillante'],
+
+      /* ------------------------------------------------------- spot (şekil) */
+      'Işık şekli': ['Light shape', 'Lichtform', 'Forme de lumière', 'Forma de luz'],
+      '● Daire': ['● Circle', '● Kreis', '● Cercle', '● Círculo'],
+      '⬭ Elips': ['⬭ Ellipse', '⬭ Ellipse', '⬭ Ellipse', '⬭ Elipse'],
+      '▭ Bant': ['▭ Band', '▭ Band', '▭ Bande', '▭ Banda'],
+      '▯ Sütun': ['▯ Column', '▯ Spalte', '▯ Colonne', '▯ Columna'],
+      'Karartma tonu': ['Dim tint', 'Abdunklungston', 'Teinte d’assombrissement', 'Tono de atenuación'],
+      'Gece': ['Night', 'Nacht', 'Nuit', 'Noche'],
+      'Siyah': ['Black', 'Schwarz', 'Noir', 'Negro'],
+      'Sıcak': ['Warm', 'Warm', 'Chaud', 'Cálido'],
+      'Mor': ['Purple', 'Violett', 'Violet', 'Morado'],
+
       /* ----------------------------------------------------------- iletki */
       'İletki': ['Protractor', 'Winkelmesser', 'Rapporteur', 'Transportador'],
       'Boyut': ['Size', 'Größe', 'Taille', 'Tamaño'],

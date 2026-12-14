@@ -135,7 +135,12 @@ const S={smooth:.45,stab:.22,pressure:true,predict:false,shapeFix:false,snapHl:t
   /* Lazer · spot · iletki ayarları — üst çubuktaki opsiyonlardan gelir.
      Hepsi S içinde olduğu için saveOpts() kendiliğinden kalıcı yapar. */
   laserW:7,laserT:550,laserGlow:true,
-  spotFeather:26,
+  /* Fosforlu: rengi kodda '#FFE066' olarak SABİT yazılıydı, değiştirmek
+     teknik olarak mümkün değildi. Artık kendi rengi, ucu ve karışım kipi
+     var. hlBlend: 'multiply' (kâğıt vurgusu) · 'normal' · 'screen'
+     (koyu tahtada parlayan vurgu — çarpma koyu zeminde görünmez olur). */
+  hlColor:'#FFE066',hlNib:'chisel',hlBlend:'multiply',
+  spotFeather:26,spotShape:'daire',spotTint:'gece',
   protR:160,protRot:0,protFull:false,protRead:true,protOp:90,
   applyDefaults:true,wheelPage:true,
   /* Opsiyonlar — hepsi kapalı başlar */
@@ -710,7 +715,14 @@ function drawStroke(c,o){
   const pts=proInkPts(o);if(!pts||!pts.length)return;
   if(o.fx&&o.fx.s){drawSpray(c,o);return}                 // Air Brush özel dalı
   c.save();c.lineCap='round';c.lineJoin='round';c.strokeStyle=o.color;c.globalAlpha*=o.opacity;
-  if(o.tool==='hl'){c.globalCompositeOperation='multiply';c.lineCap='butt'}
+  if(o.tool==='hl'){
+    /* Karışım ve uç, çizginin KENDİ üzerinde taşınır (o.hb/o.hn);
+       böylece sonradan ayar değişse bile eski vurgular çizildikleri
+       gibi kalır ve belgeye/dışa aktarıma aynen gider. */
+    const kip=o.hb||'multiply';
+    c.globalCompositeOperation=(kip==='normal')?'source-over':kip;
+    c.lineCap=(o.hn==='round')?'round':'butt';
+  }
   const HLPRO=(o.tool==='hl'&&S.proPens&&pts.length>2&&!o.straight);
   if(o.fx&&o.fx.b)c.globalCompositeOperation=o.fx.b;      // çark kalemi blend (Fosforlu: multiply)
   /* Kalem Stüdyosu: pk = basınç etkisi (0.8 = klasik davranış), nib = uç yapısı
@@ -1148,9 +1160,11 @@ stage.addEventListener('pointerdown',e=>{
      açıldı diye değişmez, RGB ile yazılanlar kip sonradan değiştirilse bile
      çizildikleri hâlde kalır ve dosyaya da öyle kaydedilir. */
   const rgbKip=(tool==='rgb'&&window.proNeon)?window.proNeon.mode():null;
-  live={type:'stroke',tool,color:tool==='hl'?'#FFE066':penColor,size:penSize,
+  live={type:'stroke',tool,color:tool==='hl'?(S.hlColor||'#FFE066'):penColor,size:penSize,
     rgb:rgbKip||undefined,
     opacity:(tool==='hl'?Math.min(penOp,.6):penOp)*(typeof pkFlowK==='function'?pkFlowK():1)*(curCP&&curCP.flow!=null?curCP.flow:1),
+    hb:(tool==='hl'?(S.hlBlend||'multiply'):undefined),
+    hn:(tool==='hl'?(S.hlNib||'chisel'):undefined),
     pk:(typeof pkPressK==='function'?pkPressK():.8),nib:(typeof pkNibK==='function'?pkNibK():1),
     tp:(typeof pkTaperK==='function'?pkTaperK():undefined),
     fx:(typeof pkFxOf==='function'?pkFxOf():undefined),
@@ -2537,8 +2551,12 @@ let spotHole=null, spotR=-1, spotKenar=null, spotDimSon=-1;
    Bu yüzden saydamlık RENGE yazılır ve %100 hâlâ bedava seçenek olarak
    ayarda durur. Asıl kasma düzeltmeleri (kareye tek güncelleme, çift
    çağrının kaldırılması, hareketin yalnız transform olması) yerinde. */
-function spotRenk(){const a=Math.max(60,Math.min(100,+S.spotDim||88))/100;
-  return a>=1?'rgb(6,9,24)':'rgba(6,9,24,'+a.toFixed(2)+')'}
+/* Karartma tonu artık seçilebilir: gece lacivertinin yanında saf siyah
+   (sinema hissi) ve sıcak kahve (kâğıt üstünde göz yormayan) seçenekleri. */
+const SPOT_TON={gece:[6,9,24],siyah:[0,0,0],sicak:[26,16,8],mor:[22,8,32]};
+function spotRenk(){const a=Math.max(40,Math.min(100,+S.spotDim||88))/100;
+  const t=SPOT_TON[S.spotTint||'gece']||SPOT_TON.gece;
+  return a>=1?('rgb('+t.join(',')+')'):('rgba('+t.join(',')+','+a.toFixed(2)+')')}
 function spotAlfa(){spot.style.opacity='';spotR=-1;if(spotOn)spotKur()}
 /* ---------------------------------------------------------------------------
    TEK YÜZEY — deliğin çevresindeki çizgilerin gerçek sebebi
@@ -2590,16 +2608,32 @@ function spotKur(){
      yüksekliği kadar olması yeter. Kare bir eleman gereksiz yere büyük
      doku tutuyordu; dikdörtgen hâli aynı işi yarı alanla görüyor. */
   const yw=Math.ceil(rect.width)+2, yh=Math.ceil(rect.height)+2;
-  if(spotR===r&&spotDimSon===S.spotDim&&spotYW===yw&&spotYH===yh&&spotYumSon===S.spotFeather)return;
-  spotYumSon=S.spotFeather;
+  if(spotR===r&&spotDimSon===S.spotDim&&spotYW===yw&&spotYH===yh&&spotYumSon===S.spotFeather&&spotSekSon===S.spotShape&&spotTonSon===S.spotTint)return;
+  spotYumSon=S.spotFeather;spotSekSon=S.spotShape;spotTonSon=S.spotTint;
   spotR=r; spotDimSon=S.spotDim; spotYW=yw; spotYH=yh;
   spotHole.style.width=(yw*2)+'px'; spotHole.style.height=(yh*2)+'px';
   /* Kenar yumuşaklığı artık ayarlanabilir (eskiden sabit 26 px). */
   const YUM=Math.max(0,+S.spotFeather==null?26:+S.spotFeather);
-  spotHole.style.backgroundImage='radial-gradient(circle at '+yw+'px '+yh+
-    'px, transparent 0 '+Math.max(0,r-2)+'px, '+spotRenk()+' '+(r+YUM)+'px)';
+  /* ŞEKİL — daire tek seçenek değil.
+     "Bant" yatay bir şerit açar: bir satır metni ya da bir tablo satırını
+     vurgulamak için daireden çok daha kullanışlıdır. Elips geniş bir
+     bölgeyi, "sütun" dikey bir kolonu öne çıkarır.
+     Elips biçimli degradede duraklar YÜZDEdir (iki yarıçapa birden
+     oranlanır); daire için piksel duraklar korunur. */
+  const SEK=S.spotShape||'daire';
+  if(SEK==='daire'){
+    spotHole.style.backgroundImage='radial-gradient(circle at '+yw+'px '+yh+
+      'px, transparent 0 '+Math.max(0,r-2)+'px, '+spotRenk()+' '+(r+YUM)+'px)';
+  }else{
+    const k={elips:[1.75,1],bant:[4.6,.40],sutun:[.40,4.6]}[SEK]||[1.75,1];
+    const rx=Math.max(14,r*k[0]), ry=Math.max(14,r*k[1]);
+    const ic=Math.max(0,Math.min(96,(1-YUM/(rx+YUM))*100));
+    spotHole.style.backgroundImage='radial-gradient('+(rx+YUM).toFixed(0)+'px '+
+      (ry+YUM).toFixed(0)+'px at '+yw+'px '+yh+'px, transparent 0 '+
+      ic.toFixed(1)+'%, '+spotRenk()+' 100%)';
+  }
 }
-let spotYW=-1, spotYH=-1, spotYumSon=-1;
+let spotYW=-1, spotYH=-1, spotYumSon=-1, spotSekSon='', spotTonSon='';
 function spotTasi(x,y){
   if(!spotHole||spotYW<0)return;
   spotHole.style.transform='translate3d('+(Math.round(x)-spotYW)+'px,'+
@@ -2677,11 +2711,21 @@ function openTextEditor(pt,obj){
   textEdit.style.font=textFontCSS(size,view.s,obj?obj.font:textFont);
   textEdit.style.textAlign=obj?(obj.align||'left'):textAlign;
   textEdit.style.color=obj?obj.color:penColor;
-  /* Genişlik içeriğe göre büyür (en çok 60ch) — uzun satır kutunun dışına
-     taşıp görünmez olmuyor; sağ kenardan sürüklenerek de ayarlanabilir. */
-  textEdit.style.width='';textEdit.style.minWidth=(180*Math.min(2,Math.max(.5,view.s)))+'px';
-  textEdit.style.maxWidth='60ch';textEdit.style.resize='horizontal';
-  textEdit.style.height=(size*view.s*1.6)+'px';
+  /* KUTU YOK — SAYFAYA YAZILIR
+     Burada maxWidth '60ch' ve minWidth 180px veriliyordu: yazı 60 karakterde
+     kendiliğinden alt satıra kaydırılıyor, tek harf yazsan bile geniş bir
+     dikdörtgen çiziliyordu. Dahası kaydedilen metin yalnız senin bastığın
+     Enter'larda bölünür (drawText, text.split('\n')), yani düzenleyicide
+     gördüğün sarma sonuca HİÇ yansımıyordu — iki görüntü birbirini
+     tutmuyordu.
+     Artık kaydırma kapalı (wrap=off): satır yalnız Enter ile iner, kutu
+     yazdıkça hem ene hem boya içeriğine göre büyür ve metni sarmalar.
+     Böylece ekranda gördüğün ile sayfaya düşen birebir aynı. */
+  textEdit.wrap='off';
+  textEdit.style.maxWidth='none';textEdit.style.resize='none';
+  textEdit.style.minWidth=Math.max(14,size*view.s*.75)+'px';
+  textEdit.style.width='auto';textEdit.style.height=(size*view.s*1.6)+'px';
+  setTimeout(()=>textEditOlc(),0);
   syncTextEditPos();
   setTimeout(()=>textEdit.focus(),0);
 }
@@ -2696,9 +2740,20 @@ function syncTextEditPos(){
   textEdit.style.top=((textPos.y+off.y)*view.s+view.y-4)+'px';
   const size=editingObj?editingObj.size:DEF.text;
   textEdit.style.font=textFontCSS(size,view.s,editingObj?editingObj.font:textFont);
+  textEdit.style.minWidth=Math.max(14,size*view.s*.75)+'px';
+  if(typeof textEditOlc==='function')textEditOlc();   // yazı tipi ölçeği değişti → kutu yeniden ölçülsün
 }
 window.syncTextEditPos=syncTextEditPos;
-textEdit.addEventListener('input',()=>{textEdit.style.height='auto';textEdit.style.height=textEdit.scrollHeight+'px'});
+/* Kutu içeriğe göre İKİ YÖNDE birden büyür. Kaydırma kapalı olduğu için
+   uzun bir satır yatay kaydırma çubuğunun arkasında kalırdı; genişlik her
+   tuş vuruşunda scrollWidth'e çekilerek metin hep görünür tutulur. */
+function textEditOlc(){
+  if(!textEdit||textEdit.style.display!=='block')return;
+  textEdit.style.width='0px';   textEdit.style.width=(textEdit.scrollWidth+2)+'px';
+  textEdit.style.height='0px';  textEdit.style.height=(textEdit.scrollHeight)+'px';
+}
+window.textEditOlc=textEditOlc;
+textEdit.addEventListener('input',textEditOlc);
 function commitText(){
   if(textEdit.style.display==='none'||textEdit.style.display==='')return;
   const val=textEdit.value.trim();textEdit.style.display='none';
@@ -3110,7 +3165,40 @@ function renderOpts(){
     inp.title='Özel renk';inp.style.cssText='width:26px;height:22px;border:none;background:none;cursor:pointer;padding:0';
     inp.addEventListener('input',()=>{uygula(inp.value);saveOpts()});
     d.appendChild(inp);box.appendChild(d)};
-  if(tool==='hl')tgl('Düzleştir','snapHl');
+  /* --- FOSFORLU: renk · uç · karışım · düzleştir --- */
+  if(tool==='hl'){
+    /* Fosforlu renkleri ayrı bir şerit: kalem renk şeridi koyu mürekkep
+       tonlarıdır, vurgu için uygun değil. */
+    const HLR=['#FFE066','#A9E34B','#FF8FD6','#FFA94D','#66D9E8','#C8A6FF','#FFF3A0'];
+    const d=document.createElement('div');d.className='ctrl';d.title='Fosforlu rengi';
+    const yen=(c)=>{S.hlColor=c;saveOpts();
+      /* Seçili vurgular da anında değişsin — fosforlu çizgiler genel renk
+         şeridinden kasten etkilenmez (styleSelection'daki hl ayrıklığı). */
+      try{for(const o of selection)if(o.type==='stroke'&&o.tool==='hl'){o.color=c}}catch(_){}
+      redraw();renderOpts()};
+    for(const c of HLR){
+      const b2=document.createElement('button');b2.type='button';
+      b2.className='sw'+(c===S.hlColor?' on':'');b2.style.background=c;
+      b2.style.width='16px';b2.style.height='16px';
+      b2.addEventListener('click',()=>yen(c));d.appendChild(b2)}
+    const inp=document.createElement('input');inp.type='color';inp.value=S.hlColor||'#FFE066';
+    inp.title='Özel renk';inp.style.cssText='width:26px;height:22px;border:none;background:none;cursor:pointer;padding:0';
+    inp.addEventListener('input',()=>yen(inp.value));
+    d.appendChild(inp);box.appendChild(d);
+    const seg=(baslik,secenekler,deger,uygula)=>{
+      const w=document.createElement('div');w.className='pk-seg';w.title=baslik;w.style.flex='0 0 auto';
+      for(const [v,ad] of secenekler){
+        const b3=document.createElement('button');b3.type='button';b3.textContent=ad;
+        if(v===deger)b3.className='on';
+        b3.addEventListener('click',()=>{uygula(v);saveOpts();renderOpts();redraw()});
+        w.appendChild(b3)}
+      box.appendChild(w)};
+    seg('Uç tipi',[['chisel','▬ Kesik'],['round','● Yuvarlak']],S.hlNib||'chisel',v=>{S.hlNib=v});
+    /* Karışım: çarpma kâğıt vurgusunun doğal hâlidir ama KOYU tahtada
+       vurguyu görünmez yapar; "Parlak" (screen) orada işi görür. */
+    seg('Karışım',[['multiply','Çarpma'],['normal','Düz'],['screen','Parlak']],S.hlBlend||'multiply',v=>{S.hlBlend=v});
+    tgl('Düzleştir','snapHl');
+  }
   /* Şekil düzeltme artık KALEM MODELİNDEN BAĞIMSIZ bir aşama olduğu için
      fosforlu dışındaki her kalemde çalışıyor (fosforlunun kendi
      "Düzleştir"i var). Anahtar da aynı yerde görünmeli: ayarlardaki genel
@@ -3134,6 +3222,21 @@ function renderOpts(){
     kay('Işık yarıçapı','◎',60,400,10,S.spot,'px',v=>{S.spot=v;if(spotOn){spotR=-1;spotKur();spotTasi(spotX,spotY)}});
     kay('Karartma','◐',40,100,2,S.spotDim,'%',v=>{S.spotDim=v;spotAlfa()});
     kay('Kenar yumuşaklığı','≈',0,90,2,S.spotFeather,'px',v=>{S.spotFeather=v;if(spotOn){spotR=-1;spotKur();spotTasi(spotX,spotY)}});
+    const taze=()=>{if(spotOn){spotR=-1;spotKur();spotTasi(spotX,spotY)}};
+    const seg2=(baslik,secenekler,deger,uygula)=>{
+      const w=document.createElement('div');w.className='pk-seg';w.title=baslik;w.style.flex='0 0 auto';
+      for(const [v,ad] of secenekler){
+        const b3=document.createElement('button');b3.type='button';b3.textContent=ad;
+        if(v===deger)b3.className='on';
+        b3.addEventListener('click',()=>{uygula(v);saveOpts();taze();renderOpts()});
+        w.appendChild(b3)}
+      box.appendChild(w)};
+    /* Daire tek seçenek değil: "Bant" bir satır metni, "Sütun" bir kolonu
+       vurgulamak için daireden çok daha kullanışlı. */
+    seg2('Işık şekli',[['daire','● Daire'],['elips','⬭ Elips'],['bant','▭ Bant'],['sutun','▯ Sütun']],
+      S.spotShape||'daire',v=>{S.spotShape=v});
+    seg2('Karartma tonu',[['gece','Gece'],['siyah','Siyah'],['sicak','Sıcak'],['mor','Mor']],
+      S.spotTint||'gece',v=>{S.spotTint=v});
   }
   /* --- İLETKİ: boyut · döndürme · yarım/tam · açı oku · opaklık --- */
   if(tool==='prot'){

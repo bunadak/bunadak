@@ -153,7 +153,7 @@ input,select,textarea{font-family:inherit}
    karartılmamış tuval ince çizgiler hâlinde sızıyordu. Komşusu olmayan bir
    yüzeyde yuvarlama hatası da olamaz. */
 #spotHole{position:absolute; top:0; left:0; will-change:transform}
-#textEdit{position:absolute; display:none; background:transparent; color:inherit; border:1.5px dashed var(--acc2); border-radius:6px; outline:none; resize:none; overflow:hidden; line-height:1.25; padding:2px 4px; z-index:25; min-width:40px}
+#textEdit{position:absolute; display:none; background:transparent; color:inherit; border:1.5px dashed var(--acc2); border-radius:6px; outline:none; resize:none; overflow:hidden; white-space:pre; line-height:1.25; padding:2px 4px; z-index:25; min-width:0}
 
 /* ---------- SOL ALT KÖŞE KONTROLLERİ ---------- */
 #corner{position:absolute; left:14px; bottom:14px; display:flex; flex-direction:column; align-items:stretch; gap:0;
