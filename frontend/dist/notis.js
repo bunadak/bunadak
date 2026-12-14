@@ -132,6 +132,11 @@ window.toast=toast;
 const S={smooth:.45,stab:.22,pressure:true,predict:false,shapeFix:false,snapHl:true,miniBar:true,ring:true,grain:true,leftHanded:false,
   unit:'cm',eraseSplit:false,lasso:false,
   snapGrid:false,grid:20,guides:true,angleSnap:false,laser:'#FF4D5E',spot:150,spotDim:88,
+  /* Lazer · spot · iletki ayarları — üst çubuktaki opsiyonlardan gelir.
+     Hepsi S içinde olduğu için saveOpts() kendiliğinden kalıcı yapar. */
+  laserW:7,laserT:550,laserGlow:true,
+  spotFeather:26,
+  protR:160,protRot:0,protFull:false,protRead:true,protOp:90,
   applyDefaults:true,wheelPage:true,
   /* Opsiyonlar — hepsi kapalı başlar */
   smartSnap:false,focusWrite:false,autoZoom:false,livingInk:false,penDNA:false,memCanvas:false,compact:true,edgeScroll:false,cornerUI:false,hideLeft:false,hideTop:false,ultraInk:false,inkQ:1,proPens:false,board:'classic',
@@ -1128,6 +1133,10 @@ stage.addEventListener('pointerdown',e=>{
   if(tool==='compass'){compassDraft={c:pt,r:0};return}
   if(tool==='prot'){
     if(!protractor){protractor={x:pt.x,y:pt.y};drawOverlay();return}
+    /* KENARDAN TUTUNCA DÖNDÜRÜR: bir açıyı ölçmek için iletkiyi çizgiye
+       hizalamak gerekir; döndürülemeyen açıölçerle bu yapılamıyordu.
+       İçeriden tutmak eskisi gibi taşır. */
+    if(protKenar(pt)){drag={type:'protRot',a0:Math.atan2(pt.y-protractor.y,pt.x-protractor.x),r0:+S.protRot||0};return}
     if(hitProt(pt)){drag={type:'prot',off:{x:pt.x-protractor.x,y:pt.y-protractor.y}};return}
     protractor={x:pt.x,y:pt.y};drawOverlay();return;
   }
@@ -1163,6 +1172,8 @@ stage.addEventListener('pointermove',e=>{
   if(laserOn&&tool==='laser'){pushLaser(e);return}
   if(tool==='spot'&&spotOn)moveSpot(e);
   hoverPt=pt;
+  /* İletkinin açı okuması imleci izler: fare basılı olmasa da tazelenir. */
+  if(tool==='prot'&&protractor&&S.protRead&&!drag){drawOverlay();return}
   if(drag){dragSoon(pt,e);return}
   if(solveDraft){solveDraft.b=pt;drawOverlay();return}
   if(lineDraft){lineDraft.b=applyAngleSnap(lineDraft.a,pt,e.shiftKey);drawOverlay();return}
@@ -1550,7 +1561,15 @@ function commitStroke(){
     if(Object.keys(fx).length){fx.cp=1;fx.sd=(Math.random()*0x7fffffff)|0;o.fx=fx}
   }                 // Çark kalemi: basınç+hız karışımı, uç inceltme
   else if(PEN_MODEL[o.tool]){o=penInk(o)}    // her kalem kendi amacına göre: hız→basınç modeli
-  else if(o.tool!=='hl'&&S.shapeFix){const f=recognizeShape(o);if(f)o=f}
+  /* ŞEKİL DÜZELTME AYRI BİR AŞAMADIR — kalem modelinin alternatifi değil.
+     Eskiden bu satır yukarıdaki zincirin son "else if"iydi. Anahtarın
+     gösterildiği üç kalem (tükenmez · dolma · kurşun) PEN_MODEL içinde
+     olduğu için zincir her zaman penInk dalında bitiyor ve buraya HİÇ
+     gelinmiyordu: opsiyon açılsa bile hiçbir şey olmuyordu. Artık kalem
+     modeli uygulandıktan SONRA, bağımsız olarak çalışır.
+     Çıktı straight:true taşır; pro-silk bu bayrağı gören çizgiye
+     dokunmaz, yani düzeltilen şekil sonradan yeniden yumuşatılmaz. */
+  if(S.shapeFix&&o.tool!=='hl'&&!o.straight){const f=recognizeShape(o);if(f)o=f}
   snapshot();layer().objects.push(o);dnaRecord(o);redraw();drawOverlay();
 }
 /* Çark kalemleri mürekkep motoru: her kalemin kendi Pressure/Velocity karışımı.
@@ -1676,28 +1695,310 @@ function snapStraighten(o){
 function rdp(pts,eps){if(pts.length<3)return pts;let dm=0,idx=0;const a=pts[0],b=pts.at(-1);
   for(let i=1;i<pts.length-1;i++){const p=pts[i];const t=Math.abs((b.y-a.y)*p.x-(b.x-a.x)*p.y+b.x*a.y-b.y*a.x)/Math.max(dist(a,b),.001);if(t>dm){dm=t;idx=i}}
   if(dm>eps){const l=rdp(pts.slice(0,idx+1),eps),r=rdp(pts.slice(idx),eps);return l.slice(0,-1).concat(r)}return[a,b]}
-function recognizeShape(o){
-  const pts=o.points,b=bboxOf(o),W=b.x1-b.x0,H=b.y1-b.y0,diag=Math.hypot(W,H);
-  if(diag<24)return null;
-  const closed=dist(pts[0],pts.at(-1))<diag*.22;
-  const simp=rdp(pts,diag*.045);
-  const mk=p=>({...p,p:.5});
-  if(!closed&&simp.length<=2)return{...o,straight:true,points:[mk(pts[0]),mk(pts.at(-1))]};
-  if(closed){
-    const cx=(b.x0+b.x1)/2,cy=(b.y0+b.y1)/2;let mr=0;for(const p of pts)mr+=Math.hypot(p.x-cx,p.y-cy);mr/=pts.length;
-    let varr=0;for(const p of pts)varr+=Math.abs(Math.hypot(p.x-cx,p.y-cy)-mr);varr/=pts.length;
-    /* DİKDÖRTGEN ↔ ELİPS AYRIMI: yarıçap sapması dikdörtgende de düşük çıkar,
-       bu yüzden tek başına güvenilmez (elle çizilen kareler elipse dönüşüyordu).
-       Ayırt edici ölçü, kapalı alanın bbox alanına oranıdır (shoelace):
-       dörtgen ~0.95 · elips ~0.785 · üçgen ~0.5. Önce köşe sayısı + doluluk. */
-    let area=0;for(let i2=0;i2<pts.length-1;i2++)area+=pts[i2].x*pts[i2+1].y-pts[i2+1].x*pts[i2].y;
-    const fill=Math.abs(area/2)/Math.max(1,W*H);
-    const corners=simp.length-1;
-    if(corners===3&&fill<.72)return{...o,straight:true,points:[...simp.slice(0,3).map(mk),mk(simp[0])]};
-    if(corners===4||corners===5||fill>.86)return{...o,straight:true,points:[{x:b.x0,y:b.y0,p:.5},{x:b.x1,y:b.y0,p:.5},{x:b.x1,y:b.y1,p:.5},{x:b.x0,y:b.y1,p:.5},{x:b.x0,y:b.y0,p:.5}]};
-    if(varr/mr<.16&&fill<.86){const np=[];for(let a2=0;a2<=64;a2++){const t=a2/64*Math.PI*2;np.push({x:cx+Math.cos(t)*W/2,y:cy+Math.sin(t)*H/2,p:.5})}return{...o,straight:true,points:np}}
+/* ============================================================================
+   ŞEKİL DÜZELTME — ölçülerek karar veren tanıyıcı  (opsiyon · varsayılan KAPALI)
+   ----------------------------------------------------------------------------
+   Eskisi kutu sınırına (bbox) dayanıyordu: eğik çizilmiş bir kare eksenlere
+   oturmuş dikdörtgene, eğik elips eksenlere oturmuş elipse dönüyordu; üçgen
+   yalnız RDP köşe sayısına bakıyor, beşgen-altıgen hiç tanınmıyordu. Üstelik
+   hiç çalışmıyordu: commitStroke'ta kalem modeliyle AYNI else-if zincirinde
+   olduğu için PEN_MODEL dalı her zaman kazanıyor ve buraya hiç gelinmiyordu.
+
+   Yeni tanıyıcı aday şekilleri TEK TEK uydurur ve her biri için ortalama
+   sapmayı köşegene bölerek normalize bir hata üretir; en küçük hatalı aday,
+   yalnız eşiğin altındaysa kabul edilir. Böylece "şekle benzemeyen" bir
+   karalama olduğu gibi kalır — düzeltme ancak emin olunduğunda yapılır.
+
+   Adaylar: çizgi · ok · daire · elips (eğik) · dikdörtgen (eğik) · üçgen ·
+   beşgen…sekizgen. Dikdörtgen EN KÜÇÜK ALANLI dönen dikdörtgenle bulunur,
+   elips ana bileşenlerle; ikisi de çizimin kendi açısını korur.
+   ========================================================================= */
+const SD_ESIK=0.055;            // kabul eşiği: ortalama sapma / köşegen
+const SD_N=120;                 // uydurma için eşit aralıklı örnek sayısı
+
+/* Yay uzunluğuna göre eşit aralıklı örnekleme — uydurmaların hepsi bunu
+   kullanır, böylece yavaş çizilen bölgeler fazla ağırlık kazanmaz. */
+function sdOrnek(pts,n){
+  const L=[0];for(let i=1;i<pts.length;i++)L.push(L[i-1]+dist(pts[i-1],pts[i]));
+  const T=L[L.length-1];if(!(T>0))return pts.slice();
+  const out=[];let j=0;
+  for(let i=0;i<n;i++){const s=T*i/(n-1);
+    while(j<L.length-2&&L[j+1]<s)j++;
+    const t=(s-L[j])/Math.max(1e-9,L[j+1]-L[j]);
+    out.push({x:pts[j].x+(pts[j+1].x-pts[j].x)*t,y:pts[j].y+(pts[j+1].y-pts[j].y)*t})}
+  return out;
+}
+const sdNokDogru=(p,a,b)=>{            // noktadan DOĞRU PARÇASINA uzaklık
+  const vx=b.x-a.x,vy=b.y-a.y,L2=vx*vx+vy*vy;
+  if(L2<1e-12)return Math.hypot(p.x-a.x,p.y-a.y);
+  let t=((p.x-a.x)*vx+(p.y-a.y)*vy)/L2;t=t<0?0:t>1?1:t;
+  return Math.hypot(p.x-(a.x+vx*t),p.y-(a.y+vy*t));
+};
+const sdNokCokgen=(p,V)=>{let m=Infinity;
+  for(let i=0;i<V.length-1;i++){const d=sdNokDogru(p,V[i],V[i+1]);if(d<m)m=d}return m};
+const sdOrt=(P,f)=>{let s=0;for(const p of P)s+=f(p);return s/P.length};
+
+/* Dışbükey kabuk (Andrew monotone chain) — en küçük alanlı dikdörtgen için */
+function sdKabuk(P){
+  const p=P.slice().sort((a,b)=>a.x-b.x||a.y-b.y);
+  const cr=(o,a,b)=>(a.x-o.x)*(b.y-o.y)-(a.y-o.y)*(b.x-o.x);
+  const alt=[],ust=[];
+  for(const q of p){while(alt.length>1&&cr(alt[alt.length-2],alt[alt.length-1],q)<=0)alt.pop();alt.push(q)}
+  for(let i=p.length-1;i>=0;i--){const q=p[i];
+    while(ust.length>1&&cr(ust[ust.length-2],ust[ust.length-1],q)<=0)ust.pop();ust.push(q)}
+  alt.pop();ust.pop();return alt.concat(ust);
+}
+/* Dönen kaliperlerle EN KÜÇÜK ALANLI dikdörtgen: çizimin kendi açısını verir */
+function sdMinDikdortgen(P){
+  const H=sdKabuk(P);if(H.length<3)return null;
+  let iyi=null;
+  for(let i=0;i<H.length;i++){
+    const a=H[i],b=H[(i+1)%H.length];
+    const ang=Math.atan2(b.y-a.y,b.x-a.x),c=Math.cos(-ang),s=Math.sin(-ang);
+    let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity;
+    for(const q of H){const x=q.x*c-q.y*s,y=q.x*s+q.y*c;
+      if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}
+    const alan=(x1-x0)*(y1-y0);
+    if(!iyi||alan<iyi.alan)iyi={alan,ang,x0,x1,y0,y1};
   }
-  return null;
+  const {ang,x0,x1,y0,y1}=iyi,c=Math.cos(ang),s=Math.sin(ang);
+  const koy=(x,y)=>({x:x*c-y*s,y:x*s+y*c});
+  return {ang,w:x1-x0,h:y1-y0,
+    V:[koy(x0,y0),koy(x1,y0),koy(x1,y1),koy(x0,y1),koy(x0,y0)],
+    cx:((x0+x1)/2)*c-((y0+y1)/2)*s, cy:((x0+x1)/2)*s+((y0+y1)/2)*c};
+}
+/* Çember uydurma (Kåsa, doğrusal en küçük kareler) */
+function sdCember(P){
+  let sx=0,sy=0,sxx=0,syy=0,sxy=0,sxz=0,syz=0,sz=0;const n=P.length;
+  for(const p of P){const z=p.x*p.x+p.y*p.y;
+    sx+=p.x;sy+=p.y;sxx+=p.x*p.x;syy+=p.y*p.y;sxy+=p.x*p.y;sxz+=p.x*z;syz+=p.y*z;sz+=z}
+  const A=[[2*(sxx-sx*sx/n),2*(sxy-sx*sy/n)],[2*(sxy-sx*sy/n),2*(syy-sy*sy/n)]];
+  const B=[sxz-sx*sz/n,syz-sy*sz/n];
+  const det=A[0][0]*A[1][1]-A[0][1]*A[1][0];
+  if(Math.abs(det)<1e-9)return null;
+  const cx=(B[0]*A[1][1]-B[1]*A[0][1])/det, cy=(A[0][0]*B[1]-A[1][0]*B[0])/det;
+  let r=0;for(const p of P)r+=Math.hypot(p.x-cx,p.y-cy);r/=n;
+  return {cx,cy,r};
+}
+/* Elips: ana bileşenlerle eksen yönü, sonra 1/a² ve 1/b² için 2x2 en küçük kareler */
+function sdElips(P){
+  let cx=0,cy=0;for(const p of P){cx+=p.x;cy+=p.y}cx/=P.length;cy/=P.length;
+  let mxx=0,myy=0,mxy=0;
+  for(const p of P){const dx=p.x-cx,dy=p.y-cy;mxx+=dx*dx;myy+=dy*dy;mxy+=dx*dy}
+  const ang=.5*Math.atan2(2*mxy,mxx-myy),c=Math.cos(ang),s=Math.sin(ang);
+  let a11=0,a12=0,a22=0,b1=0,b2=0;
+  for(const p of P){const dx=p.x-cx,dy=p.y-cy;
+    const u=dx*c+dy*s, v=-dx*s+dy*c, U=u*u, V=v*v;
+    a11+=U*U;a12+=U*V;a22+=V*V;b1+=U;b2+=V}
+  const det=a11*a22-a12*a12;if(Math.abs(det)<1e-12)return null;
+  const A=(b1*a22-b2*a12)/det, B=(a11*b2-a12*b1)/det;
+  if(!(A>1e-12)||!(B>1e-12))return null;
+  return {cx,cy,a:1/Math.sqrt(A),b:1/Math.sqrt(B),ang};
+}
+const sdElipsHata=(P,E)=>{const c=Math.cos(E.ang),s=Math.sin(E.ang),k=Math.min(E.a,E.b);
+  return sdOrt(P,p=>{const dx=p.x-E.cx,dy=p.y-E.cy;
+    const u=(dx*c+dy*s)/E.a, v=(-dx*s+dy*c)/E.b;
+    return Math.abs(Math.hypot(u,v)-1)*k})};
+
+/* KÖŞE TESPİTİ — RDP yerine dönüş açısının yerel tepeleri
+   RDP tek bir eşikle çalışır ve elle çizilmiş bir beşgende gürültü yüzünden
+   7 köşe buluyordu; yanlış köşe sayısıyla kurulan çokgen kötü oturduğu için
+   beşgen de altıgen de DAİREYE dönüşüyordu. Burada eşit aralıklı eğri
+   üzerinde, sabit yay mesafesindeki komşularla dönüş açısı hesaplanır;
+   gerçek köşeler belirgin yerel tepeler olarak çıkar, gürültü çıkmaz. */
+function sdKoseler(Q,diag){
+  const n=Q.length;if(n<12)return null;
+  const k=Math.max(4,Math.round(n/12)),ac=new Array(n);
+  for(let i=0;i<n;i++){
+    const a=Q[(i-k+n)%n],c=Q[i],b=Q[(i+k)%n];
+    const a1=Math.atan2(c.y-a.y,c.x-a.x),a2=Math.atan2(b.y-c.y,b.x-c.x);
+    let d=a2-a1;while(d>Math.PI)d-=2*Math.PI;while(d<-Math.PI)d+=2*Math.PI;
+    ac[i]=Math.abs(d);
+  }
+  const win=Math.max(3,Math.round(n/10)),esik=28*Math.PI/180,idx=[];
+  for(let i=0;i<n;i++){
+    if(ac[i]<esik)continue;
+    let tepe=true;
+    for(let j=-win;j<=win&&tepe;j++){if(!j)continue;const m=(i+j+n)%n;
+      if(ac[m]>ac[i]||(ac[m]===ac[i]&&m<i))tepe=false}
+    if(tepe)idx.push(i);
+  }
+  if(idx.length<3||idx.length>8)return null;
+  /* Birbirine çok yakın düşenleri tek köşe say */
+  const out=[];
+  for(const i of idx){
+    const p=Q[i];
+    if(out.length&&Math.hypot(p.x-out[out.length-1].x,p.y-out[out.length-1].y)<diag*.07)continue;
+    out.push(p);
+  }
+  if(out.length>=3&&Math.hypot(out[0].x-out[out.length-1].x,out[0].y-out[out.length-1].y)<diag*.07)out.pop();
+  return out.length>=3&&out.length<=8?out:null;
+}
+const sdCokgenNok=(c,r,n,ang)=>{const V=[];
+  for(let i=0;i<=n;i++){const t=ang+i/n*Math.PI*2;V.push({x:c.x+Math.cos(t)*r,y:c.y+Math.sin(t)*r})}return V};
+const sdEgriNok=(cx,cy,a,b,ang,n)=>{const c=Math.cos(ang),s=Math.sin(ang),V=[];
+  for(let i=0;i<=n;i++){const t=i/n*Math.PI*2,u=Math.cos(t)*a,v=Math.sin(t)*b;
+    V.push({x:cx+u*c-v*s,y:cy+u*s+v*c,p:.5})}return V};
+/* Açıyı 0/45/90… kılavuzuna oturt — yalnız eşik kadar yakınsa */
+const sdAciKilit=(ang,adim,tol)=>{const k=Math.PI/adim;
+  const n=Math.round(ang/k)*k;return Math.abs(ang-n)<tol?n:ang};
+
+function recognizeShape(o){
+  const pts=o.points;if(!pts||pts.length<6)return null;
+  const b=bboxOf(o),W=b.x1-b.x0,H=b.y1-b.y0,diag=Math.hypot(W,H);
+  if(diag<24)return null;
+  const P=sdOrnek(pts,SD_N);
+  let yol=0;for(let i=1;i<pts.length;i++)yol+=dist(pts[i-1],pts[i]);
+  const ucMesafe=dist(pts[0],pts.at(-1));
+  const kapali=ucMesafe<diag*.25&&yol>diag*1.4;
+  const mk=p=>({x:p.x,y:p.y,p:.5});
+  const adaylar=[];let koseGuvenli=false;
+
+  /* ---------------- AÇIK ÇİZİMLER: çizgi ve ok ---------------- */
+  if(!kapali){
+    const A=pts[0],B=pts.at(-1);
+    if(yol/Math.max(ucMesafe,1)<1.15){
+      const h=sdOrt(P,p=>sdNokDogru(p,A,B));
+      adaylar.push({ad:'cizgi',grup:'acik',hata:h/diag,ceza:0,yap:()=>{
+        let ang=Math.atan2(B.y-A.y,B.x-A.x);
+        ang=sdAciKilit(ang,4,6*Math.PI/180);     // 0/45/90… 6° içindeyse kilitle
+        const L=dist(A,B);
+        return{...o,straight:true,points:[mk(A),{x:A.x+Math.cos(ang)*L,y:A.y+Math.sin(ang)*L,p:.5}]}}});
+    }
+    /* OK: gövde + sonda geri dönen kısa iki çentik. Koşullar dar tutuldu,
+       sıradan bir çizgi yanlışlıkla oka dönmesin. */
+    const kose=rdp(pts,diag*.05);
+    if(kose.length>=4&&kose.length<=5){
+      const uc=kose[kose.length-3];                     // okun ucu
+      const kuyruk=kose[0];
+      const govde=dist(kuyruk,uc);
+      const k1=kose[kose.length-2],k2=kose[kose.length-1];
+      const l1=dist(uc,k1),l2=dist(k1,k2);
+      if(govde>diag*.45&&l1<govde*.42&&l2<govde*.52&&l1>diag*.05){
+        const gAng=Math.atan2(uc.y-kuyruk.y,uc.x-kuyruk.x);
+        const a1=Math.atan2(k1.y-uc.y,k1.x-uc.x);
+        let d1=Math.abs(((a1-gAng+Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)-Math.PI)*180/Math.PI;
+        if(d1>120&&d1<175){
+          const V=[kuyruk,uc,k1,uc,k2];
+          const h=sdOrt(P,p=>sdNokCokgen(p,V));
+          adaylar.push({ad:'ok',grup:'acik',hata:h/diag,ceza:.004,yap:()=>{
+            let ang=sdAciKilit(gAng,4,5*Math.PI/180);
+            const L=govde,bas=Math.min(L*.26,diag*.18),ac=.42;
+            const T={x:kuyruk.x+Math.cos(ang)*L,y:kuyruk.y+Math.sin(ang)*L};
+            const h1={x:T.x-Math.cos(ang-ac)*bas,y:T.y-Math.sin(ang-ac)*bas};
+            const h2={x:T.x-Math.cos(ang+ac)*bas,y:T.y-Math.sin(ang+ac)*bas};
+            return{...o,straight:true,points:[mk(kuyruk),mk(T),mk(h1),mk(T),mk(h2)]}}});
+        }
+      }
+    }
+  }
+
+  /* ---------------- KAPALI ÇİZİMLER ---------------- */
+  if(kapali){
+    const Q=P.slice(0,-1);                               // son nokta ilkine eşit
+
+    const C=sdCember(Q);
+    if(C&&C.r>4){
+      const h=sdOrt(Q,p=>Math.abs(Math.hypot(p.x-C.cx,p.y-C.cy)-C.r));
+      adaylar.push({ad:'daire',grup:'yuvarlak',hata:h/diag,ceza:0,yap:()=>
+        ({...o,straight:true,points:sdEgriNok(C.cx,C.cy,C.r,C.r,0,96)})});
+    }
+    const E=sdElips(Q);
+    if(E&&E.a>4&&E.b>4){
+      adaylar.push({ad:'elips',grup:'yuvarlak',hata:sdElipsHata(Q,E)/diag,ceza:.006,yap:()=>{
+        let {a,bb,ang}=({a:E.a,bb:E.b,ang:E.ang});
+        /* Eksenler yakınsa daire yap; açı eksene yakınsa eksene otur. */
+        if(Math.abs(a-bb)/Math.max(a,bb)<.14){const r=(a+bb)/2;return{...o,straight:true,points:sdEgriNok(E.cx,E.cy,r,r,0,96)}}
+        ang=sdAciKilit(ang,2,8*Math.PI/180);
+        return{...o,straight:true,points:sdEgriNok(E.cx,E.cy,a,bb,ang,96)}}});
+    }
+    const R=sdMinDikdortgen(Q);
+    if(R&&R.w>4&&R.h>4){
+      const h=sdOrt(Q,p=>sdNokCokgen(p,R.V));
+      adaylar.push({ad:'dikdortgen',grup:'kose',hata:h/diag,ceza:.004,yap:()=>{
+        let ang=sdAciKilit(R.ang,2,6*Math.PI/180);       // eksene 6° yakınsa dikleştir
+        let w=R.w,hh=R.h;
+        if(Math.abs(w-hh)/Math.max(w,hh)<.12){w=hh=(w+hh)/2}   // kareye yuvarla
+        const c=Math.cos(ang),s=Math.sin(ang),V=[];
+        for(const [sx,sy] of [[-1,-1],[1,-1],[1,1],[-1,1],[-1,-1]]){
+          const u=sx*w/2,v=sy*hh/2;
+          V.push({x:R.cx+u*c-v*s,y:R.cy+u*s+v*c,p:.5})}
+        return{...o,straight:true,points:V}}});
+    }
+    /* Çokgenler: dönüş açısı tepelerinden bulunan köşeler; bulunamazsa
+       RDP'ye düşülür (çok az noktalı, çok kısa çizimler için). */
+    let K=sdKoseler(Q,diag);
+    koseGuvenli=!!K;
+    if(!K){
+      const kk=rdp(pts,diag*.042);
+      K=kk.slice(0,-1);
+      if(K.length>1&&dist(K[0],K[K.length-1])<diag*.12)K=K.slice(0,-1);
+    }
+    /* DÖRTGEN AYRIMI: ham RDP köşeleri çizgiye her zaman daha iyi oturur,
+       bu yüzden elle çizilmiş bir kare "eğri büğrü dörtgen" olarak kalıyordu.
+       Köşeleri 90°'ye yakınsa dörtgen adayı elenir ve iş en küçük alanlı
+       dikdörtgene bırakılır — kare kare olur. Gerçek bir yamuk ya da
+       paralelkenar çizildiyse açılar 90°'den uzaktır ve aday korunur. */
+    let dortgenBenzer=false;
+    if(K.length===4){
+      let enSapma=0;
+      for(let i=0;i<4;i++){
+        const a=K[(i+3)%4],c0=K[i],b2=K[(i+1)%4];
+        const a1=Math.atan2(a.y-c0.y,a.x-c0.x),a2=Math.atan2(b2.y-c0.y,b2.x-c0.x);
+        let d=Math.abs(a1-a2)*180/Math.PI;if(d>180)d=360-d;
+        enSapma=Math.max(enSapma,Math.abs(d-90));
+      }
+      dortgenBenzer=enSapma<20;
+    }
+    if(K.length>=3&&K.length<=8&&!dortgenBenzer){
+      const V=K.concat([K[0]]);
+      const h=sdOrt(Q,p=>sdNokCokgen(p,V));
+      const n=K.length;
+      adaylar.push({ad:'cokgen'+n,grup:'kose',hata:h/diag,ceza:.003+(n-3)*.002,yap:()=>{
+        /* Düzgün çokgene yakınsa (kenarlar ve yarıçaplar birbirine yakın)
+           tam düzgün çokgene oturt; değilse köşeleri olduğu gibi kullan. */
+        let cx=0,cy=0;for(const p of K){cx+=p.x;cy+=p.y}cx/=n;cy/=n;
+        const rr=K.map(p=>Math.hypot(p.x-cx,p.y-cy));
+        const rmin=Math.min(...rr),rmax=Math.max(...rr);
+        /* Beş ve daha çok kenarlı bir şekli elle çizen hemen herkes DÜZGÜN
+           çokgen çizmek ister; ham köşelerle bırakmak "eğri büğrü altıgen"
+           veriyordu. Dönme açısı, köşe açılarından beklenen paylarının
+           çıkarılmasıyla elde edilen farkların DAİRESEL ortalamasıdır —
+           düz ortalama ±π sınırında sarmalanıp şekli çarpıtırdı. Çizim
+           saat yönündeyse pay da ters yönde sayılır. */
+        if(n>=5&&(rmax-rmin)/rmax<.30){
+          const r=rr.reduce((a2,b2)=>a2+b2,0)/n;
+          let alan=0;for(let i=0;i<n;i++){const a=K[i],b2=K[(i+1)%n];alan+=a.x*b2.y-b2.x*a.y}
+          const yon=alan>=0?1:-1;
+          let sx=0,sy=0;
+          for(let i=0;i<n;i++){const a=Math.atan2(K[i].y-cy,K[i].x-cx)-yon*i*2*Math.PI/n;
+            sx+=Math.cos(a);sy+=Math.sin(a)}
+          const a0=Math.atan2(sy,sx);
+          const V2=[];for(let i=0;i<=n;i++){const t=a0+yon*i*2*Math.PI/n;
+            V2.push({x:cx+Math.cos(t)*r,y:cy+Math.sin(t)*r,p:.5})}
+          return{...o,straight:true,points:V2}}
+        return{...o,straight:true,points:V.map(mk)}}});
+    }
+  }
+
+  if(!adaylar.length)return null;
+  adaylar.sort((x,y)=>(x.hata+x.ceza)-(y.hata+y.ceza));
+  let en=adaylar[0];
+  /* KÖŞE KANITI — altıgen daireye dönüşüyordu.
+     Düzgün bir altıgenin kenar ortası yarıçapın %87'sidir; çembere o kadar
+     yakındır ki ham hata karşılaştırmasında çember kazanıyordu. Oysa
+     belirgin köşelerin varlığı, kullanıcının çokgen çizdiğine dair bağımsız
+     ve güçlü bir kanıttır. Bu yüzden köşeler GÜVENLE bulunduysa yuvarlak
+     aday ancak belirgin biçimde (1.6 kat) daha iyi oturuyorsa kazanır. */
+  if(koseGuvenli&&en.grup==='yuvarlak'){
+    const k=adaylar.find(a=>a.grup==='kose');
+    if(k&&k.hata<=en.hata*1.6)en=k;
+  }
+  if(en.hata>SD_ESIK)return null;      // şekle benzemiyor → çizim olduğu gibi kalsın
+  const r=en.yap();
+  if(!r||!r.points||r.points.length<2)return null;
+  r.sd=en.ad;                           // hangi şekle oturduğu (ölçüm/test için)
+  return r;
 }
 function applyAngleSnap(a,b,force){
   if(!S.angleSnap&&!force)return b;
@@ -1833,6 +2134,12 @@ function dragSoon(pt,e){dragPt=pt;dragEv=e;if(dragRaf)return;dragRaf=true;
   requestAnimationFrame(()=>{dragRaf=false;if(drag)dragMove(dragPt,dragEv)})}
 function dragMove(pt,e){
   if(drag.type==='prot'){protractor.x=pt.x-drag.off.x;protractor.y=pt.y-drag.off.y;drawOverlay();return}
+  if(drag.type==='protRot'){
+    const a=Math.atan2(pt.y-protractor.y,pt.x-protractor.x);
+    let d=(drag.r0+(a-drag.a0)*180/Math.PI)%360;if(d>180)d-=360;if(d<-180)d+=360;
+    S.protRot=Math.round(d*10)/10;
+    if(tool==='prot')renderOpts();                 // kaydırak da anlık güncellensin
+    drawOverlay();return}
   if(drag.type==='move'){
     let dx=pt.x-drag.last.x,dy=pt.y-drag.last.y;drag.moved=true;
     selection.forEach(o=>transformObj(o,(x,y)=>({x:x+dx,y:y+dy}),1));
@@ -2080,17 +2387,85 @@ function hudLabel(x,y,txt){octx.save();octx.font=`700 ${12/view.s}px Manrope`;co
   octx.fillStyle='rgba(20,26,58,.92)';roundRect(octx,x-w/2,y-10/view.s,w,20/view.s,6/view.s);octx.fill();
   octx.fillStyle='#EAEDFF';octx.textAlign='center';octx.textBaseline='middle';octx.fillText(txt,x,y+.5/view.s);octx.restore()}
 function roundRect(c,x,y,w,h,r){c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath()}
-function hitProt(pt){return protractor&&dist(pt,protractor)<170}
+/* ============================================================================
+   İLETKİ (AÇIÖLÇER)
+   ----------------------------------------------------------------------------
+   Eski hâli ölçü aleti değil, bir süstü: boyutu sabit 160 birim, döndürülemez,
+   yalnız 10°'lik taksimat, okunacak bir değer yok. Bir açıyı ölçmek için
+   iletkiyi çizgiye hizalamak gerekir; döndürülemeyen bir açıölçerle bu
+   yapılamaz.
+
+   Yenisi gerçek bir alet gibi davranır:
+     · BOYUT    — üst çubuktan yarıçap (90–420)
+     · DÖNDÜRME — kaydırakla ya da KENARINDAN tutup çevirerek
+     · YARIM/TAM— 180° yay ya da 360° kadran
+     · AÇI OKU  — imlecin taban çizgisine göre açısı, anlık ve büyük yazıyla,
+                  ayrıca imlece giden ışın
+     · OPAKLIK  — altındaki çizimi kapatmasın
+   Taksimat üç kademeli: 1° kısa · 5° orta · 10° uzun ve rakamlı.
+   ========================================================================= */
+function protR(){return Math.max(60,+S.protR||160)}
+function hitProt(pt){return protractor&&dist(pt,protractor)<protR()+12}
+/* Kenara yakınlık: buradan tutunca taşımak yerine DÖNDÜRÜLÜR. */
+function protKenar(pt){return protractor&&Math.abs(dist(pt,protractor)-protR())<Math.max(16,protR()*.09)}
 function drawProtractor(){
-  const{x,y}=protractor,R=160;octx.save();
-  octx.fillStyle='rgba(79,227,193,.10)';octx.strokeStyle='rgba(79,227,193,.9)';octx.lineWidth=1.5/view.s;
-  octx.beginPath();octx.arc(x,y,R,Math.PI,0);octx.closePath();octx.fill();octx.stroke();
-  octx.fillStyle='rgba(20,60,52,.9)';octx.font=`700 11px Manrope`;octx.textAlign='center';
-  for(let a=0;a<=180;a+=10){const t=Math.PI-a*Math.PI/180;const long=a%30===0;
-    octx.beginPath();octx.moveTo(x+Math.cos(t)*(R-(long?18:9)),y+Math.sin(t)*-(R-(long?18:9)));
-    octx.lineTo(x+Math.cos(t)*R,y+Math.sin(t)*-R);octx.stroke();
-    if(long)octx.fillText(a,x+Math.cos(t)*(R-30),y-Math.sin(t)*(R-30)+4)}
-  octx.beginPath();octx.arc(x,y,3.5,0,7);octx.fill();octx.restore();
+  const{x,y}=protractor,R=protR();
+  const rot=(+S.protRot||0)*Math.PI/180, tam=!!S.protFull;
+  const op=Math.max(.2,Math.min(1,(+S.protOp||90)/100));
+  const s=1/view.s;                       // ekran kalınlıkları zoom'dan bağımsız
+  octx.save();octx.globalAlpha=op;
+  /* Gövde */
+  octx.fillStyle='rgba(79,227,193,.10)';octx.strokeStyle='rgba(79,227,193,.9)';octx.lineWidth=1.5*s;
+  octx.beginPath();
+  if(tam)octx.arc(x,y,R,0,Math.PI*2);
+  else{octx.arc(x,y,R,Math.PI+rot,rot);octx.closePath()}
+  octx.fill();octx.stroke();
+  /* Taban çizgisi — ölçüm bu hatta göre yapılır */
+  octx.beginPath();octx.lineWidth=1.2*s;
+  octx.moveTo(x-Math.cos(rot)*R,y-Math.sin(rot)*R);
+  octx.lineTo(x+Math.cos(rot)*R,y+Math.sin(rot)*R);octx.stroke();
+  /* Taksimat: 1° kısa · 5° orta · 10° uzun + rakam */
+  const son=tam?360:180;
+  octx.fillStyle='rgba(20,60,52,.92)';octx.textAlign='center';octx.textBaseline='middle';
+  octx.font=Math.max(9,R*.068).toFixed(1)+'px Manrope, sans-serif';
+  /* Rakam sıklığı yarıçapa ve kadran tipine göre: tam dairede 10°'de bir
+     yazmak 36 rakam demek, küçük iletkide hepsi üst üste biniyordu. */
+  const rkAdim = tam ? (R>=300?20:30) : (R>=150?10:30);
+  for(let a=0;a<=son;a+=1){
+    if(a===son&&tam)break;
+    const uzun=a%10===0, orta=a%5===0;
+    if(!orta&&R<150)continue;             // küçük iletkide 1°'ler kalabalık yapmasın
+    const t=rot-a*Math.PI/180;
+    const ic=R-(uzun?R*.115:orta?R*.072:R*.04);
+    octx.lineWidth=(uzun?1.4:orta?1.1:.8)*s;
+    octx.beginPath();
+    octx.moveTo(x+Math.cos(t)*ic,y+Math.sin(t)*ic);
+    octx.lineTo(x+Math.cos(t)*R,y+Math.sin(t)*R);octx.stroke();
+    if(uzun&&a%rkAdim===0)
+      octx.fillText(a,x+Math.cos(t)*(R-R*.19),y+Math.sin(t)*(R-R*.19));
+  }
+  /* Merkez */
+  octx.beginPath();octx.arc(x,y,3.5*s,0,7);octx.fill();
+  /* AÇI OKU — imlecin taban çizgisine göre açısı */
+  if(S.protRead&&hoverPt&&tool==='prot'){
+    const dx=hoverPt.x-x, dy=hoverPt.y-y, L=Math.hypot(dx,dy);
+    if(L>6){
+      let a=(rot-Math.atan2(dy,dx))*180/Math.PI;
+      a=((a%360)+360)%360;                 // 0–360
+      const gos=tam?a:(a>180?360-a:a);     // yarım iletkide 0–180
+      octx.globalAlpha=Math.min(1,op+.25);
+      octx.strokeStyle='#FF5DAB';octx.lineWidth=1.6*s;octx.setLineDash([6*s,4*s]);
+      octx.beginPath();octx.moveTo(x,y);
+      octx.lineTo(x+dx/L*R,y+dy/L*R);octx.stroke();octx.setLineDash([]);
+      /* Ölçülen yayı vurgula: taban çizgisinden imlece, KISA yoldan. */
+      const cur=Math.atan2(dy,dx);
+      let fark=cur-rot;while(fark>Math.PI)fark-=2*Math.PI;while(fark<-Math.PI)fark+=2*Math.PI;
+      octx.strokeStyle='rgba(255,93,171,.85)';octx.lineWidth=3*s;
+      octx.beginPath();octx.arc(x,y,R*.42,rot,rot+fark,fark<0);octx.stroke();
+      hudLabel(x+dx/L*(R*.62), y+dy/L*(R*.62), gos.toFixed(1)+'°');
+    }
+  }
+  octx.restore();
 }
 /* Son lazer noktasının zamanı: Canlı RGB döngüsü iz ekrandayken yeniden
    çizim yapmasın diye okunuyor (pro-neon.js). İz dizisinin DOLU olmasına
@@ -2099,16 +2474,24 @@ function pushLaser(e){laserKick();window.__laserT=performance.now();const r=stag
 let laserRunning=false;
 function laserKick(){if(!laserRunning){laserRunning=true;requestAnimationFrame(laserLoop)}}
 function laserLoop(){
-  const now=performance.now();laserTrail=laserTrail.filter(p=>now-p.t<550);
+  /* Kalınlık, iz süresi ve parıltı artık üst çubuktaki lazer opsiyonlarından
+     gelir; eskiden üçü de sabitti (7 px · 550 ms · her zaman parıltılı). */
+  const OMR=Math.max(120,+S.laserT||550), KAL=Math.max(2,+S.laserW||7);
+  const now=performance.now();laserTrail=laserTrail.filter(p=>now-p.t<OMR);
   if(laserTrail.length){
     drawOverlay();
     octx.setTransform(DPR,0,0,DPR,0,0);octx.save();octx.lineCap='round';octx.lineJoin='round';
-    for(let i=1;i<laserTrail.length;i++){const a=laserTrail[i-1],b=laserTrail[i];const age=(now-b.t)/550;
-      octx.strokeStyle=S.laser;octx.globalAlpha=(1-age)*.85;octx.lineWidth=7*(1-age)+2;octx.shadowColor=S.laser;octx.shadowBlur=14;
+    const par=S.laserGlow!==false;
+    for(let i=1;i<laserTrail.length;i++){const a=laserTrail[i-1],b=laserTrail[i];const age=(now-b.t)/OMR;
+      octx.strokeStyle=S.laser;octx.globalAlpha=(1-age)*.85;
+      octx.lineWidth=KAL*(1-age)+KAL*.28;
+      octx.shadowColor=par?S.laser:'transparent';octx.shadowBlur=par?KAL*2:0;
       octx.beginPath();octx.moveTo(a.x,a.y);octx.lineTo(b.x,b.y);octx.stroke()}
     const lp=laserTrail.at(-1);
-    if(lp&&now-lp.t<80){octx.globalAlpha=1;octx.fillStyle='#fff';octx.shadowColor=S.laser;octx.shadowBlur=22;octx.beginPath();octx.arc(lp.x,lp.y,5,0,7);octx.fill();
-      octx.fillStyle=S.laser;octx.globalAlpha=.45;octx.beginPath();octx.arc(lp.x,lp.y,9,0,7);octx.fill()}
+    if(lp&&now-lp.t<80){octx.globalAlpha=1;octx.fillStyle='#fff';
+      octx.shadowColor=par?S.laser:'transparent';octx.shadowBlur=par?KAL*3.1:0;
+      octx.beginPath();octx.arc(lp.x,lp.y,KAL*.72,0,7);octx.fill();
+      octx.fillStyle=S.laser;octx.globalAlpha=.45;octx.beginPath();octx.arc(lp.x,lp.y,KAL*1.3,0,7);octx.fill()}
     octx.restore();
   }
   /* İz boşken döngü DURUR: laptopta boşuna 60 fps uyanma, fan ve pil tüketimi
@@ -2207,13 +2590,16 @@ function spotKur(){
      yüksekliği kadar olması yeter. Kare bir eleman gereksiz yere büyük
      doku tutuyordu; dikdörtgen hâli aynı işi yarı alanla görüyor. */
   const yw=Math.ceil(rect.width)+2, yh=Math.ceil(rect.height)+2;
-  if(spotR===r&&spotDimSon===S.spotDim&&spotYW===yw&&spotYH===yh)return;
+  if(spotR===r&&spotDimSon===S.spotDim&&spotYW===yw&&spotYH===yh&&spotYumSon===S.spotFeather)return;
+  spotYumSon=S.spotFeather;
   spotR=r; spotDimSon=S.spotDim; spotYW=yw; spotYH=yh;
   spotHole.style.width=(yw*2)+'px'; spotHole.style.height=(yh*2)+'px';
+  /* Kenar yumuşaklığı artık ayarlanabilir (eskiden sabit 26 px). */
+  const YUM=Math.max(0,+S.spotFeather==null?26:+S.spotFeather);
   spotHole.style.backgroundImage='radial-gradient(circle at '+yw+'px '+yh+
-    'px, transparent 0 '+Math.max(0,r-2)+'px, '+spotRenk()+' '+(r+26)+'px)';
+    'px, transparent 0 '+Math.max(0,r-2)+'px, '+spotRenk()+' '+(r+YUM)+'px)';
 }
-let spotYW=-1, spotYH=-1;
+let spotYW=-1, spotYH=-1, spotYumSon=-1;
 function spotTasi(x,y){
   if(!spotHole||spotYW<0)return;
   spotHole.style.transform='translate3d('+(Math.round(x)-spotYW)+'px,'+
@@ -2667,7 +3053,7 @@ function toDocCenterLocal(){const r=stage.getBoundingClientRect();const off=curO
 function markRail(){$$('.rtool').forEach(b=>{b.classList.toggle('on',b.dataset.t===tool);
   if(b.dataset.t==='spot')b.classList.toggle('on2',spotOn);
   if(b.dataset.t==='solve')b.classList.toggle('on2',!!scratch||tool==='solve')})}
-const TOOLNAMES={select:'Seçim',smart:'Akıllı Kalem',rgb:'RGB Kalem',ball:'Tükenmez',fountain:'Dolma Kalem',pencil:'Kurşun Kalem',hl:'Fosforlu',eraser:'Akıllı Silgi',text:'Metin',line:'Akıllı Cetvel',compass:'Pergel',laser:'Lazer',spot:'Spot',pan:'Kaydır',sticker:'Çıkartma',solve:'Soru Taşı'};
+const TOOLNAMES={select:'Seçim',smart:'Akıllı Kalem',rgb:'RGB Kalem',ball:'Tükenmez',fountain:'Dolma Kalem',pencil:'Kurşun Kalem',hl:'Fosforlu',eraser:'Akıllı Silgi',text:'Metin',line:'Akıllı Cetvel',compass:'Pergel',prot:'İletki',laser:'Lazer',spot:'Spot',pan:'Kaydır',sticker:'Çıkartma',solve:'Soru Taşı'};
 function setTool(t){const _PENS=['smart','ball','fountain','pencil','hl'];if(_PENS.includes(tool)&&tool!==t)prevPen=tool;curCP=null;
   if(tool==='prot'&&t!=='prot'){protractor=null;try{drawOverlay()}catch(_){}}   // iletkiden çıkınca tuvalden kalkar
   tool=t;if(t!=='select'){selection=[];renderSelInfo();redraw()}
@@ -2699,14 +3085,69 @@ function renderOpts(){
     const c=document.createElement('input');c.type='checkbox';c.checked=on;
     c.addEventListener('change',()=>{if(scope)eraserTypes[key]=c.checked;else{S[key]=c.checked;syncSettingsUI()}l.classList.toggle('on',c.checked);saveOpts();redraw()});
     l.append(c,document.createTextNode(lbl));box.appendChild(l)};
+  /* --- Üst çubuk için ortak yapıcılar: kaydırak ve renk şeridi ---
+     Kalemlerin kalınlık/opaklık denetimleriyle aynı ".ctrl" dilini kullanır,
+     böylece lazer, spot ve iletki opsiyonları araç çubuğuna yabancı
+     durmaz. Değer S'e yazılır ve saveOpts() ile kalıcı olur. */
+  const kay=(baslik,ikon,min,max,adim,deger,birim,uygula)=>{
+    const d=document.createElement('div');d.className='ctrl';d.title=baslik;
+    d.innerHTML='<span style="font-size:13px;line-height:1">'+ikon+'</span>';
+    const i=document.createElement('input');i.type='range';
+    i.min=min;i.max=max;i.step=adim;i.value=deger;
+    const v=document.createElement('span');v.className='val';
+    const yaz=()=>{v.textContent=(Math.round(i.value*10)/10)+birim};yaz();
+    i.addEventListener('input',()=>{yaz();uygula(+i.value);saveOpts()});
+    d.append(i,v);box.appendChild(d);return i};
+  const renkSec=(baslik,deger,uygula)=>{
+    const d=document.createElement('div');d.className='ctrl';d.title=baslik;
+    const RENK=['#FF4D5E','#FF8A3D','#FFD43B','#4FE3C1','#4DA3FF','#C77DFF','#FFFFFF'];
+    for(const c of RENK){
+      const b2=document.createElement('button');b2.type='button';b2.className='sw'+(c===deger?' on':'');
+      b2.style.background=c;b2.style.width='16px';b2.style.height='16px';
+      b2.addEventListener('click',()=>{uygula(c);saveOpts();renderOpts()});
+      d.appendChild(b2)}
+    const inp=document.createElement('input');inp.type='color';inp.value=deger;
+    inp.title='Özel renk';inp.style.cssText='width:26px;height:22px;border:none;background:none;cursor:pointer;padding:0';
+    inp.addEventListener('input',()=>{uygula(inp.value);saveOpts()});
+    d.appendChild(inp);box.appendChild(d)};
   if(tool==='hl')tgl('Düzleştir','snapHl');
-  if(['ball','fountain','pencil'].includes(tool))tgl('Şekil düzelt','shapeFix');
+  /* Şekil düzeltme artık KALEM MODELİNDEN BAĞIMSIZ bir aşama olduğu için
+     fosforlu dışındaki her kalemde çalışıyor (fosforlunun kendi
+     "Düzleştir"i var). Anahtar da aynı yerde görünmeli: ayarlardaki genel
+     anahtarla üst çubuktaki anahtarın kapsamı artık birebir aynı. */
+  if(PENS.includes(tool)&&tool!=='hl')tgl('Şekil düzelt','shapeFix');
   if(tool==='line')tgl('15° yapış','angleSnap');
   if(tool==='eraser'){
     /* Silgi modu: Nesne (isabet edeni tamamen sil) ↔ Kısmi (çizgiyi böl) */
     tgl('✂ Kısmi silme','eraseSplit');
     tgl('Çizgi','stroke',1);tgl('Vurgu','hl',1);tgl('Metin','text',1);tgl('Görsel','image',1)}
   if(tool==='select')tgl('◌ Kement','lasso');
+  /* --- LAZER: renk · kalınlık · iz süresi · parıltı --- */
+  if(tool==='laser'){
+    renkSec('Lazer rengi',S.laser,v=>{S.laser=v});
+    kay('Kalınlık','✒',2,22,1,S.laserW,'',v=>{S.laserW=v});
+    kay('İz süresi','⏱',120,2200,20,S.laserT,'ms',v=>{S.laserT=v});
+    tgl('✨ Parıltı','laserGlow');
+  }
+  /* --- SPOT IŞIĞI: yarıçap · karartma · kenar yumuşaklığı --- */
+  if(tool==='spot'){
+    kay('Işık yarıçapı','◎',60,400,10,S.spot,'px',v=>{S.spot=v;if(spotOn){spotR=-1;spotKur();spotTasi(spotX,spotY)}});
+    kay('Karartma','◐',40,100,2,S.spotDim,'%',v=>{S.spotDim=v;spotAlfa()});
+    kay('Kenar yumuşaklığı','≈',0,90,2,S.spotFeather,'px',v=>{S.spotFeather=v;if(spotOn){spotR=-1;spotKur();spotTasi(spotX,spotY)}});
+  }
+  /* --- İLETKİ: boyut · döndürme · yarım/tam · açı oku · opaklık --- */
+  if(tool==='prot'){
+    kay('Boyut','◹',90,420,10,S.protR,'px',v=>{S.protR=v;drawOverlay()});
+    kay('Döndürme','↻',-180,180,1,S.protRot,'°',v=>{S.protRot=v;drawOverlay()});
+    kay('Opaklık','◍',20,100,5,S.protOp,'%',v=>{S.protOp=v;drawOverlay()});
+    const t2=(lbl,key)=>{const on=S[key];
+      const l=document.createElement('label');l.className='tglrow'+(on?' on':'');
+      const c=document.createElement('input');c.type='checkbox';c.checked=on;
+      c.addEventListener('change',()=>{S[key]=c.checked;l.classList.toggle('on',c.checked);saveOpts();drawOverlay()});
+      l.append(c,document.createTextNode(lbl));box.appendChild(l)};
+    t2('◯ Tam daire','protFull');
+    t2('∡ Açı oku','protRead');
+  }
   if(tool==='text'){
     const sel=document.createElement('select');sel.className='num';sel.style.width='76px';sel.title='Yazı boyutu';
     [14,16,18,20,24,28,32,40,48,64].forEach(v=>{const o=document.createElement('option');o.value=v;o.textContent=v+' pt';if(v===DEF.text)o.selected=true;sel.appendChild(o)});

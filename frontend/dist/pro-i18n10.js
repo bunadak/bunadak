@@ -1,0 +1,68 @@
+/* ============================================================================
+   ARAÇ OPSİYONLARI — ÇEVİRİLER
+   ----------------------------------------------------------------------------
+   Üst çubuğun araç başına ürettiği denetimler (şekil düzeltme, fosforlu
+   düzleştirme, kısmi silme, RGB kipleri, lazer · spot · iletki opsiyonları)
+   dil taramasının dışında kalmıştı: tarayıcı yalnız açılış ekranını, ayar
+   panelini ve yan paneli geziyor, araçları tek tek seçmiyordu. Tarama
+   araçları da gezecek biçimde genişletilince on altı çevrilmemiş metin
+   çıktı; hepsi burada.
+   ========================================================================= */
+(function () {
+  'use strict';
+  function boot() {
+    const api = window.proI18n; if (!api) return;
+    const D = api.dict;
+
+    Object.assign(D, {
+      /* ---------------------------------------------- kalem opsiyonları */
+      'Şekil düzelt': ['Fix shapes', 'Formen korrigieren', 'Corriger les formes', 'Corregir formas'],
+      'Düzleştir': ['Straighten', 'Begradigen', 'Redresser', 'Enderezar'],
+      '✂ Kısmi silme': ['✂ Partial erase', '✂ Teilweise löschen', '✂ Effacement partiel', '✂ Borrado parcial'],
+      '15° yapış': ['Snap 15°', '15° einrasten', 'Aimant 15°', 'Ajuste 15°'],
+      'Yazı boyutu': ['Text size', 'Schriftgröße', 'Taille du texte', 'Tamaño de texto'],
+
+      /* ------------------------------------------------------ RGB kipleri */
+      'Canlı RGB — renk zamanla döner': [
+        'Live RGB — the colour cycles over time',
+        'Live-RGB — die Farbe wechselt mit der Zeit',
+        'RVB en direct — la couleur tourne avec le temps',
+        'RGB en vivo — el color gira con el tiempo'],
+      'RGB Akış — çizgi boyunca renk': [
+        'RGB Flow — colour along the stroke',
+        'RGB-Fluss — Farbe entlang des Strichs',
+        'Flux RVB — couleur le long du trait',
+        'Flujo RGB — color a lo largo del trazo'],
+      'Kromatik — RGB ayrışması': [
+        'Chromatic — RGB separation',
+        'Chromatisch — RGB-Aufspaltung',
+        'Chromatique — séparation RVB',
+        'Cromático — separación RGB'],
+      'Çift Hat — koyu çekirdek, parlak dış': [
+        'Dual Line — dark core, bright edge',
+        'Doppellinie — dunkler Kern, heller Rand',
+        'Double trait — cœur sombre, bord clair',
+        'Línea doble — núcleo oscuro, borde claro'],
+
+      /* ------------------------------------------------------------ lazer */
+      'Lazer rengi': ['Laser colour', 'Laserfarbe', 'Couleur du laser', 'Color del láser'],
+      'İz süresi': ['Trail duration', 'Spurdauer', 'Durée de la traîne', 'Duración de la estela'],
+      '✨ Parıltı': ['✨ Glow', '✨ Leuchten', '✨ Halo', '✨ Brillo'],
+      'Özel renk': ['Custom colour', 'Eigene Farbe', 'Couleur personnalisée', 'Color personalizado'],
+
+      /* ------------------------------------------------------------- spot */
+      'Işık yarıçapı': ['Light radius', 'Lichtradius', 'Rayon de lumière', 'Radio de luz'],
+      'Kenar yumuşaklığı': ['Edge softness', 'Kantenweichheit', 'Douceur du bord', 'Suavidad del borde'],
+
+      /* ----------------------------------------------------------- iletki */
+      'İletki': ['Protractor', 'Winkelmesser', 'Rapporteur', 'Transportador'],
+      'Boyut': ['Size', 'Größe', 'Taille', 'Tamaño'],
+      'Döndürme': ['Rotation', 'Drehung', 'Rotation', 'Rotación'],
+      '◯ Tam daire': ['◯ Full circle', '◯ Vollkreis', '◯ Cercle entier', '◯ Círculo completo'],
+      '∡ Açı oku': ['∡ Angle readout', '∡ Winkelanzeige', '∡ Lecture d’angle', '∡ Lectura de ángulo'],
+    });
+    if (api.reset) api.reset();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(boot, 103));
+  else setTimeout(boot, 103);
+})();

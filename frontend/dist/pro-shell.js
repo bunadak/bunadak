@@ -40,7 +40,20 @@
     } catch (_) {}
 
     function enter() { try { rt.WindowFullscreen(); } catch (_) {} _fs = true; return Promise.resolve(); }
-    function leave() { try { rt.WindowUnFullscreen(); } catch (_) {} _fs = false; return Promise.resolve(); }
+    /* ÇIKIŞ TEK KAPIDAN GEÇER
+       Burada doğrudan rt.WindowUnFullscreen() çağrılıyordu; bu, Go tarafındaki
+       SetFullscreen'i baypas ediyor ve pencereyi bozuk geometride bırakıyordu
+       (başlık çubuğu ekranın üstüne taşıyor, sağda solda masaüstü kalıyordu).
+       Tam ekrandan çıkışın dört ayrı yolu var — bu, F11 ve document.
+       exitFullscreen çağıranların hepsinin kullandığı yol — ve hepsinin aynı
+       kapıdan geçmesi gerekiyor. Go bağlaması yoksa (tarayıcı/dev) eski
+       davranış aynen korunur. */
+    function leave() {
+      var A = window.go && window.go.main && window.go.main.App;
+      if (A && A.SetFullscreen) { try { A.SetFullscreen(false); _fs = false; return Promise.resolve(); } catch (_) {} }
+      try { rt.WindowUnFullscreen(); } catch (_) {}
+      _fs = false; return Promise.resolve();
+    }
 
     document.documentElement.requestFullscreen = enter;
     try { Element.prototype.requestFullscreen = enter; } catch (_) {}

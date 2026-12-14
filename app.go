@@ -157,6 +157,28 @@ func (a *App) Quit() {
 // ToggleFullscreen alone was not enough: presentation mode has a *desired*
 // state, not a flip. When the window already happened to be fullscreen,
 // entering presentation toggled it back out and the whole layout shrank.
+// exitFullscreen leaves fullscreen and guarantees a sane window afterwards.
+//
+// WindowUnfullscreen alone restored a broken geometry: the client area kept the
+// fullscreen rectangle while the frame was pushed above the top of the screen,
+// so the title bar (with minimise/maximise/close) was off-screen and strips of
+// desktop showed at the left and right. There was no way to get a normal window
+// back without dragging it blind.
+//
+// Maximising right after unfullscreen makes the result deterministic: the title
+// bar is where it belongs and the window still covers the screen, which is
+// exactly the state the window was in before fullscreen in practice. It also
+// cannot reproduce the off-screen frame, because a maximised window's geometry
+// is computed by Windows from the work area, not restored from a saved rect.
+func (a *App) exitFullscreen() {
+	if runtime.WindowIsFullscreen(a.ctx) {
+		runtime.WindowUnfullscreen(a.ctx)
+	}
+	if !runtime.WindowIsMaximised(a.ctx) {
+		runtime.WindowMaximise(a.ctx)
+	}
+}
+
 func (a *App) SetFullscreen(on bool) {
 	if a.ctx == nil {
 		return
@@ -167,9 +189,7 @@ func (a *App) SetFullscreen(on bool) {
 		}
 		return
 	}
-	if runtime.WindowIsFullscreen(a.ctx) {
-		runtime.WindowUnfullscreen(a.ctx)
-	}
+	a.exitFullscreen()
 }
 
 // IsFullscreen reports the window's real fullscreen state so the frontend can
@@ -186,7 +206,7 @@ func (a *App) ToggleFullscreen() {
 		return
 	}
 	if runtime.WindowIsFullscreen(a.ctx) {
-		runtime.WindowUnfullscreen(a.ctx)
+		a.exitFullscreen()
 	} else {
 		runtime.WindowFullscreen(a.ctx)
 	}
@@ -272,7 +292,7 @@ func (a *App) ReadFileAsDataURL(path string) (string, error) {
 func (a *App) AppInfo() map[string]string {
 	return map[string]string{
 		"name":    "Notis Pro",
-		"version": "4.7.1",
+		"version": "4.8.0",
 		"channel": "pro",
 	}
 }
