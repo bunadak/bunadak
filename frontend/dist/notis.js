@@ -1518,8 +1518,18 @@ function drawLive(e){
     for(const q of pts2){if(q.x<x0)x0=q.x;if(q.x>x1)x1=q.x;if(q.y<y0)y0=q.y;if(q.y>y1)y1=q.y}
     const pay=Math.max(4,live.size*1.2);
     octx.save();
-    octx.beginPath();octx.rect(x0-pay,y0-pay,(x1-x0)+pay*2,(y1-y0)+pay*2);octx.clip();
-    for(const ob of L)if(!(ob.type==='stroke'&&ob.tool==='hl'))drawObj(octx,ob);
+    const kx0=x0-pay,ky0=y0-pay,kx1=x1+pay,ky1=y1+pay;
+    octx.beginPath();octx.rect(kx0,ky0,kx1-kx0,ky1-ky0);octx.clip();
+    /* Kırpma zaten çizimi sınırlar ama çizim ÇAĞRISINI sınırlamaz; kalabalık
+       bir sayfada her kare bütün nesneler için boşuna iş çıkardı. objBB
+       önbellekli sınır kutusu olduğu için örtüşmeyenleri bedavaya eliyoruz:
+       maliyet katmanın büyüklüğüne değil, gerçek örtüşmeye bağlı. */
+    for(const ob of L){
+      if(ob.type==='stroke'&&ob.tool==='hl')continue;
+      const bb=objBB(ob);
+      if(!bb||bb.x1<kx0||bb.x0>kx1||bb.y1<ky0||bb.y0>ky1)continue;
+      drawObj(octx,ob);
+    }
     octx.restore();
   }
   if(S.proPens&&live.points.length>1&&['smart','ball','fountain','hl'].includes(live.tool)){
