@@ -56,13 +56,7 @@
 
       /* --------------------------------------------------------- fosforlu */
       'Fosforlu rengi': ['Highlighter colour', 'Textmarkerfarbe', 'Couleur du surligneur', 'Color del marcador'],
-      'Uç tipi': ['Nib', 'Spitze', 'Pointe', 'Punta'],
-      '▬ Kesik': ['▬ Chisel', '▬ Keil', '▬ Biseautée', '▬ Bisel'],
-      '● Yuvarlak': ['● Round', '● Rund', '● Ronde', '● Redonda'],
-      'Karışım': ['Blend', 'Mischung', 'Fusion', 'Mezcla'],
-      'Çarpma': ['Multiply', 'Multiplizieren', 'Produit', 'Multiplicar'],
-      'Düz': ['Normal', 'Normal', 'Normal', 'Normal'],
-      'Parlak': ['Glow', 'Leuchtend', 'Éclat', 'Brillante'],
+      'Yazının altında': ['Behind writing', 'Hinter der Schrift', 'Sous l’écriture', 'Detrás del texto'],
 
       /* ------------------------------------------------------- spot (şekil) */
       'Işık şekli': ['Light shape', 'Lichtform', 'Forme de lumière', 'Forma de luz'],

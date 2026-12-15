@@ -136,10 +136,11 @@ const S={smooth:.45,stab:.22,pressure:true,predict:false,shapeFix:false,snapHl:t
      Hepsi S içinde olduğu için saveOpts() kendiliğinden kalıcı yapar. */
   laserW:7,laserT:550,laserGlow:true,
   /* Fosforlu: rengi kodda '#FFE066' olarak SABİT yazılıydı, değiştirmek
-     teknik olarak mümkün değildi. Artık kendi rengi, ucu ve karışım kipi
-     var. hlBlend: 'multiply' (kâğıt vurgusu) · 'normal' · 'screen'
-     (koyu tahtada parlayan vurgu — çarpma koyu zeminde görünmez olur). */
-  hlColor:'#FFE066',hlNib:'chisel',hlBlend:'multiply',
+     teknik olarak mümkün değildi. Artık kendi rengi var.
+     Uç tipi ve karışım kipi artık birer DENETİM DEĞİL: karışım tahtanın
+     parlaklığından kendiliğinden seçilir (bkz. hlKarisim), uç ise
+     fosforlunun doğal kesik ucudur — kullanıcıya ayar diye sorulmaz. */
+  hlColor:'#FFE066',hlUnder:true,
   spotFeather:26,spotShape:'daire',spotTint:'gece',
   protR:160,protRot:0,protFull:false,protRead:true,protOp:90,
   applyDefaults:true,wheelPage:true,
@@ -282,6 +283,22 @@ window.fmtLen=fmtLen;window.pxPerCm=pxPerCm;
 function page(){return scratch?scratch.page:doc.pages[cur]}
 function layer(){const p=page();return p.layers.find(l=>l.id===curLayerId)||p.layers[p.layers.length-1]}
 function boardMode(){return !!scratch||(doc.pages.length===1&&doc.pages[0].infinite)}
+/* SAYFA DEĞİŞMEZİ: "sonsuz" yalnız TEK sayfalık belgenin hâlidir.
+   boardMode zaten böyle tanımlı; iki sayfa varken bir sayfanın sonsuz
+   işaretli kalması tutarsız bir durumdur — panelde ∞ rozeti belirir ve
+   düzen beklenmedik davranır. Çoğalt yolundaki bir sıralama hatası tam
+   olarak bunu üretiyordu (kopya, bayrak kapatılmadan ÖNCE seriye
+   çevriliyordu) ve bozuk durum BELGEYE KAYDEDİLİYORDU: kullanıcı yeniden
+   açtığında aynı bozukluk geri geliyor, "kendiliğinden düzelmiyordu".
+   Bu yüzden düzeltme yalnız o yolda değil, belgenin yüklendiği her yerde
+   uygulanır; daha önce bozulmuş kayıtlar da açılırken onarılır. */
+function pagesTutarla(){
+  if(!doc||!doc.pages||doc.pages.length<2)return false;
+  let onarildi=false;
+  for(const p of doc.pages)if(p&&p.infinite){p.infinite=false;onarildi=true}
+  if(onarildi)invalidateLayout();
+  return onarildi;
+}
 
 /* ---------- düzen: sayfalar dikey akış ---------- */
 let layoutCache=null;
@@ -715,14 +732,7 @@ function drawStroke(c,o){
   const pts=proInkPts(o);if(!pts||!pts.length)return;
   if(o.fx&&o.fx.s){drawSpray(c,o);return}                 // Air Brush özel dalı
   c.save();c.lineCap='round';c.lineJoin='round';c.strokeStyle=o.color;c.globalAlpha*=o.opacity;
-  if(o.tool==='hl'){
-    /* Karışım ve uç, çizginin KENDİ üzerinde taşınır (o.hb/o.hn);
-       böylece sonradan ayar değişse bile eski vurgular çizildikleri
-       gibi kalır ve belgeye/dışa aktarıma aynen gider. */
-    const kip=o.hb||'multiply';
-    c.globalCompositeOperation=(kip==='normal')?'source-over':kip;
-    c.lineCap=(o.hn==='round')?'round':'butt';
-  }
+  if(o.tool==='hl'){c.globalCompositeOperation=hlKarisim();c.lineCap='butt'}
   const HLPRO=(o.tool==='hl'&&S.proPens&&pts.length>2&&!o.straight);
   if(o.fx&&o.fx.b)c.globalCompositeOperation=o.fx.b;      // çark kalemi blend (Fosforlu: multiply)
   /* Kalem Stüdyosu: pk = basınç etkisi (0.8 = klasik davranış), nib = uç yapısı
@@ -1163,8 +1173,6 @@ stage.addEventListener('pointerdown',e=>{
   live={type:'stroke',tool,color:tool==='hl'?(S.hlColor||'#FFE066'):penColor,size:penSize,
     rgb:rgbKip||undefined,
     opacity:(tool==='hl'?Math.min(penOp,.6):penOp)*(typeof pkFlowK==='function'?pkFlowK():1)*(curCP&&curCP.flow!=null?curCP.flow:1),
-    hb:(tool==='hl'?(S.hlBlend||'multiply'):undefined),
-    hn:(tool==='hl'?(S.hlNib||'chisel'):undefined),
     pk:(typeof pkPressK==='function'?pkPressK():.8),nib:(typeof pkNibK==='function'?pkNibK():1),
     tp:(typeof pkTaperK==='function'?pkTaperK():undefined),
     fx:(typeof pkFxOf==='function'?pkFxOf():undefined),
@@ -1497,6 +1505,23 @@ function drawLive(e){
   const hazir=(live.points&&live.points.length>3)?livePts(live):null;
   const onizleme=hazir?Object.assign({},live,{points:hazir,__ready:1}):live;
   drawStroke(octx,onizleme);
+  /* ÖNİZLEME EŞİTLİĞİ — "Yazının altında" açıkken vurgu, kalem kalkınca
+     yazının altına giriyor. Önizleme ise kaplama tuvaline, yani her şeyin
+     ÜSTÜNE çiziliyor; hiçbir şey yapılmazsa çizerken yazının üstünde
+     görünüp bırakınca altına atlıyordu. Bu yüzden önizlemenin üstüne o
+     katmandaki yazı yeniden çiziliyor: çizerken gördüğün, bırakınca
+     kalanla birebir aynı. Maliyeti vurgunun kendi sınır kutusuyla
+     sınırlandırdım, yani katman kalabalıklaşsa da kare başına iş sabit. */
+  if(live.tool==='hl'&&S.hlUnder&&live.points&&live.points.length>1){
+    const L=layer().objects, pts2=onizleme.points||live.points;
+    let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
+    for(const q of pts2){if(q.x<x0)x0=q.x;if(q.x>x1)x1=q.x;if(q.y<y0)y0=q.y;if(q.y>y1)y1=q.y}
+    const pay=Math.max(4,live.size*1.2);
+    octx.save();
+    octx.beginPath();octx.rect(x0-pay,y0-pay,(x1-x0)+pay*2,(y1-y0)+pay*2);octx.clip();
+    for(const ob of L)if(!(ob.type==='stroke'&&ob.tool==='hl'))drawObj(octx,ob);
+    octx.restore();
+  }
   if(S.proPens&&live.points.length>1&&['smart','ball','fountain','hl'].includes(live.tool)){
     /* PRO İMZA: canlı uç ışıltısı — yalnız çizim ANINDA görünür, kayda girmez */
     const tip=live.points.at(-1);
@@ -1584,7 +1609,18 @@ function commitStroke(){
      Çıktı straight:true taşır; pro-silk bu bayrağı gören çizgiye
      dokunmaz, yani düzeltilen şekil sonradan yeniden yumuşatılmaz. */
   if(S.shapeFix&&o.tool!=='hl'&&!o.straight){const f=recognizeShape(o);if(f)o=f}
-  snapshot();layer().objects.push(o);dnaRecord(o);redraw();drawOverlay();
+  snapshot();
+  /* "Yazının altında": vurgu, katmanın sonuna EKLENMEZ; o katmandaki ilk
+     fosforlu-olmayan nesnenin ÖNÜNE sokulur. Böylece yazı her zaman vurgunun
+     üstünde kalır, vurgular kendi aralarında ise çizildikleri sırada üst üste
+     biner. Geri alma anlık görüntü tabanlı (snapshot) olduğu için sıra
+     değişikliği geri almayı etkilemez. */
+  if(o.tool==='hl'&&S.hlUnder){
+    const L=layer().objects;
+    let i=0;while(i<L.length&&L[i]&&L[i].type==='stroke'&&L[i].tool==='hl')i++;
+    L.splice(i,0,o);
+  } else layer().objects.push(o);
+  dnaRecord(o);redraw();drawOverlay();
 }
 /* Çark kalemleri mürekkep motoru: her kalemin kendi Pressure/Velocity karışımı.
    Yavaş çizim → kalın (velocity), sert bastırma → kalın (pressure);
@@ -3185,18 +3221,13 @@ function renderOpts(){
     inp.title='Özel renk';inp.style.cssText='width:26px;height:22px;border:none;background:none;cursor:pointer;padding:0';
     inp.addEventListener('input',()=>yen(inp.value));
     d.appendChild(inp);box.appendChild(d);
-    const seg=(baslik,secenekler,deger,uygula)=>{
-      const w=document.createElement('div');w.className='pk-seg';w.title=baslik;w.style.flex='0 0 auto';
-      for(const [v,ad] of secenekler){
-        const b3=document.createElement('button');b3.type='button';b3.textContent=ad;
-        if(v===deger)b3.className='on';
-        b3.addEventListener('click',()=>{uygula(v);saveOpts();renderOpts();redraw()});
-        w.appendChild(b3)}
-      box.appendChild(w)};
-    seg('Uç tipi',[['chisel','▬ Kesik'],['round','● Yuvarlak']],S.hlNib||'chisel',v=>{S.hlNib=v});
-    /* Karışım: çarpma kâğıt vurgusunun doğal hâlidir ama KOYU tahtada
-       vurguyu görünmez yapar; "Parlak" (screen) orada işi görür. */
-    seg('Karışım',[['multiply','Çarpma'],['normal','Düz'],['screen','Parlak']],S.hlBlend||'multiply',v=>{S.hlBlend=v});
+    /* TEK ÖZELLİK, RENGİN YANINDA: "Yazının altında".
+       Fosforlunun gerçek sorunu renk değil, YAZIYI ÖRTMESİ. Vurgu mürekkebin
+       üstüne binince yazı donuklaşıyor, kalın vurguda okunmaz oluyordu.
+       Açıkken vurgu kendi katmanındaki yazının ALTINA giriyor: kâğıda önce
+       fosforluyla boyayıp üstüne yazmış gibi. Kaldırdığım uç/karışım
+       şeritlerinin yerine bu geldi — tek düğme, gerçek karşılığı olan. */
+    tgl('Yazının altında','hlUnder');
     tgl('Düzleştir','snapHl');
   }
   /* Şekil düzeltme artık KALEM MODELİNDEN BAĞIMSIZ bir aşama olduğu için
@@ -3336,10 +3367,25 @@ function renderPageTo(c,p,scale){INK.z=1;INK.q=scale;const g=c.getContext('2d');
   if(p.bgImg&&p.bgImg.complete)drawPageBg(g,p,p.w,p.h);
   paperPattern(g,p.paper,0,0,p.w,p.h);
   for(const l of p.layers){if(!l.visible)continue;g.save();g.globalAlpha=l.opacity;for(const o of l.objects)drawObj(g,o);g.restore()}}
-function dupPage(i){const sPg=doc.pages[i];const c=sanitizePage(JSON.parse(JSON.stringify(serializePage(sPg),jsonSafe)));c.id=uid();c.name+=' (kopya)';
+/* SAYFA PANELİNDEN ÇOĞALTMA — kullanıcının bildirdiği bozukluğun kaynağı.
+   İki kusuru vardı:
+   1) Kopya, "sonsuz" bayrağı kapatılmadan ÖNCE seriye çevriliyordu; böylece
+      kopya infinite:true doğuyor, panelde o sayfaya ∞ rozeti basılıyordu
+      (fotoğraftaki "Tahta (kopya) ∞" tam olarak buydu) ve bozuk durum
+      belgeye kaydedildiği için yeniden açışta geri geliyordu.
+   2) Tahtadan belgeye geçişte fit() çağrılmıyordu. Tahtada view.x serbesttir
+      — nereye kaydırdıysan orada; belge düzenine geçince kâğıt ekranın
+      dışında asılı kalıyor, geriye sahnenin koyu zemini görünüyordu. Bu
+      "kendiliğinden düzelmiyordu", çünkü düzeni kimse yeniden kurmuyordu.
+   #pgAdd ve #pgDup bu iki adımı zaten yapıyordu; eksik olan yalnız bu yoldu. */
+function dupPage(i){const sPg=doc.pages[i];
+  const tahtaydi=boardMode();
+  if(tahtaydi)doc.pages[0].infinite=false;      // kopyalamadan ÖNCE
+  const c=sanitizePage(JSON.parse(JSON.stringify(serializePage(sPg),jsonSafe)));c.id=uid();c.name+=' (kopya)';
+  c.infinite=false;
   c.layers.forEach(l=>l.objects.forEach(hydrate));if(sPg.bgImg)c.bgImg=sPg.bgImg;
-  if(boardMode())doc.pages[0].infinite=false;
-  doc.pages.splice(i+1,0,c);invalidateLayout();renderPages();gotoPage(i+1)}
+  doc.pages.splice(i+1,0,c);pagesTutarla();invalidateLayout();renderPages();gotoPage(i+1);
+  if(tahtaydi)fit()}
 /* Sayfanın küçük resmini önbellekten koyar; yoksa görünür olduğunda çizer. */
 const THOBS=(()=>{try{return new IntersectionObserver(es=>{
   es.forEach(en=>{if(!en.isIntersecting)return;const c=en.target;THOBS.unobserve(c);
@@ -3443,14 +3489,25 @@ $('#pgAdd').addEventListener('click',()=>{
   const tahtaydi=boardMode();
   if(tahtaydi)doc.pages[0].infinite=false; // tahtadan belgeye geç
   doc.pages.splice(cur+1,0,newPage(page().paper==='plain'&&doc.pages.length===1?'dotted':page().paper));
-  invalidateLayout();renderPages();gotoPage(cur+1);
+  pagesTutarla();invalidateLayout();renderPages();gotoPage(cur+1);
   if(tahtaydi)fit();
   toast('Yeni sayfa eklendi')});
-$('#pgDup').addEventListener('click',()=>{const c=sanitizePage(JSON.parse(JSON.stringify(serializePage(page()),jsonSafe)));c.id=uid();c.name+=' (kopya)';
-  c.layers.forEach(l=>l.objects.forEach(hydrate));if(page().bgImg)c.bgImg=page().bgImg;
+/* SAYFA ÇOĞALT — KOPYA ASLA "SONSUZ" KALMAMALI
+   Kopya, serializePage ile sayfanın o anki hâlinden çıkarılıyor. Eskiden bu
+   satır en başta duruyor, "sonsuz" bayrağı ise ancak ondan SONRA
+   kapatılıyordu; dolayısıyla kopya infinite:true olarak doğuyordu. Sonuç:
+   belgede bir sayfa sonsuz, diğeri sonlu kalıyor, panelde o sayfaya ∞
+   rozeti basılıyor ve düzen tutarsızlaşıyordu.
+   Sonsuzluk yalnız TEK sayfalık belgenin hâlidir (bkz. boardMode); iki
+   sayfa olduğu anda hiçbiri sonsuz olamaz. Bu yüzden bayrak önce kapatılır,
+   kopyada da açıkça sıfırlanır. */
+$('#pgDup').addEventListener('click',()=>{
   const tahtaydi=boardMode();
-  if(tahtaydi)doc.pages[0].infinite=false;
-  doc.pages.splice(cur+1,0,c);invalidateLayout();renderPages();gotoPage(cur+1);
+  if(tahtaydi)doc.pages[0].infinite=false;      // kopyalamadan ÖNCE
+  const c=sanitizePage(JSON.parse(JSON.stringify(serializePage(page()),jsonSafe)));
+  c.id=uid();c.name+=' (kopya)';c.infinite=false;
+  c.layers.forEach(l=>l.objects.forEach(hydrate));if(page().bgImg)c.bgImg=page().bgImg;
+  doc.pages.splice(cur+1,0,c);pagesTutarla();invalidateLayout();renderPages();gotoPage(cur+1);
   if(tahtaydi)fit()});   // bkz. #pgAdd: tahtadan belgeye geçişte sığdırma şart
 let pageDlgIdx=0;
 function openPageDlg(i){pageDlgIdx=i;const p=doc.pages[i];
@@ -4058,7 +4115,7 @@ function pgUndo(){
     doc.pages=o.pages.map(p=>{sanitizePage(p);p.layers.forEach(l=>l.objects.forEach(hydrate));return p});
     cur=clamp(st.cur,0,doc.pages.length-1);
     if(!doc.pages[cur].layers.find(l=>l.id===curLayerId))curLayerId=doc.pages[cur].layers[0].id;
-    selection=[];invalidateLayout();renderPages();renderLayers();gotoPage(cur);updUndoBtns();
+    selection=[];pagesTutarla();invalidateLayout();renderPages();renderLayers();gotoPage(cur);updUndoBtns();
     if(window.LIB)LIB.dirty();
     return true;
   }catch(e){console.warn('sayfa geri alma:',e);return false}
@@ -4282,7 +4339,9 @@ function pageToSVG(p){
       d+=' Q '+num(pts[i].x)+' '+num(pts[i].y)+' '+num(mx)+' '+num(my);
     }
     d+=' L '+num(pts[pts.length-1].x)+' '+num(pts[pts.length-1].y);
-    const blend=o.tool==='hl'?' style="mix-blend-mode:multiply"':'';
+    /* Dışa aktarım ekranla aynı karışımı kullanmalı; koyu tahtada ekranda
+       "screen" görünüp SVG'de "multiply" yazılırsa vurgu dosyada kaybolur. */
+    const blend=o.tool==='hl'?' style="mix-blend-mode:'+hlKarisim()+'"':'';
     parts.push('<path d="'+d+'" fill="none" stroke="'+(o.color||'#111827')+'" stroke-width="'+
       num(o.size||2)+'" stroke-linecap="round" stroke-linejoin="round" opacity="'+num(op)+'"'+blend+'/>');
   };
@@ -5395,6 +5454,23 @@ function boardBg(){const b=BOARDS.find(x=>x[0]===(S.board||'white'));return b?b[
    beslenir: kâğıt, seçili tahtanın yüzeyidir. Böylece ekranda gördüğün ile
    dışa aktardığın da birebir aynı kalır. */
 function kagitRengi(){return boardBg()}
+/* FOSFORLU KARIŞIM KİPİ — denetim değil, sonuç.
+   Çarpma (multiply) kâğıt üstü vurgunun doğal hâlidir: altındaki yazıyı
+   örtmeden renklendirir. Ama KOYU tahtada çarpma koyuyu daha da koyu yapar,
+   yani vurgu görünmez olur. Bunu kullanıcıya "karışım kipi" diye sormak
+   yerine tahtanın parlaklığından çıkarıyoruz: açık zeminde çarpma, koyu
+   zeminde ekran (screen) — her tahtada doğru olan tek davranış.
+   Eşik 0.45 ölçülerek seçildi: 11 tahtanın en koyu AÇIĞI 0.933 (Çizgili
+   Defter), en açık KOYUSU 0.261 (Kara Tahta) — arada kocaman bir boşluk
+   var, eşik tam ortasında duruyor. Sonuç applyBoard içindeki elle yazılmış
+   koyu listesiyle 11/11 örtüşüyor; farkı, yeni eklenen ya da özel renkli
+   bir tahtada listeyi güncellemek gerekmemesi. */
+function hlKarisim(){
+  const h=String(boardBg()||'#FFFFFF').replace('#','');
+  if(h.length<6)return 'multiply';
+  const r=parseInt(h.slice(0,2),16)/255, g=parseInt(h.slice(2,4),16)/255, b=parseInt(h.slice(4,6),16)/255;
+  return (0.2126*r+0.7152*g+0.0722*b)<0.45 ? 'screen' : 'multiply';
+}
 function drawBoardStyle(c,x0,y0,x1,y1){
   const st=S.board||'classic';if(st==='classic')return;
   c.save();c.lineWidth=1;
@@ -6036,6 +6112,11 @@ const LIB=(()=>{
     lastJson=JSON.stringify({title:doc.title,cur:clamp(o.cur||0,0,doc.pages.length-1),
       pages:doc.pages.map(p=>serializePage(p,true))},jsonSafe);
     selection=[];curLayerId=doc.pages[0].layers[0].id;
+    /* Onarım bilerek lastJson damgasından SONRA: böylece belge damgadan
+       farklı kalır, otomatik kayıt devreye girer ve bozuk kayıt diskte de
+       düzelir. Damgadan önce yapılsaydı ekran düzelir ama kayıt bozuk
+       kalır, her açılışta yeniden onarmak gerekirdi. */
+    if(pagesTutarla())console.info('[notis] sonsuz bayrağı onarıldı — çok sayfalı kayıt');
     invalidateLayout();cur=clamp(o.cur||0,0,doc.pages.length-1);
     renderPages();renderLayers();gotoPage(cur);updUndoBtns();
     /* Panel açıkken sığdırma dar alana göre hesaplanıyordu; önce paneli kapat,
