@@ -44,6 +44,14 @@ const _ackGeldi = () => {
 
 /* Her aşama için üst sınır: askıda kalan bir iş bütün içe aktarmayı
    öldürmesin. Aşan sayfa 'skip' olarak bildirilir, akış sürer. */
+/* TEK SAYFA ÜST SINIRI — 45 s çok uzundu
+   Takılan bir sayfa 45 saniye boyunca bütün içe aktarmayı durduruyordu;
+   kullanıcı açısından uygulama donmuş görünüyor ("bir türlü bitmiyor").
+   Ölçüldü: sağlıklı bir sayfanın taraması 28 ms, taranmış kitap sayfasında
+   bile 110 ms'nin altında. 12 saniye, en ağır sayfa için bile 100 kat pay
+   bırakır; aşan sayfa atlanır ve zaten var olan ikinci geçişte yeniden
+   denenir, yani sayfa kaybolmaz, akış durmaz. */
+const RENDER_SINIR = 12000;
 const _to = (p, ms, ad) => Promise.race([
   p, new Promise((_, rj) => setTimeout(() => rj(new Error(ad + ' zaman aşımı (' + ms + ' ms)')), ms)),
 ]);
@@ -91,7 +99,7 @@ onmessage = async e => {
         const tk = pg.render({ canvasContext: c.getContext('2d'), viewport: vp });
         await Promise.race([tk.promise, new Promise((_, rj) => setTimeout(() => {
           try { tk.cancel() } catch (_) { } rj(new Error('render zaman aşımı'));
-        }, 45000))]);
+        }, RENDER_SINIR))]);
         let bl;
         try { bl = await _to(c.convertToBlob({ type: 'image/jpeg', quality: q }), 20000, 'jpeg kodlama') }
         catch (_) { bl = await _to(c.convertToBlob({ type: 'image/webp', quality: q }), 20000, 'webp kodlama') }

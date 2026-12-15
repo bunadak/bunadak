@@ -494,19 +494,26 @@ body.pro-dark-ui .pop, body.pro-dark-ui dialog {
 body.present #toastWrap,body.focus #toastWrap{display:none}
 
 /* --- İÇE AKTARMA İLERLEMESİ ------------------------------------------- */
-#impWrap{position:fixed;inset:0;z-index:9998;display:grid;place-items:center;
-  background:rgba(6,9,16,.55);opacity:0;transition:opacity .18s ease;backdrop-filter:blur(2px)}
+/* İÇE AKTARMA GÖSTERGESİ ENGELLEMEZ
+   Eskiden tüm ekranı kaplayan, karartan ve TIKLAMAYI YUTAN bir katmandı:
+   uzun bir PDF yüklenirken uygulama kullanılamıyordu. Bir sayfa takılırsa
+   kullanıcının elinden hiçbir şey gelmiyor, "takılı kaldı, bir türlü
+   bitmiyor" görüntüsü doğuyordu. Artık köşede duran küçük bir kart:
+   katman tıklamayı geçirir (pointer-events:none), yalnız kartın kendisi
+   tıklanabilir. İçe aktarma arka planda sürerken çizime devam edilebilir. */
+#impWrap{position:fixed;inset:auto 18px 18px auto;z-index:9998;
+  opacity:0;transition:opacity .18s ease;pointer-events:none;background:none}
 #impWrap.in{opacity:1}
 #impWrap .imp-card{background:var(--p2,#141926);border:1px solid var(--line,#2C3350);
-  border-radius:16px;padding:22px 24px;min-width:min(380px,88vw);text-align:center;
-  box-shadow:0 24px 60px rgba(0,0,0,.5)}
+  border-radius:14px;padding:14px 16px;width:min(320px,86vw);text-align:left;
+  pointer-events:auto;box-shadow:0 18px 44px rgba(0,0,0,.5)}
 #impWrap .imp-t{font-weight:800;font-size:14px;color:var(--tx,#E9ECF5);margin-bottom:14px;
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #impWrap .imp-bar{height:8px;border-radius:6px;background:var(--line,#2C3350);overflow:hidden}
 #impWrap .imp-bar i{display:block;height:100%;width:0;border-radius:6px;
   background:linear-gradient(90deg,var(--acc,#FFB454),#F59E0B);transition:width .25s ease}
 #impWrap .imp-d{margin-top:10px;font-size:12px;color:var(--mut,#98A2C0);font-weight:600}
-#impWrap .imp-x{margin-top:16px;background:transparent;border:1px solid var(--line,#2C3350);
+#impWrap .imp-x{margin-top:12px;background:transparent;border:1px solid var(--line,#2C3350);
   color:var(--tx,#E9ECF5);border-radius:10px;padding:7px 18px;font-weight:700;font-size:12.5px;cursor:pointer}
 #impWrap .imp-x:hover{border-color:#E2544A;color:#E2544A}
 

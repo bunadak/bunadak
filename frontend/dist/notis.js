@@ -4364,14 +4364,36 @@ function impStart(name,onCancel){
   });
   document.body.appendChild(impEl);
   requestAnimationFrame(()=>impEl.classList.add('in'));
+  impNobetKur();
+}
+/* TAKILMA NÖBETÇİSİ — sessiz bekleme yok
+   Bir sayfa uzun sürdüğünde gösterge son ilerlemede donup kalıyordu;
+   kullanıcı açısından uygulama ölmüş gibi görünüyordu ("bir türlü yükleme
+   tamamlanmıyor"). Artık son sayfanın üzerinden geçen süre sayılıyor ve
+   gecikme GÖRÜNÜR oluyor: hangi sayfada, kaç saniyedir. İş sürüyor, yalnız
+   yavaş — bunu söylemek bile kullanıcıyı bekleme körlüğünden kurtarır. */
+let impSonAdim=0, impSonMetin='', impNobet=null;
+function impNobetKur(){
+  if(impNobet)clearInterval(impNobet);
+  impSonAdim=Date.now();
+  impNobet=setInterval(()=>{
+    if(!impEl||!impEl.isConnected){clearInterval(impNobet);impNobet=null;return}
+    const gec=(Date.now()-impSonAdim)/1000;
+    if(gec<5)return;
+    const d=impEl.querySelector('.imp-d');
+    if(d)d.textContent=impSonMetin+'  ·  bu sayfa '+gec.toFixed(0)+' sn sürüyor…';
+  },1000);
 }
 function impStep(i,n){
   if(!impEl||!impEl.isConnected)return;
   const pct=n?Math.round(i/n*100):0;
   impEl.querySelector('.imp-bar i').style.width=pct+'%';
-  impEl.querySelector('.imp-d').textContent=n?(i+' / '+n+' sayfa  ·  %'+pct):(i+' sayfa');
+  impSonMetin=n?(i+' / '+n+' sayfa  ·  %'+pct):(i+' sayfa');
+  impEl.querySelector('.imp-d').textContent=impSonMetin;
+  impSonAdim=Date.now();
 }
 function impDone(){
+  if(impNobet){clearInterval(impNobet);impNobet=null}
   if(!impEl)return;const e=impEl;impEl=null;impCancelFn=null;
   e.classList.remove('in');setTimeout(()=>e.remove(),200);
 }
