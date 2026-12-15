@@ -897,6 +897,18 @@ function selBBox(){let b={x0:1e9,y0:1e9,x1:-1e9,y1:-1e9};for(const o of selectio
 /* Performans: bbox önbelleği — geometri değişince transformObj/rotateObj geçersiz kılar.
    Redraw ve Akıllı Snap her karede binlerce noktayı taramak yerine bunu kullanır. */
 function objBB(o){return o._bb||(o._bb=bboxOf(o))}
+/* ÇİZİM SIRASI — "Yazının altında" işaretli vurgular katmanın en altına.
+   Dizi sırası (oluşturma sırası) hiç değişmez; yalnız çizilirken iki geçiş
+   yapılır. İşaretli vurgu yoksa dizinin KENDİSİ döner: yeni dizi yok, ek
+   maliyet yok, yani vurgu kullanmayan sayfalar bundan hiç etkilenmez. */
+function cizimSirasi(l){
+  const L=l.objects; let v=false;
+  for(let i=0;i<L.length;i++)if(L[i]&&L[i].hu){v=true;break}
+  if(!v)return L;
+  const alt=[],ust=[];
+  for(const o of L)(o&&o.hu?alt:ust).push(o);
+  return alt.concat(ust);
+}
 function transformObj(o,fn,sizeK=1){
   o._bb=null;_inkCache.delete(o); // noktalar değişiyor → yumuşatma önbelleği MUTLAKA tazelensin
   if(o.type==='stroke'){o.points.forEach(p=>{const n=fn(p.x,p.y);p.x=n.x;p.y=n.y});o.size*=sizeK}
@@ -948,7 +960,7 @@ function pageEdgeColor(pg){
 /* Kesintisiz zemin: PDF/belge ve slayt sayfalarında, kâğıdın dışında kalan
    alan sayfanın kendi kenar rengiyle dolar — koyu bant görünmez. */
 function seamlessBg(){
-  try{return !boardMode()&&doc.pages.length>0&&!!(doc.pages[cur]&&doc.pages[cur].bg)}
+  try{return !boardMode()&&doc.pages.length>0}
   catch(e){return false}
 }
 function redraw(){ctx.imageSmoothingQuality='high';
@@ -968,7 +980,7 @@ function redraw(){ctx.imageSmoothingQuality='high';
     drawBoardStyle(ctx,vx0,vy0,vx1,vy1);
     drawGridHint(p,vx0,vy0,vx1,vy1);
     for(const l of p.layers){if(!l.visible)continue;ctx.save();ctx.globalAlpha=l.opacity;
-      for(const o of l.objects){const bb=objBB(o);if(bb.x1<vx0||bb.x0>vx1||bb.y1<vy0||bb.y0>vy1)continue;drawObj(ctx,o)}ctx.restore()}
+      for(const o of cizimSirasi(l)){const bb=objBB(o);if(bb.x1<vx0||bb.x0>vx1||bb.y1<vy0||bb.y0>vy1)continue;drawObj(ctx,o)}ctx.restore()}
   }else{
     /* İKİ GEÇİŞLİ ÇİZİM — kritik:
        Önce TÜM sayfa zeminleri, sonra TÜM çizimler çizilir. Tek geçişte
@@ -979,8 +991,13 @@ function redraw(){ctx.imageSmoothingQuality='high';
        kenarlarda koyu bant kalmaz (PDF ve slaytlarda kâğıt tüm alanı kaplar). */
     let seam=null;
     if(seamlessBg()){
-      ensureBg(doc.pages[cur]);
-      seam=pageEdgeColor(doc.pages[cur])||kagitRengi();  // görsel yüklenene dek kâğıt rengi
+      /* Kâğıdın dışında kalan her yer — panellerin altı ve çekmecenin arkası
+         dahil — sayfanın kendi rengiyle dolar; koyu bant diye bir şey kalmaz.
+         Arka plan görseli olan sayfada (PDF/slayt) kenar rengi kullanılır ki
+         kâğıt ile zemin arasında görünür bir sınır oluşmasın. */
+      const _pg=doc.pages[cur];
+      if(_pg&&_pg.bg){ ensureBg(_pg); seam=pageEdgeColor(_pg)||kagitRengi() }
+      else seam=kagitRengi();
       ctx.save();ctx.fillStyle=seam;ctx.fillRect(vx0,vy0,vx1-vx0,vy1-vy0);ctx.restore();
     }
     for(let i=0;i<doc.pages.length;i++){
@@ -1004,13 +1021,31 @@ function redraw(){ctx.imageSmoothingQuality='high';
       ctx.restore();
       ctx.restore();
     }
+    /* SAYFA AYRACI — zemin artık kesintisiz olduğu için sayfalar arasındaki
+       boşluk da kâğıt rengindedir; ayraç olmasa çok sayfalı belge tek bir
+       uzun kâğıt gibi görünürdü. Boşluğun ortasına, yalnız kâğıt genişliği
+       boyunca ince bir çizgi çiziyoruz: koyu bant yok ama sayfanın nerede
+       bittiği belli. Tek sayfalık belgede hiç çizilmez. */
+    if(seam&&doc.pages.length>1){
+      const g=pageGap();
+      ctx.save();
+      ctx.strokeStyle='rgba(17,24,39,.14)';
+      ctx.lineWidth=Math.max(.5,1/view.s);
+      for(let i=0;i+1<doc.pages.length;i++){
+        const yAyrac=L[i].y+doc.pages[i].h+g/2;
+        if(yAyrac<vy0||yAyrac>vy1)continue;
+        const x0=L[i].x, x1=L[i].x+doc.pages[i].w;
+        ctx.beginPath();ctx.moveTo(x0,yAyrac);ctx.lineTo(x1,yAyrac);ctx.stroke();
+      }
+      ctx.restore();
+    }
     /* 2. geçiş: çizimler — komşu sayfalara taşan mürekkep korunur (kırpılmaz) */
     const drawFrom=(i)=>{
       const pg=doc.pages[i],off=L[i];if(!pg||!off)return;
       ctx.save();ctx.translate(off.x,off.y);
       const lx0=vx0-off.x,ly0=vy0-off.y,lx1=vx1-off.x,ly1=vy1-off.y;
       for(const l of pg.layers){if(!l.visible)continue;ctx.save();ctx.globalAlpha=l.opacity;
-        for(const o of l.objects){const bb=objBB(o);if(bb.x1<lx0||bb.x0>lx1||bb.y1<ly0||bb.y0>ly1)continue;drawObj(ctx,o)}ctx.restore()}
+        for(const o of cizimSirasi(l)){const bb=objBB(o);if(bb.x1<lx0||bb.x0>lx1||bb.y1<ly0||bb.y0>ly1)continue;drawObj(ctx,o)}ctx.restore()}
       ctx.restore();
     };
     // görünmeyen bir önceki/sonraki sayfadan taşan çizimler de görünsün
@@ -1525,7 +1560,7 @@ function drawLive(e){
        önbellekli sınır kutusu olduğu için örtüşmeyenleri bedavaya eliyoruz:
        maliyet katmanın büyüklüğüne değil, gerçek örtüşmeye bağlı. */
     for(const ob of L){
-      if(ob.type==='stroke'&&ob.tool==='hl')continue;
+      if(ob.hu)continue;   // alta inen vurgular zaten önizlemenin ALTINDA
       const bb=objBB(ob);
       if(!bb||bb.x1<kx0||bb.x0>kx1||bb.y1<ky0||bb.y0>ky1)continue;
       drawObj(octx,ob);
@@ -1620,16 +1655,20 @@ function commitStroke(){
      dokunmaz, yani düzeltilen şekil sonradan yeniden yumuşatılmaz. */
   if(S.shapeFix&&o.tool!=='hl'&&!o.straight){const f=recognizeShape(o);if(f)o=f}
   snapshot();
-  /* "Yazının altında": vurgu, katmanın sonuna EKLENMEZ; o katmandaki ilk
-     fosforlu-olmayan nesnenin ÖNÜNE sokulur. Böylece yazı her zaman vurgunun
-     üstünde kalır, vurgular kendi aralarında ise çizildikleri sırada üst üste
-     biner. Geri alma anlık görüntü tabanlı (snapshot) olduğu için sıra
-     değişikliği geri almayı etkilemez. */
-  if(o.tool==='hl'&&S.hlUnder){
-    const L=layer().objects;
-    let i=0;while(i<L.length&&L[i]&&L[i].type==='stroke'&&L[i].tool==='hl')i++;
-    L.splice(i,0,o);
-  } else layer().objects.push(o);
+  /* "Yazının altında" bir ÇİZİM SIRASI tercihidir, dizi sırası değil.
+     Bir süre vurguyu diziye öne sokarak denedim; çalışıyordu ama uygulamanın
+     her yerinde geçerli olan bir değişmezi bozuyordu: "az önce biten çizgi
+     dizinin SONUNCUSUDUR". pro-silk.js tam olarak buna dayanıyor
+     (objects[length-1] alıp noktalarını SILK çıktısıyla değiştiriyor), yani
+     vurgu öne sokulunca SILK kurşun kalem çizgisini eziyor ve kalemin izi
+     vurgunun yolunu takip eder hâle geliyordu — kullanıcının bildirdiği
+     "fosforluyla çizerken altta kurşun kalem de çiziyor" kusuru buydu.
+     Artık nesne her zaman sona eklenir, bayrak çizginin ÜZERİNDE taşınır
+     (o.hu) ve sıra yalnız çizim anında kurulur (bkz. cizimSirasi). Bayrak
+     çizgide durduğu için ayar sonradan değişse de eski vurgular çizildikleri
+     gibi kalır ve dışa aktarıma aynen gider. */
+  if(o.tool==='hl'&&S.hlUnder)o.hu=1;
+  layer().objects.push(o);
   dnaRecord(o);redraw();drawOverlay();
 }
 /* Çark kalemleri mürekkep motoru: her kalemin kendi Pressure/Velocity karışımı.
@@ -2155,9 +2194,14 @@ function segDist(p,a,b){const dx=b.x-a.x,dy=b.y-a.y;const L=dx*dx+dy*dy;if(!L)re
 /* ============================================================
    SEÇİM
 ============================================================ */
+/* Tıklama, GÖRÜNEN en üstteki nesneyi seçmeli. Alta inen vurgular dizide
+   yazıdan sonra durduğu için düz dizi sırası yanlış cevap verirdi: üstünde
+   yazı dururken vurgu seçilirdi. Çizim sırasının tersinden tarıyoruz, yani
+   seçilen her zaman gözle üstte görünendir. */
 function topHit(pt){const p=page();
   for(let li=p.layers.length-1;li>=0;li--){const l=p.layers[li];if(!l.visible||l.locked)continue;
-    for(let oi=l.objects.length-1;oi>=0;oi--){if(hitTest(l.objects[oi],pt,6/view.s))return l.objects[oi]}}
+    const L=cizimSirasi(l);
+    for(let oi=L.length-1;oi>=0;oi--){if(hitTest(L[oi],pt,6/view.s))return L[oi]}}
   return null}
 function startSelect(e,pt){
   if(selection.length){
@@ -2968,7 +3012,7 @@ function capturePageRegion(pg,x0,y0,w,h){
   g.fillStyle=kagitRengi();g.fillRect(x0,y0,w,h);
   if(pg.bgImg&&pg.bgImg.complete)drawPageBg(g,pg,pg.w,pg.h);
   paperPattern(g,pg.paper,x0,y0,x0+w,y0+h);
-  for(const l of pg.layers){if(!l.visible)continue;g.save();g.globalAlpha=l.opacity;for(const o of l.objects)drawObj(g,o);g.restore()}
+  for(const l of pg.layers){if(!l.visible)continue;g.save();g.globalAlpha=l.opacity;for(const o of cizimSirasi(l))drawObj(g,o);g.restore()}
   return c.toDataURL('image/png');
 }
 function finishSolve(){
@@ -3365,7 +3409,17 @@ $('#favSave').addEventListener('click',async()=>{if(favs.length>=6)return toast(
 ============================================================ */
 $('#sideBtn').addEventListener('click',()=>{document.body.classList.toggle('side-open');
   $('#sideBtn').classList.toggle('on',document.body.classList.contains('side-open'));
-  if(document.body.classList.contains('side-open'))renderPages();resize()});
+  if(document.body.classList.contains('side-open'))renderPages();
+  resize();
+  /* Çekmece açılıp kapanınca KULLANILABİLİR GENİŞLİK değişir. Eskiden yalnız
+     tuval yeniden boyutlanıyor, görünüm sığdırması olduğu gibi kalıyordu:
+     çekmece açıkken sığdırılmış sayfa, çekmece kapanınca sağda bir şerit
+     boş bırakıyordu — kullanıcının "çekmeceyi kapatıyorum ve görüntü bu"
+     dediği koyu bant buydu. Belge kipinde yeniden sığdırıyoruz.
+     Sonsuz tahtada sığdırma yapılmaz: orada kaydırma kullanıcıya aittir ve
+     zemin zaten her yeri kaplar, dolayısıyla boş şerit oluşamaz. */
+  try{ if(!boardMode())fit() }catch(_){}
+  });
 $$('.stab').forEach(t=>t.addEventListener('click',()=>{
   $$('.stab').forEach(x=>x.classList.remove('on'));t.classList.add('on');
   $$('.spanel').forEach(x=>x.classList.remove('on'));$('#p-'+t.dataset.p).classList.add('on');
@@ -3376,7 +3430,7 @@ function renderPageTo(c,p,scale){INK.z=1;INK.q=scale;const g=c.getContext('2d');
   g.setTransform(scale,0,0,scale,0,0);g.fillStyle=kagitRengi();g.fillRect(0,0,p.w,p.h);
   if(p.bgImg&&p.bgImg.complete)drawPageBg(g,p,p.w,p.h);
   paperPattern(g,p.paper,0,0,p.w,p.h);
-  for(const l of p.layers){if(!l.visible)continue;g.save();g.globalAlpha=l.opacity;for(const o of l.objects)drawObj(g,o);g.restore()}}
+  for(const l of p.layers){if(!l.visible)continue;g.save();g.globalAlpha=l.opacity;for(const o of cizimSirasi(l))drawObj(g,o);g.restore()}}
 /* SAYFA PANELİNDEN ÇOĞALTMA — kullanıcının bildirdiği bozukluğun kaynağı.
    İki kusuru vardı:
    1) Kopya, "sonsuz" bayrağı kapatılmadan ÖNCE seriye çevriliyordu; böylece
@@ -3498,7 +3552,11 @@ function gotoPage(i){if(scratch)return;i=clamp(i,0,doc.pages.length-1);switchPag
 $('#pgAdd').addEventListener('click',()=>{
   const tahtaydi=boardMode();
   if(tahtaydi)doc.pages[0].infinite=false; // tahtadan belgeye geç
-  doc.pages.splice(cur+1,0,newPage(page().paper==='plain'&&doc.pages.length===1?'dotted':page().paper));
+  /* Yeni sayfa, o anki sayfanın kâğıdını alır. Eskiden tek sayfalık DÜZ bir
+     tahtadan geçilirken kâğıt zorla "noktalı" yapılıyordu: kullanıcı düz
+     beyaz tahtadayken "+" basınca karşısına noktalı bir sayfa çıkıyordu.
+     Varsayılanı kullanıcı seçer, uygulama değil. */
+  doc.pages.splice(cur+1,0,newPage(page().paper));
   pagesTutarla();invalidateLayout();renderPages();gotoPage(cur+1);
   if(tahtaydi)fit();
   toast('Yeni sayfa eklendi')});
@@ -4200,7 +4258,7 @@ $('#expGo').addEventListener('click',async()=>{
       g.scale(k,k);g.translate(-(b.x0-PAD),-(b.y0-PAD));
       g.fillStyle=kagitRengi();g.fillRect(b.x0-PAD,b.y0-PAD,W,H);
       for(const l of sp.layers){if(!l.visible)continue;
-        g.save();g.globalAlpha=l.opacity;for(const o of l.objects)drawObj(g,o);g.restore()}
+        g.save();g.globalAlpha=l.opacity;for(const o of cizimSirasi(l))drawObj(g,o);g.restore()}
       dl(c.toDataURL('image/png'),title+'-cozum.png');
       toast('Soru + çözüm tek görselde indirildi');
     }else{
@@ -4222,7 +4280,7 @@ $('#expGo').addEventListener('click',async()=>{
         g.fillStyle=boardBg();g.fillRect(b.x0-PAD,b.y0-PAD,W,H);
         paperPattern(g,p.paper,b.x0-PAD,b.y0-PAD,b.x1+PAD,b.y1+PAD);
         drawBoardStyle(g,b.x0-PAD,b.y0-PAD,b.x1+PAD,b.y1+PAD);
-        for(const l of p.layers){if(!l.visible)continue;g.save();g.globalAlpha=l.opacity;for(const o of l.objects)drawObj(g,o);g.restore()}
+        for(const l of p.layers){if(!l.visible)continue;g.save();g.globalAlpha=l.opacity;for(const o of cizimSirasi(l))drawObj(g,o);g.restore()}
         dl(c.toDataURL('image/png'),title+'.png');
         toast('Tahtadaki tüm içerik PNG olarak indirildi ✓');
       }else{
@@ -4358,7 +4416,7 @@ function pageToSVG(p){
   for(const l of p.layers){
     if(!l.visible)continue;
     parts.push('<g opacity="'+num(l.opacity==null?1:l.opacity)+'">');
-    l.objects.forEach(emit);
+    cizimSirasi(l).forEach(emit);   // SVG de ekranla aynı sırayı kullanır
     parts.push('</g>');
   }
   parts.push('</svg>');

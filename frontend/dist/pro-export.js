@@ -95,7 +95,7 @@
     for (const l of p.layers) {
       if (!l.visible) continue;
       g.save(); g.globalAlpha = l.opacity;
-      for (const o of l.objects) drawObj(g, o);
+      for (const o of (typeof cizimSirasi==='function'?cizimSirasi(l):l.objects)) drawObj(g, o);
       g.restore();
     }
     INK.z = oz;
