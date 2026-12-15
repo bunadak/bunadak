@@ -181,9 +181,40 @@
     }).catch(function () { kapat(); buf = null; sonKaynakId = null; return false });
   }
 
+  /* DIŞA AKTARMA İÇİN HAZIRLA — belirli bir sayfayı istenen piksel
+     genişliğinde, VEKTÖR kaynağından tarayıp bgImg'e yerleştirir ve bitince
+     döner. PDF'e aktarırken kullanılır: aksi hâlde dışa aktarma, elindeki
+     küçük bitmap'i büyütmek zorunda kalıyordu (ölçüldü: 1600 px kaynaktan
+     1500 px / 181 DPI çıktı). Kaynak yoksa false döner, çağıran eldekiyle
+     devam eder. */
+  function hazirla(pid, px) {
+    return new Promise(function (coz) {
+      if (!buf) return coz(false);
+      var p = sayfaBul(pid);
+      if (!p || !p.pdfI) return coz(false);
+      px = Math.min(TAVAN, Math.max(1, Math.round(px)));
+      if ((p._hdW || 0) >= px) return coz(true);          // elde zaten yeterli
+      var vr = onbellekBul(p.id, px);
+      if (vr) { if (!p._bgDus) p._bgDus = p.bgImg; p.bgImg = vr.img; p._hdW = vr.w; return coz(true) }
+      workerKur();
+      var bitti = false;
+      var zamanAsimi = setTimeout(function () { if (!bitti) { bitti = true; coz(false) } }, 45000);
+      var sayac = 0;
+      (function bekle() {
+        if (bitti) return;
+        if ((p._hdW || 0) >= px) { bitti = true; clearTimeout(zamanAsimi); return coz(true) }
+        if (!calisiyor && !sirada) {
+          if (sayac++ > 2) { bitti = true; clearTimeout(zamanAsimi); return coz(false) }
+          sirada = { pid: p.id, pdfI: p.pdfI, w: px }; pompala();
+        }
+        setTimeout(bekle, 120);
+      })();
+    });
+  }
+
   window.proPdfHD = {
     kaynakKur: kaynakKur, kayittanYukle: kayittanYukle, tetikle: tetikle,
-    kapat: kapat,
+    hazirla: hazirla, kapat: kapat,
     durum: function () {
       var p = null; try { p = doc.pages[cur] } catch (_) { }
       return {
