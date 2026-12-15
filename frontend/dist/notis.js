@@ -891,13 +891,44 @@ function textOlc(o){
   let w=0; for(const ln of String(o.text||'').split('\n'))w=Math.max(w,_olcC.measureText(ln).width);
   return w;
 }
-function drawText(c,o){c.save();c.globalAlpha*=o.opacity??1;c.fillStyle=o.color;
+function textYaz(c,o){
   c.font=textFontCSS(o.size,1,o.font);c.textBaseline='top';
   const hiz=o.align||'left';
   if(hiz!=='left'){const w=textOlc(o);c.textAlign=hiz==='center'?'center':'right';
     const x=hiz==='center'?o.x+w/2:o.x+w;
-    o.text.split('\n').forEach((ln,i)=>c.fillText(ln,x,o.y+i*o.size*1.25));c.restore();return}
-  o.text.split('\n').forEach((ln,i)=>c.fillText(ln,o.x,o.y+i*o.size*1.25));c.restore()}
+    o.text.split('\n').forEach((ln,i)=>c.fillText(ln,x,o.y+i*o.size*1.25));return}
+  c.textAlign='left';
+  o.text.split('\n').forEach((ln,i)=>c.fillText(ln,o.x,o.y+i*o.size*1.25));
+}
+/* METİN — KISMİ SİLME MASKESİ
+   Metin noktalardan oluşmadığı için çizgiler gibi parçalara ayrılamaz.
+   Kısmi silgi bu yüzden metne hiç dokunmuyordu. Artık silginin değdiği
+   yerler o.sil listesinde daire olarak tutuluyor ve metin çizilirken bu
+   daireler metnin KENDİ tamponundan düşülüyor. Önemli olan tamponda
+   yapılması: doğrudan sayfaya 'destination-out' uygulansaydı metnin
+   altındaki her şey de silinirdi. Metnin kendisi bozulmaz — hâlâ
+   düzenlenebilir, maske geri alınabilir ve kayda girer. */
+function drawText(c,o){
+  c.save();c.globalAlpha*=o.opacity??1;c.fillStyle=o.color;
+  const S2=o.sil;
+  if(!S2||!S2.length){ textYaz(c,o); c.restore(); return }
+  const b=bboxOf(o), pay=Math.max(4,o.size*.3);
+  const x0=b.x0-pay, y0=b.y0-pay, W=(b.x1-b.x0)+pay*2, H=(b.y1-b.y0)+pay*2;
+  /* Tampon çözünürlüğü o anki ölçeğe uyar: yakınlaştırmada metin bulanıklaşmasın */
+  const k=Math.max(1,Math.min(8,(typeof INK!=='undefined'&&INK.q)?INK.q:1));
+  const cw=Math.max(1,Math.round(W*k)), ch=Math.max(1,Math.round(H*k));
+  let t;
+  try{ t=document.createElement('canvas'); t.width=cw; t.height=ch }
+  catch(_){ textYaz(c,o); c.restore(); return }
+  const g=t.getContext('2d');
+  g.setTransform(k,0,0,k,-x0*k,-y0*k);
+  g.fillStyle=o.color; textYaz(g,o);
+  g.globalCompositeOperation='destination-out';
+  for(const q of S2){ g.beginPath(); g.arc(q.x,q.y,q.r,0,7); g.fill() }
+  g.setTransform(1,0,0,1,0,0);
+  c.drawImage(t,x0,y0,W,H);
+  c.restore();
+}
 function drawImage(c,o){if(!o._img||!o._img.complete)return;c.save();c.globalAlpha*=o.opacity??1;
   c.translate(o.x+o.w/2,o.y+o.h/2);c.rotate(o.rot||0);c.drawImage(o._img,-o.w/2,-o.h/2,o.w,o.h);c.restore()}
 function drawObj(c,o){const mk=o._mk;if(mk){c.save();c.globalAlpha*=.22}if(o.type==='stroke')drawStroke(c,o);else if(o.type==='text')drawText(c,o);else if(o.type==='image')drawImage(c,o);else if(o.type==='group'){c.save();c.globalAlpha*=o.opacity??1;o.children.forEach(ch=>drawObj(c,ch));c.restore()}if(mk)c.restore()}
@@ -2151,7 +2182,34 @@ function splitEraseAt(pt,rad){
     if(l.locked||!l.visible)continue;
     const out=[];let layerChanged=false;
     for(const o of l.objects){
-      if(o.type!=='stroke'||!o.points||o.straight||!eraserAllowed(o)){out.push(o);continue}
+      /* METİN — KISMİ SİLME
+         Metin nesnesi noktalardan oluşmadığı için parçalara ayrılamaz; onun
+         yerine üzerine bir SİLME MASKESİ işlenir (o.sil). Metnin kendisi
+         bozulmaz, hâlâ düzenlenebilir ve geri alınabilir; yalnız silginin
+         değdiği yerler çizilmez. Eskiden kısmi silgi metne hiç dokunmuyordu. */
+      if(o.type==='text'){
+        if(!eraserAllowed(o)){out.push(o);continue}
+        const b2=bboxOf(o);
+        if(pt.x<b2.x0-rad||pt.x>b2.x1+rad||pt.y<b2.y0-rad||pt.y>b2.y1+rad){out.push(o);continue}
+        (o.sil||(o.sil=[])).push({x:+pt.x.toFixed(2),y:+pt.y.toFixed(2),r:+rad.toFixed(2)});
+        o._bb=null;degisti=true;layerChanged=true;out.push(o);continue;
+      }
+      if(o.type!=='stroke'||!o.points||!eraserAllowed(o)){out.push(o);continue}
+      /* DÜZ ÇİZGİ / DÜZELTİLMİŞ ŞEKİL — KISMİ SİLME
+         Eskiden 'straight' bayraklı her çizgi kısmi silginin DIŞINDAYDI:
+         şekil düzeltmeden çıkan kare, daire, çokgen ve "Düzleştir" ile
+         çizilen çizgiler yalnız bütün olarak silinebiliyordu.
+         Sebebi teknikti: böyle bir çizgi yalnız birkaç denetim noktası
+         taşıyor, dolayısıyla nokta atmak görünen çizgiyi kesmiyordu.
+         Çözüm bayrağı delmek değil, çizgiyi SIKLAŞTIRMAK: silgi değdiği
+         anda, yalnız o çizgi, görünen geometrisiyle aynı yoğun noktalara
+         açılır ve sonrası normal kısmi silme yoludur. */
+      if(o.straight&&o.points.length>1){
+        const b3=bboxOf(o);
+        if(pt.x<b3.x0-rad||pt.x>b3.x1+rad||pt.y<b3.y0-rad||pt.y>b3.y1+rad){out.push(o);continue}
+        o.points=siklastir(o.points,Math.max(1.2,rad*0.35));
+        o._bb=null;
+      }
       const b=bboxOf(o);
       if(pt.x<b.x0-rad||pt.x>b.x1+rad||pt.y<b.y0-rad||pt.y>b.y1+rad){out.push(o);continue}
       const P=o.points;
@@ -2203,6 +2261,25 @@ function hitTest(o,pt,rad){
   if(o.type==='stroke'){for(let i=1;i<o.points.length;i++)if(segDist(pt,o.points[i-1],o.points[i])<rad+o.size/2)return true;
     if(o.points.length===1)return dist(pt,o.points[0])<rad+o.size/2;return false}
   const b=bboxOf(o);return pt.x>=b.x0-rad&&pt.x<=b.x1+rad&&pt.y>=b.y0-rad&&pt.y<=b.y1+rad;
+}
+/* Çok noktalı hâle getir: ardışık noktalar arasına, aralarındaki mesafe adım
+   değerinin altına inene kadar ara noktalar serpiştirir. Basınç (p) doğrusal
+   olarak taşınır, yani çizginin kalınlık profili korunur. Geometri
+   DEĞİŞMEZ — yalnız örnekleme sıklaşır. */
+function siklastir(P,adim){
+  if(!P||P.length<2)return P;
+  const out=[P[0]];
+  for(let i=1;i<P.length;i++){
+    const a=P[i-1],b=P[i];
+    const d=Math.hypot(b.x-a.x,b.y-a.y);
+    const n=Math.max(1,Math.ceil(d/Math.max(.5,adim)));
+    for(let k=1;k<=n;k++){
+      const t=k/n;
+      out.push({x:a.x+(b.x-a.x)*t, y:a.y+(b.y-a.y)*t,
+        p:(a.p==null?.5:a.p)+(((b.p==null?.5:b.p))-(a.p==null?.5:a.p))*t});
+    }
+  }
+  return out;
 }
 function segDist(p,a,b){const dx=b.x-a.x,dy=b.y-a.y;const L=dx*dx+dy*dy;if(!L)return dist(p,a);
   let t=clamp(((p.x-a.x)*dx+(p.y-a.y)*dy)/L,0,1);return Math.hypot(p.x-(a.x+t*dx),p.y-(a.y+t*dy))}
@@ -2873,7 +2950,9 @@ textEdit.addEventListener('keydown',e=>{if(e.key==='Escape'){textEdit.style.disp
 textEdit.addEventListener('blur',()=>{
   if(performance.now()-textOpenT<250){setTimeout(()=>{if(textEdit.style.display==='block')textEdit.focus()},0);return}
   commitText()});
-function editTextObj(o){openTextEditor({x:o.x,y:o.y},o)}
+/* Metin düzenlenince silme maskesi kalkar: harfler değiştiği için eski
+   maske artık başka yerleri keserdi. */
+function editTextObj(o){if(o&&o.sil){delete o.sil;o._bb=null}openTextEditor({x:o.x,y:o.y},o)}
 function stampSticker(pt){
   if(!activeSticker)return toast('Önce panelden bir çıkartma seç');
   snapshot();
@@ -4415,13 +4494,35 @@ function pageToSVG(p){
   parts.push('<rect width="'+p.w+'" height="'+p.h+'" fill="'+kagitRengi()+'"/>');
   if(p.bg)parts.push('<image href="'+svgEsc(p.bg)+'" x="0" y="0" width="'+p.w+'" height="'+p.h+'"/>');
   const num=v=>(Math.round(v*100)/100);
+  let maskeNo=1;
+  const emitMetin=o=>{
+    const op=(o.opacity==null?1:o.opacity);
+    parts.push('<text x="'+num(o.x)+'" y="'+num(o.y+o.size*0.82)+'" font-size="'+num(o.size)+
+      '" fill="'+(o.color||'#111827')+'" opacity="'+num(op)+
+      '" font-family="Manrope, Segoe UI, sans-serif">'+svgEsc(o.text||'')+'</text>');
+  };
   const emit=o=>{
     const op=(o.opacity==null?1:o.opacity);
     if(o.type==='group'&&o.children){parts.push('<g opacity="'+num(op)+'">');o.children.forEach(emit);parts.push('</g>');return}
     if(o.type==='text'){
-      parts.push('<text x="'+num(o.x)+'" y="'+num(o.y+o.size*0.82)+'" font-size="'+num(o.size)+
-        '" fill="'+(o.color||'#111827')+'" opacity="'+num(op)+
-        '" font-family="Manrope, Segoe UI, sans-serif">'+svgEsc(o.text||'')+'</text>');return}
+      /* Kısmi silinmiş metin: ekranda maske uygulanıyor, SVG'de de
+         uygulanmalı — yoksa dosyada silinmiş harfler geri gelirdi. */
+      if(o.sil&&o.sil.length){
+        const mid='m'+(maskeNo++), b=bboxOf(o), pay=Math.max(4,o.size*.4);
+        parts.push('<mask id="'+mid+'" maskUnits="userSpaceOnUse" x="'+num(b.x0-pay)+'" y="'+num(b.y0-pay)+
+          '" width="'+num((b.x1-b.x0)+pay*2)+'" height="'+num((b.y1-b.y0)+pay*2)+'">'+
+          '<rect x="'+num(b.x0-pay)+'" y="'+num(b.y0-pay)+'" width="'+num((b.x1-b.x0)+pay*2)+
+          '" height="'+num((b.y1-b.y0)+pay*2)+'" fill="#fff"/>'+
+          o.sil.map(q=>'<circle cx="'+num(q.x)+'" cy="'+num(q.y)+'" r="'+num(q.r)+'" fill="#000"/>').join('')+
+          '</mask>');
+        parts.push('<g mask="url(#'+mid+')">');
+        emitMetin(o);
+        parts.push('</g>');
+        return;
+      }
+      emitMetin(o); return;
+    }
+
     if(o.type==='image'&&o.src){
       parts.push('<image href="'+svgEsc(o.src)+'" x="'+num(o.x)+'" y="'+num(o.y)+
         '" width="'+num(o.w)+'" height="'+num(o.h)+'" opacity="'+num(op)+
