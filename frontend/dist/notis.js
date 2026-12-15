@@ -472,6 +472,22 @@ function fit(){const p=page(),r=stage.getBoundingClientRect(),fr=fitRect();
   }
   viewFitted=true;
   $('#zoomLbl').textContent=Math.round(view.s*100)+'%';redraw()}
+/* YATAY ORTALAMA — yakınlaştırmaya DOKUNMADAN.
+   Çekmece açılıp kapanınca kullanılabilir genişlik değişir. Burada fit()
+   çağırmak sorunu çözerdi ama kullanıcının yakınlaştırmasını da sıfırlardı:
+   ölçüldü, çekmece kapanınca 1.007 → 1.287 sıçrıyordu. Aynı mürekkep farklı
+   boyutta görününce "çizim kalitesi değişti" hissi doğuyor. Bu yüzden ölçek
+   korunur, sayfa yalnızca yeni genişlikte yeniden ortalanır. Sayfa alandan
+   genişse ortalama onu kaydırmaz, sol kenara hizalar. */
+function ortalaYatay(){
+  if(boardMode())return;                      // tahtada kaydırma kullanıcıya ait
+  const p=page(),fr=fitRect(),off=layout()[cur];
+  if(!p||!off)return;
+  const en=p.w*view.s;
+  view.x = en<=fr.width ? fr.left+(fr.width-en)/2 : fr.left;
+  $('#zoomLbl').textContent=Math.round(view.s*100)+'%';
+  redraw();
+}
 function fitPresent(){const p=page(),fr=fitRect();
   const s=Math.min(fr.width/p.w,fr.height/p.h)*.97;const off=curOff();
   view={x:fr.left+(fr.width-p.w*s)/2,y:fr.top+(fr.height-p.h*s)/2-off.y*s,s};
@@ -3411,14 +3427,11 @@ $('#sideBtn').addEventListener('click',()=>{document.body.classList.toggle('side
   $('#sideBtn').classList.toggle('on',document.body.classList.contains('side-open'));
   if(document.body.classList.contains('side-open'))renderPages();
   resize();
-  /* Çekmece açılıp kapanınca KULLANILABİLİR GENİŞLİK değişir. Eskiden yalnız
-     tuval yeniden boyutlanıyor, görünüm sığdırması olduğu gibi kalıyordu:
-     çekmece açıkken sığdırılmış sayfa, çekmece kapanınca sağda bir şerit
-     boş bırakıyordu — kullanıcının "çekmeceyi kapatıyorum ve görüntü bu"
-     dediği koyu bant buydu. Belge kipinde yeniden sığdırıyoruz.
-     Sonsuz tahtada sığdırma yapılmaz: orada kaydırma kullanıcıya aittir ve
-     zemin zaten her yeri kaplar, dolayısıyla boş şerit oluşamaz. */
-  try{ if(!boardMode())fit() }catch(_){}
+  /* Çekmece açılıp kapanınca KULLANILABİLİR GENİŞLİK değişir; eskiden yalnız
+     tuval boyutlanıyor, sayfa yerinde kalıyor ve kenarda şerit açılıyordu.
+     fit() çağırmıyoruz: o, kullanıcının yakınlaştırmasını da sıfırlardı.
+     Ölçek korunur, sayfa yeni genişlikte yeniden ortalanır. */
+  try{ ortalaYatay() }catch(_){}
   });
 $$('.stab').forEach(t=>t.addEventListener('click',()=>{
   $$('.stab').forEach(x=>x.classList.remove('on'));t.classList.add('on');
@@ -3800,6 +3813,11 @@ async function importPDF(f){
        örneklenir — yakınlaştırmada metinler jilet gibi kalır (video kaydı kalitesi). */
     if(S.oledUltra)targetW=Math.min(3840,Math.round(targetW*1.6));
     const buf=await f.arrayBuffer();
+    /* VEKTÖR KAYNAĞI SAKLANIR — yakınlaştırınca sayfa bu kaynaktan yeniden
+       taranır (pro-pdfhd.js). Burada bir KOPYA alınır, çünkü buf birazdan
+       worker'a DEVREDİLİYOR (zero-copy) ve devredilen tampon kullanılamaz
+       hâle gelir; kopyasını almazsak elimizde boş bir tampon kalırdı. */
+    const pdfBaytKopya=buf.slice(0);
     const title=f.name.replace(/\.pdf$/i,'');
     const workId=uid();let chunk=[],chunkSira=[];
     /* ATLANAN SAYFALAR UNUTULMUYOR
@@ -3808,6 +3826,9 @@ async function importPDF(f){
        yarısı buydu. Numaraları biriktirilir, worker aşaması bittikten sonra
        ana iş parçacığında ikinci kez denenir ve doğru sıraya yerleştirilir. */
     const atlananlar=[];
+    /* HD katmanı içe aktarma başlar başlamaz kurulur: kullanıcı ilk sayfa
+       gelir gelmez yakınlaştırabilir ve o anda keskin görüntüyü alır. */
+    try{ if(window.proPdfHD)proPdfHD.kaynakKur(pdfBaytKopya,workId) }catch(_){}
     const meta=()=>({id:workId,title,updatedAt:Date.now(),pages:total,kind:'pdf',thumb:window.__pdfThumb||'',res:window.__pdfRes||0});
     const flushChunk=async()=>{
       if(!chunk.length)return;
@@ -4019,8 +4040,14 @@ const canWorker=typeof Worker!=='undefined'&&typeof OffscreenCanvas!=='undefined
             else if(m.t==='hb'){/* yalnız yaşam belirtisi — kick yeterli */}
             else if(m.t==='p'){
               if(total===0){await mkThumb(m.bg,m.pw,m.ph);window.__pdfRes=m.pw}
+              /* pdfI / bgW: sayfanın VEKTÖR kaynağındaki yeri ve saklanan
+                 bitmap'in piksel genişliği. İstek üzerine yüksek çözünürlüklü
+                 yeniden tarama (pro-pdfhd.js) bu ikisine dayanır; ikisi de
+                 serializePage ile kayda girer, yani belge yeniden açıldığında
+                 da kullanılabilir. */
               chunk.push({id:uid(),name:title+' · s.'+m.i,paper:'plain',bookmark:false,infinite:false,
                 bg:m.bg,bgImg:undefined,w:1000,h:Math.round(1000*m.ph/m.pw),
+                pdfI:m.i,bgW:m.pw,
                 layers:[newLayer('Katman 1')],_undo:[],_redo:[]});
               chunkSira.push(m.i);
               total++;sonI=m.i;ev.data.bg=null;
@@ -6081,6 +6108,13 @@ const LIB=(()=>{
       mine.forEach(k=>bgWritten.delete(k));
     }catch(e){}
   }
+  /* GENEL AMAÇLI BLOB DEPOSU — sayfa görselleriyle aynı mağazayı kullanır.
+     PDF'in KENDİSİNİ kayıtla birlikte saklamak için eklendi: böylece belge
+     yeniden açıldığında sayfalar vektör kaynağından yeniden taranabiliyor
+     (bkz. pro-pdfhd.js). Anahtar '<kayıt id>::__' ile başladığı için sayfa
+     anahtarlarıyla çakışmaz ve delPageBgs kaydı silerken onu da siler. */
+  async function putBlob(k,d){ try{ await tx('bg','readwrite',st=>{st.put({k,d});return null}); return true }catch(e){ return false } }
+  async function getBlob(k){ try{ const r=await tx('bg','readonly',st=>st.get(k)); return r&&r.d||null }catch(e){ return null } }
   const hasContent=()=>doc.pages.some(p=>p.bg||p.layers.some(l=>l.objects.length))||doc.pages.length>1;
   function serialize(){return JSON.stringify({title:doc.title,cur,
     pages:doc.pages.map(p=>serializePage(p))},jsonSafe)}
@@ -6175,6 +6209,10 @@ const LIB=(()=>{
     doc.pages.forEach(p=>{sanitizePage(p);      // tembel: görünen sayfa gelince yüklenecek
       p.layers.forEach(l=>l.objects.forEach(hydrate))});
     sessId=id;kind=(meta&&meta.kind)||'board';
+    /* Kayıtla birlikte saklanan PDF geri yüklenir: belge yeniden açıldığında
+       da yakınlaştırma orijinal kalitede olur. PDF yoksa sessizce eldeki
+       bitmap kullanılır. */
+    try{ if(window.proPdfHD)proPdfHD.kayittanYukle(id) }catch(_){}
     /* Açılıştan hemen sonra gereksiz bir tam kayıt tetiklenmesin: karşılaştırma
        damgası artık her iki dalda da İNCE YAMA biçimindedir. */
     lastJson=JSON.stringify({title:doc.title,cur:clamp(o.cur||0,0,doc.pages.length-1),
@@ -6485,7 +6523,7 @@ const LIB=(()=>{
   window.addEventListener('beforeunload',()=>{clearTimeout(tmr);saveNow()});
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){clearTimeout(tmr);saveNow()}});
   window.addEventListener('pagehide',()=>{clearTimeout(tmr);saveNow()});
-  return{dirty,fresh,tag,renderLib,fillPane,wipe,exit,openWork,saveNow,saveExternal,all,rename,
+  return{dirty,fresh,tag,renderLib,fillPane,wipe,exit,openWork,saveNow,saveExternal,all,rename,putBlob,getBlob,
     setQuery:(q)=>{libQ=q;renderLib()},setSort:(s2)=>{libSort=s2;renderLib()},
     setKind:(k)=>{libKind=k;renderLib()},setView:setLibView,view:()=>libView,
     currentId:()=>sessId};
