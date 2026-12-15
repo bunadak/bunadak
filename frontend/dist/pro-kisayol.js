@@ -22,7 +22,7 @@
   const $i = (x) => document.getElementById(x);
 
   const GRUPLAR = [
-    ['Araçlar', ['select', 'smart', 'ball', 'fountain', 'pencil', 'hl', 'rgb', 'eraser',
+    ['Araçlar', ['select', 'pan', 'smart', 'ball', 'fountain', 'pencil', 'hl', 'rgb', 'eraser',
       'text', 'line', 'compass', 'prot', 'shapes', 'laser', 'spot', 'solve']],
     ['Görünüm', ['fit', 'zoom100', 'darkMode', 'panelCycle', 'sidePanel', 'boardSwap']],
     ['Çizim ve Sayfa', ['randColor', 'blackPen', 'rgbCycle', 'wipe']],
@@ -38,6 +38,14 @@
     ['Ctrl + D', 'Seçimi çoğalt'],
     ['Ctrl + G', 'Grupla'],
     ['Ctrl + Shift + G', 'Grubu çöz'],
+    ['Ctrl + C', 'Kopyala'],
+    ['Ctrl + X', 'Kes'],
+    ['Ctrl + V', 'Yapıştır'],
+    ['Ctrl + S', 'Kaydet'],
+    ['Ctrl + N', 'Yeni sayfa'],
+    ['Ctrl + P', 'Dışa aktar / yazdır'],
+    ['Ctrl + 0', 'Çalışma alanına sığdır'],
+    ['Ctrl + 1', 'Gerçek boyut (%100)'],
     ['Ctrl + K', 'Komut paleti'],
     ['Ctrl + B', 'Yer imi ekle / kaldır'],
     ['Ctrl + ]', 'Bir öne getir'],

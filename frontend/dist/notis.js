@@ -152,9 +152,18 @@ const INK={z:1,q:1}; // z: Living Ink zoom bağlamı · q: 1 doküman biriminin 
 const ES={dx:0,dy:0,raf:0}; // Kenar oto-kaydırma: kare başına tek redraw
 let curCP=null;  // Çark kalemi (özel kalem) aktifse burada tutulur — normal araca geçince sıfırlanır
 const DEF={smart:2.2,ball:2.2,fountain:2.4,pencil:2.2,hl:18,text:24,rgb:3.2};const DEFV=2; // kalınlık kalibrasyon sürümü
-const KEYDEF={select:'v',smart:'a',ball:'b',fountain:'f',pencil:'p',hl:'h',rgb:'n',eraser:'e',text:'t',line:'l',compass:'c',prot:'i',shapes:'g',fit:'0',randColor:'r',boardSwap:'w',panelCycle:'F9',blackPen:'k',darkMode:'d',solve:'q',laser:'j',spot:'o',wipe:'F8',sidePanel:'s',rgbCycle:'m',zoom100:'u'};
+/* KISAYOLLAR — SEKTÖR STANDARDINA GÖRE
+   Üç atama sektörde yerleşik olanın dışındaydı ve kas hafızasıyla çakışıyordu:
+     H  → her yerde EL (kaydırma) aracıdır (Photoshop, Illustrator, Figma,
+          Acrobat, Procreate). Burada fosforluya verilmişti; üstelik el aracı
+          vardı ama HİÇ kısayolu yoktu.
+     R  → her yerde dikdörtgen/şekil aracıdır (Figma, Excalidraw, Miro).
+          Burada rastgele renge verilmişti.
+     V/B/P/E/T/L/X zaten standarttı, dokunulmadı.
+   Yer değiştirenler: fosforlu H→Y (sarı), şekiller G→R, rastgele renk R→G. */
+const KEYDEF={select:'v',pan:'h',smart:'a',ball:'b',fountain:'f',pencil:'p',hl:'y',rgb:'n',eraser:'e',text:'t',line:'l',compass:'c',prot:'i',shapes:'r',fit:'0',randColor:'g',boardSwap:'w',panelCycle:'F9',blackPen:'k',darkMode:'d',solve:'q',laser:'j',spot:'o',wipe:'F8',sidePanel:'s',rgbCycle:'m',zoom100:'u'};
 let KEYMAP={...KEYDEF};
-const KEYLABELS={select:'Seçim aracı',smart:'Akıllı kalem',rgb:'RGB kalem',ball:'Tükenmez kalem',fountain:'Dolma kalem',pencil:'Kurşun kalem',hl:'Fosforlu kalem',eraser:'Silgi',text:'Metin',line:'Akıllı cetvel',compass:'Pergel',prot:'İletki (açıölçer)',shapes:'Şekiller paneli',fit:'Sığdır — çalışma alanına oturt (PDF/slayt/tahta)',randColor:'Rastgele renge geç',boardSwap:'Boş tahta ↔ son çalışmaya dön',panelCycle:'Panel gizle döngüsü (sol → sol+üst → hepsi görünür)',blackPen:'Siyah kaleme geç',darkMode:'Karanlık mod (tüm uygulama) aç/kapat',solve:'Çözüm modu (soru taşı)',laser:'Lazer işaretçi',spot:'Spot ışığı aç/kapat',wipe:'Tahtayı temizle',sidePanel:'Yan paneli aç/kapat',rgbCycle:'RGB kalem — sıradaki kip',zoom100:'Gerçek boyut (%100)'};
+const KEYLABELS={select:'Seçim aracı',pan:'Kaydır (El) — tuvali sürükle',smart:'Akıllı kalem',rgb:'RGB kalem',ball:'Tükenmez kalem',fountain:'Dolma kalem',pencil:'Kurşun kalem',hl:'Fosforlu kalem',eraser:'Silgi',text:'Metin',line:'Akıllı cetvel',compass:'Pergel',prot:'İletki (açıölçer)',shapes:'Şekiller paneli',fit:'Sığdır — çalışma alanına oturt (PDF/slayt/tahta)',randColor:'Rastgele renge geç',boardSwap:'Boş tahta ↔ son çalışmaya dön',panelCycle:'Panel gizle döngüsü (sol → sol+üst → hepsi görünür)',blackPen:'Siyah kaleme geç',darkMode:'Karanlık mod (tüm uygulama) aç/kapat',solve:'Çözüm modu (soru taşı)',laser:'Lazer işaretçi',spot:'Spot ışığı aç/kapat',wipe:'Tahtayı temizle',sidePanel:'Yan paneli aç/kapat',rgbCycle:'RGB kalem — sıradaki kip',zoom100:'Gerçek boyut (%100)'};
 
 const SWATCH=['#243B6B','#111827','#C0392B','#E8590C','#0B7285','#2B8A3E','#845EF7','#FFE066'];
 const SWNAME=['Lacivert','Siyah','Kırmızı','Turuncu','Petrol','Yeşil','Mor','Sarı'];
@@ -2536,6 +2545,30 @@ function groupSelection(){if(selection.length<2)return;snapshotDeep();
 function duplicateSelection(){if(!selection.length)return;snapshot();
   const copies=selection.map(o=>{const c=JSON.parse(JSON.stringify(o));hydrate(c);transformObj(c,(x,y)=>({x:x+24,y:y+24}),1);return c});
   layer().objects.push(...copies);selection=copies;redraw()}
+/* PANO — Ctrl+C / Ctrl+X / Ctrl+V
+   Seçimi kopyalamanın tek yolu Ctrl+D (çoğalt) idi; kesme ve yapıştırma hiç
+   yoktu, oysa bu üçlü her uygulamada aynıdır. Pano uygulama içinde tutulur:
+   sistem panosuna yazmak nesneleri düz metne çevirirdi ve geri okunamazdı. */
+let PANO=[];
+function copySelection(kes){
+  if(!selection.length)return false;
+  PANO=selection.map(o=>JSON.parse(JSON.stringify(o,jsonSafe)));
+  if(kes){snapshot();
+    for(const l of page().layers)l.objects=l.objects.filter(o=>!selection.includes(o));
+    selection=[];redraw();drawOverlay();renderSelInfo()}
+  toast(PANO.length+(kes?' öge kesildi':' öge kopyalandı'));
+  return true;
+}
+function pasteSelection(){
+  if(!PANO.length)return false;
+  snapshot();
+  const kop=PANO.map(o=>{const c=JSON.parse(JSON.stringify(o));hydrate(c);
+    transformObj(c,(x,y)=>({x:x+24,y:y+24}),1);return c});
+  layer().objects.push(...kop);
+  selection=kop;redraw();drawOverlay();renderSelInfo();
+  toast(kop.length+' öge yapıştırıldı');
+  return true;
+}
 function alignSelection(mode){if(!selection.length)return;const p=page();if(boardMode())return toast('Hizalama sayfa modunda çalışır');
   snapshotDeep();const b=selBBox();let dx=0,dy=0;
   if(mode==='l')dx=-b.x0+40;if(mode==='r')dx=p.w-40-b.x1;if(mode==='cx')dx=p.w/2-(b.x0+b.x1)/2;
@@ -3265,7 +3298,7 @@ I.rgb='<svg width="19" height="19" viewBox="0 0 32 32" fill="none">'+
   '<path d="M16.6 27.6c3.4-4.6 7.2-6 12.8-5.8" stroke="url(#rgbG)" stroke-width="3.2" '+
   'stroke-linecap="round" fill="none"/></svg>';
 const TOOLS=[
- {id:'select',n:'Seçim',k:'select'},{id:'pan',n:'Kaydır (El)',k:''},'—',
+ {id:'select',n:'Seçim',k:'select'},{id:'pan',n:'Kaydır (El)',k:'pan'},'—',
  {id:'smart',n:'Akıllı Kalem',k:'smart'},{id:'ball',n:'Tükenmez Kalem',k:'ball'},{id:'fountain',n:'Dolma Kalem',k:'fountain'},{id:'pencil',n:'Kurşun Kalem',k:'pencil'},{id:'hl',n:'Fosforlu Kalem',k:'hl'},{id:'rgb',n:'RGB Kalem',k:'rgb'},{id:'eraser',n:'Akıllı Silgi',k:'eraser'},{id:'wipe',n:'Tahtayı Temizle',k:''},'—',
  {id:'text',n:'Metin',k:'text'},{id:'line',n:'Akıllı Cetvel',k:'line'},{id:'compass',n:'Dijital Pergel',k:'compass'},{id:'prot',n:'İletki (Açıölçer)',k:'prot'},{id:'shapes',n:'Şekiller & Figürler',k:'shapes'},'—',
  {id:'laser',n:'Lazer İşaretçi',k:''},{id:'spot',n:'Spot Işığı',k:''},'—',
@@ -4979,12 +5012,27 @@ window.addEventListener('keydown',e=>{
     if(k===']'){e.preventDefault();zOrder(e.shiftKey?'front':'up');return}
     if(k==='['){e.preventDefault();zOrder(e.shiftKey?'back':'down');return}
     if(k==='g'&&e.shiftKey){e.preventDefault();ungroupSelection();return}
+    /* ---- SEKTÖR STANDARDI KOMBİNASYONLAR ----
+       Bunlar her uygulamada aynıdır ve burada hiç yoktu: kopyala/kes/yapıştır,
+       kaydet, yakınlaştırma sıfırlama, yazdır, yeni sayfa. */
+    if(k==='c'){e.preventDefault();copySelection(false);return}
+    if(k==='x'){e.preventDefault();copySelection(true);return}
+    if(k==='v'){e.preventDefault();pasteSelection();return}
+    if(k==='s'){e.preventDefault();
+      try{ if(window.LIB&&LIB.saveNow){LIB.saveNow();toast('Kaydedildi ✔')} }catch(_){}
+      return}
+    if(k==='0'){e.preventDefault();fitSmart();return}
+    if(k==='1'){e.preventDefault();setZoom(1);return}
+    if(k==='p'){e.preventDefault();const b2=$('#exportBtn');if(b2)b2.click();return}
+    if(k==='n'){e.preventDefault();const b3=$('#pgAdd');if(b3)b3.click();return}
+    if(k==='+'||k==='='){e.preventDefault();setZoom(view.s*1.2);return}
+    if(k==='-'){e.preventDefault();setZoom(view.s/1.2);return}
     return;
   }
   const act=Object.keys(KEYMAP).find(a=>KEYMAP[a]===k);
   if(act){
     e.preventDefault();
-    const tm={select:1,smart:1,ball:1,fountain:1,pencil:1,hl:1,rgb:1,eraser:1,text:1,line:1,compass:1,prot:1};
+    const tm={select:1,pan:1,smart:1,ball:1,fountain:1,pencil:1,hl:1,rgb:1,eraser:1,text:1,line:1,compass:1,prot:1};
     if(tm[act]){setTool(act);return}
     if(act==='shapes'){toggleShapePop();return}
     if(act==='fit'){fitSmart();return}
@@ -5784,7 +5832,7 @@ function saveOpts(){try{lsSet('notis_opts',JSON.stringify({
   ERT:{...eraserTypes},                        // silgi neyi siler
   STICK:importedStickers.slice(0,40),          // içe aktarılan çıkartmalar
   LEFT:!!S.leftHanded,                         // solak düzeni
-  KEYS:{...KEYMAP},                            // klavye kısayolları
+  KEYS:{...KEYMAP},keysV:3,                    // klavye kısayolları (keysV: geçiş damgası)
   theme:document.documentElement.dataset.theme||'',
   CP:CPENS.map(p=>({width:p.width,op:p.op,pressure:p.pressure,velocity:p.velocity,
     streamline:p.streamline,smoothing:p.smoothing,stab:p.stab,predict:p.predict,taperS:p.taperS,taperE:p.taperE}))}))}catch{}}
@@ -5806,6 +5854,23 @@ function loadOpts(){try{const o=JSON.parse(localStorage.getItem('notis_opts')||'
      kayıtlı kaldığı için bir daha üzerine yazılmaz. */
   if(o.boardV!==2){if(!o.board||o.board==='classic')S.board='white';}
   if(o.KEYS)for(const a in KEYDEF)if(a in o.KEYS)KEYMAP[a]=o.KEYS[a];                 // klavye kısayolları
+  /* KISAYOL GEÇİŞİ — tek seferlik, KİŞİSEL ATAMALARA DOKUNMADAN
+     Yeni standart atamalar yalnız varsayılanda değişti; kayıtlı ayarları olan
+     bir kullanıcı eski tuşlarıyla kalırdı, yani değişikliği hiç görmezdi.
+     Burada SADECE hâlâ eski VARSAYILANDA duran girdiler yeni varsayılana
+     taşınır. Kullanıcı o tuşu kendisi değiştirdiyse tercihi korunur. */
+  if(o.keysV!==3){
+    const ESKI={hl:'h',shapes:'g',randColor:'r'};
+    for(const a in ESKI){
+      const simdi=(KEYMAP[a]||'').toLowerCase();
+      if(!simdi||simdi===ESKI[a])KEYMAP[a]=KEYDEF[a];     // dokunulmamışsa taşı
+    }
+    /* El aracının hiç kısayolu yoktu; kullanıcının 'h'si boştaysa ona ver. */
+    if(!KEYMAP.pan){
+      const doluMu=Object.keys(KEYMAP).some(a=>a!=='pan'&&(KEYMAP[a]||'').toLowerCase()==='h');
+      if(!doluMu)KEYMAP.pan=KEYDEF.pan;
+    }
+  }
   if(Array.isArray(o.FAVS)&&o.FAVS.length)favs=o.FAVS.slice(0,6);                     // kalem profilleri
   if(o.ERT)Object.assign(eraserTypes,o.ERT);                                          // silgi kapsamı
   if(Array.isArray(o.STICK))importedStickers=o.STICK.slice(0,40);                     // çıkartmalar

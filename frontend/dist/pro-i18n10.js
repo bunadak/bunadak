@@ -58,6 +58,17 @@
       'Fosforlu rengi': ['Highlighter colour', 'Textmarkerfarbe', 'Couleur du surligneur', 'Color del marcador'],
       'Yazının altında': ['Behind writing', 'Hinter der Schrift', 'Sous l’écriture', 'Detrás del texto'],
 
+      /* ------------------------------------------------ kısayollar (v4.9.3) */
+      'Kaydır (El) — tuvali sürükle': ['Hand — pan the canvas', 'Hand — Leinwand schieben', 'Main — déplacer le canevas', 'Mano — desplazar el lienzo'],
+      'Kopyala': ['Copy', 'Kopieren', 'Copier', 'Copiar'],
+      'Kes': ['Cut', 'Ausschneiden', 'Couper', 'Cortar'],
+      'Yapıştır': ['Paste', 'Einfügen', 'Coller', 'Pegar'],
+      'Kaydet': ['Save', 'Speichern', 'Enregistrer', 'Guardar'],
+      'Yeni sayfa': ['New page', 'Neue Seite', 'Nouvelle page', 'Nueva página'],
+      'Dışa aktar / yazdır': ['Export / print', 'Exportieren / drucken', 'Exporter / imprimer', 'Exportar / imprimir'],
+      'Çalışma alanına sığdır': ['Fit to workspace', 'An Arbeitsfläche anpassen', 'Ajuster à l’espace de travail', 'Ajustar al área de trabajo'],
+      'Gerçek boyut (%100)': ['Actual size (100%)', 'Originalgröße (100 %)', 'Taille réelle (100 %)', 'Tamaño real (100 %)'],
+
       /* ------------------------------------------------------- spot (şekil) */
       'Işık şekli': ['Light shape', 'Lichtform', 'Forme de lumière', 'Forma de luz'],
       '● Daire': ['● Circle', '● Kreis', '● Cercle', '● Círculo'],
