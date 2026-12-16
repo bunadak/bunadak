@@ -241,14 +241,8 @@
      v3.8.0'da fabrika ayarında açıldığından kalem tam o sürümde bozuldu.
      Geometri aynı eğri olduğu için yay uzunluğuna göre eşleme doğrudur ve
      her kalemin kendi dinamiği olduğu gibi korunur. */
-  function silk(src, pSrc, errK) {
+  function silk(src, pSrc) {
     var cfg = prof();
-    /* errK: uydurma hata payı çarpanı. Önizlemenin kendi geometrisine
-       oturturken daha sıkı bir pay kullanılır — girdi zaten yumuşak olduğu
-       için pay sıkmak pürüzsüzlüğü düşürmez, yalnız eğriyi ekrandakine
-       daha sadık tutar, yani kalem kalkınca sapma azalır. */
-    if (errK) cfg = { mincut: cfg.mincut, beta: cfg.beta, step: cfg.step,
-                      corner: cfg.corner, err: cfg.err * errK };
     if (!src || src.length < 5) return null;
     var pS = (pSrc && pSrc.length >= 2) ? pSrc : src;
     var f = oneEuro(src, cfg);
@@ -648,43 +642,10 @@
            çizgi "yerine otururdu" — kullanıcının baştan beri şikâyet ettiği
            davranış tam olarak budur. Akışın bitiş çıktısı varsa o kullanılır;
            yoksa (akış kurulamadıysa) eski yığın yol yedek olarak çalışır. */
-        /* KAYDA GİREN GEOMETRİ: YIĞIN EĞRİ UYDURMA (silk)
-           v4.7.0'da kayda giren çizgiyi de akış motorunun çıktısı yapmıştım;
-           amaç önizleme ile sonucun birebir olmasıydı. Bedeli ölçüldü:
-           dolma kalemde yön değişimi RMS'i 0.0046'dan 0.0073'e çıktı, yani
-           çizgi %56 daha az pürüzsüz oldu — kullanıcının bildirdiği kusur.
-           Sebep yapısal: akış motoru NEDENSEL'dir, her noktayı yalnız
-           komşularına bakarak kesinleştirir; yığın uydurma ise çizginin
-           TAMAMINI görüp en uygun kübik Bézier'i oturtur ve doğası gereği
-           daha pürüzsüzdür.
-           Artık ikisi de kendi işini yapıyor: ÖNİZLEME nedensel kalır
-           (çizerken arkadaki geometri oynamaz), KAYIT ise yığın uydurmadan
-           geçer (çizgi v4.6.0 pürüzsüzlüğünde). Akış çıktısı yalnız yığın
-           uydurma sonuç veremezse yedek olarak kullanılır. */
-        var ak = window.__akisSon; window.__akisSon = null;
-        /* UYDURMA NEYE OTURTULUYOR?
-           Ham girdiye oturtursak en pürüzsüz çizgiyi alırız ama sonuç,
-           ekranda gösterilen önizlemeden uzaklaşır: kalem kalkınca çizgi
-           gözle görülür biçimde yerine oturur (ölçüldü: kuvvetli titremede
-           24.2 px). Önizlemenin KENDİ geometrisine oturtursak eğri yine
-           gerçek bir kübik Bézier'dir — yani pürüzsüzlük yığın uydurmanın
-           kalitesindedir — ama başlangıç noktası zaten ekrandaki çizgi
-           olduğu için sapma küçük kalır. Önizleme yoksa ham girdiye
-           düşülür. */
-        var temel = (ak && ak.geo && ak.geo.length > 4) ? ak.geo : before;
-        /* 0.60 ÖLÇÜLEREK SEÇİLDİ — pürüzsüzlük / oturma takası:
-             pay   dolma titreşimi   kuvvetli titremede oturma
-             0.30      0.0062             2.48 px
-             0.60      0.0045             2.54 px     ← seçilen
-             0.80      0.0034             3.85 px
-             1.00      0.0026             5.41 px
-           0.60, kullanıcının iyi hatırladığı sürümlerin pürüzsüzlüğünü
-           (v4.5.2: 0.0046, v4.6.0: 0.0047) birebir yakalar; o sürümlerdeki
-           oturma ise 10.9 px'ti. Yani her iki ölçütte de onlardan iyi. */
-        var res = silk(temel, o.points, (temel === before) ? 0 : 0.60);
-        if (!res && ak && ak.geo && ak.geo.length > 2)
+        var res = null, ak = window.__akisSon; window.__akisSon = null;
+        if (ak && ak.geo && ak.geo.length > 2)
           res = { pts: ak.geo, curves: 0, akis: true };
-        if (!res) res = silk(before, o.points);
+        if (!res) res = silk(before, o.points);   // basınç motorun çıktısından
         if (!res) return r;
         /* Dürüst ölçüm: SILK'siz hâl = nesnenin şu anki (uygulama çıktısı)
            noktaları. Ham giriş yerine bununla kıyaslanır. */
