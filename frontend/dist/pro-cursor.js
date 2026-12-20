@@ -371,14 +371,125 @@
     ["pastel", "Pastel"], ["chalk", "Tebeşir"], ["airbrush", "Airbrush"], ["stylus", "Stylus"],
     ["dot", "Nokta"], ["cross", "Nişangâh"]
   ];
+
+  /* ===================================================================
+     KART GÖRSELLERİ — panelde her figür KENDİ MALZEMESİYLE görünür
+     -------------------------------------------------------------------
+     Kartlar daha önce gerçek imleç çizimini küçültüp gösteriyordu. İmleç
+     bilinçli olarak tek renk ve ince kontürlüdür (tuvali kapatmasın diye),
+     bu yüzden panelde on yedi kart neredeyse birbirinin aynısı görünüyordu:
+     hangi kalemi seçtiğini ancak altındaki yazıdan anlıyordun.
+     Bu bölüm YALNIZ panel içindir. Gerçek imlecin çizimine (body/ringSVG)
+     hiç dokunulmaz — davranış ve hotspot birebir aynı kalır.
+     Her görsel 32×32 kutuda, hafif eğik duruşla ve gerçek malzeme
+     renkleriyle çizilir: ahşap, metal bilezik, kıl demeti, mürekkep.
+     =================================================================== */
+  function kartSVG(ic) {
+    return '<svg width="46" height="46" viewBox="0 0 32 32">' +
+      '<defs>' +
+      '<linearGradient id="kMt" x1="0" y1="0" x2="1" y2="0">' +
+      '<stop offset="0" stop-color="#E8ECF5"/><stop offset=".45" stop-color="#AEB7CC"/>' +
+      '<stop offset=".75" stop-color="#F2F5FA"/><stop offset="1" stop-color="#8E98B0"/></linearGradient>' +
+      '<linearGradient id="kWd" x1="0" y1="0" x2="1" y2="0">' +
+      '<stop offset="0" stop-color="#D9A15E"/><stop offset=".5" stop-color="#B5793C"/>' +
+      '<stop offset="1" stop-color="#8C5A2B"/></linearGradient>' +
+      '<linearGradient id="kGd" x1="0" y1="0" x2="1" y2="0">' +
+      '<stop offset="0" stop-color="#FBE08A"/><stop offset=".5" stop-color="#E0B355"/>' +
+      '<stop offset="1" stop-color="#A97C27"/></linearGradient>' +
+      '</defs>' +
+      '<g transform="translate(16 17) rotate(14) translate(-16 -17)">' + ic + '</g></svg>';
+  }
+  /* gövde yardımcıları — hepsi aynı eksende (x≈16), uç aşağıda */
+  function kGovde(renk, y0, y1, w, r) {
+    return '<rect x="' + (16 - w / 2) + '" y="' + y0 + '" width="' + w + '" height="' + (y1 - y0) +
+      '" rx="' + (r == null ? w * 0.42 : r) + '" fill="' + renk + '"/>';
+  }
+  function kBilezik(y, h) { return '<rect x="11.6" y="' + y + '" width="8.8" height="' + h + '" rx="1.1" fill="url(#kMt)"/>' }
+  function kUc(renk, tepe, dip, gen) {
+    return '<path d="M16 ' + dip + ' L' + (16 - gen) + ' ' + tepe + ' L' + (16 + gen) + ' ' + tepe + ' Z" fill="' + renk + '"/>';
+  }
+  function kParlak(y0, y1, w) {
+    return '<rect x="' + (16 - w / 2 + 0.7) + '" y="' + y0 + '" width="1.5" height="' + (y1 - y0) +
+      '" rx=".7" fill="#FFFFFF" opacity=".30"/>';
+  }
+  var KART_IC = {
+    /* --- TEMEL --- */
+    pen: kGovde('#2F6FE4', 4, 21, 7) + kParlak(5, 20, 7) + kBilezik(20.4, 2.4) + kUc('#C8D2E6', 22.6, 27.6, 1.9) + kUc('#30405C', 25.6, 27.6, .9),
+    fountain: kGovde('#1E2A4A', 4, 19.5, 7.2) + kParlak(5, 18.5, 7.2) + kBilezik(19, 2.2) +
+      '<path d="M16 27.8 L13.4 21.4 L18.6 21.4 Z" fill="url(#kGd)"/>' +
+      '<path d="M16 21.8 L16 26.4" stroke="#8A6A1E" stroke-width=".7"/>' +
+      '<circle cx="21.4" cy="26.4" r="1.7" fill="#3E86F5" opacity=".92"/>',
+    pencil: '<path d="M12.6 4 h6.8 v17.2 h-6.8 Z" fill="#F2C94C"/>' + kParlak(4, 21, 6.8) +
+      '<path d="M12.6 4 h6.8 v2.6 h-6.8 Z" fill="#E8A33D"/>' +
+      '<rect x="12.6" y="2.2" width="6.8" height="2" rx=".7" fill="#F08C8C"/>' +
+      '<rect x="12.6" y="4.1" width="6.8" height=".9" fill="#C9CEDB"/>' +
+      kUc('#E6CFA3', 21.2, 27.6, 3.4) + kUc('#3A3A42', 25.4, 27.6, 1.15),
+    marker: kGovde('#43B35F', 3.6, 20, 8.4, 2.2) + kParlak(4.6, 19, 8.4) + kBilezik(20, 2.6) +
+      '<path d="M12.8 22.6 h6.4 l-1.5 5 h-3.4 Z" fill="#2E7D46"/>' +
+      '<path d="M13.3 26 h5.4 l-.6 1.7 h-4.2 Z" fill="#1F5B32"/>',
+    fine: kGovde('#2B3245', 3.8, 20.6, 7) + kParlak(4.8, 19.6, 7) + kBilezik(20.6, 2.2) +
+      kUc('#AEB7CC', 22.8, 27.8, 1.5) +
+      '<path d="M16 25.4 L16 27.8" stroke="#E0B355" stroke-width="1.1" stroke-linecap="round"/>',
+    stylus: kGovde('#3E6FA8', 3.6, 20.4, 6.6) + kParlak(4.6, 19.4, 6.6) +
+      '<rect x="12.7" y="20.4" width="6.6" height="1.8" rx=".6" fill="url(#kMt)"/>' +
+      kUc('#D7DEEA', 22.2, 27.6, 2.1) + '<circle cx="16" cy="26.6" r="1.25" fill="#9AA6BC"/>',
+    /* --- SANAT KALEMLERİ --- */
+    calig: kGovde('#20242E', 3.8, 19.4, 7) + kParlak(4.8, 18.6, 7) + kBilezik(19.4, 2.3) +
+      '<path d="M12.4 22 L19.6 22 L18.1 27.6 L13.9 27.6 Z" fill="url(#kGd)"/>' +
+      '<path d="M13.9 27.6 L18.1 27.6" stroke="#6E5214" stroke-width=".9"/>',
+    brush: '<rect x="13.2" y="3.4" width="5.6" height="13.6" rx="2.6" fill="url(#kWd)"/>' + kParlak(4.2, 16.4, 5.6) +
+      kBilezik(17, 3.2) +
+      '<path d="M12.7 20.4 C12.7 25.2 14.2 27.8 16 27.8 C17.8 27.8 19.3 25.2 19.3 20.4 Z" fill="#D9453C"/>' +
+      '<path d="M14.6 21 C14.6 24.6 15.2 26.6 16 26.6 C16.8 26.6 17.4 24.6 17.4 21 Z" fill="#F07A6E" opacity=".8"/>',
+    water: '<rect x="13.2" y="3.4" width="5.6" height="13.6" rx="2.6" fill="url(#kWd)"/>' + kParlak(4.2, 16.4, 5.6) +
+      kBilezik(17, 3.2) +
+      '<path d="M12.6 20.4 C12.6 25.4 14.2 27.9 16 27.9 C17.8 27.9 19.4 25.4 19.4 20.4 Z" fill="#9FB6CF"/>' +
+      '<circle cx="21.6" cy="22.4" r="2" fill="#39BFD6" opacity=".85"/>' +
+      '<circle cx="10.6" cy="24.6" r="1.5" fill="#E05A9B" opacity=".85"/>' +
+      '<circle cx="21" cy="26.8" r="1.1" fill="#F2C94C" opacity=".85"/>',
+    charcoal: '<path d="M13.1 4.4 L18.9 3.4 L19.6 23.4 L16 27.9 L12.4 23.4 Z" fill="#2A2A2E"/>' +
+      '<path d="M13.1 4.4 L15.3 4 L15.9 27.1 L12.4 23.4 Z" fill="#45454C"/>' +
+      '<circle cx="21" cy="25" r="1" fill="#6B6B74" opacity=".75"/>' +
+      '<circle cx="10.8" cy="21.6" r=".8" fill="#6B6B74" opacity=".6"/>',
+    pastel: '<rect x="12.5" y="3.6" width="7" height="24.2" rx="3.2" fill="#F08BB4"/>' +
+      '<rect x="12.5" y="3.6" width="3" height="24.2" rx="1.5" fill="#F7B7D1" opacity=".75"/>' +
+      '<rect x="12.5" y="11.2" width="7" height="4.4" fill="#F4F0E6"/>' +
+      '<rect x="12.5" y="11.2" width="7" height="1.1" fill="#D9D3C4"/>' +
+      '<path d="M12.5 24.4 h7 v1.2 a3.2 3.2 0 0 1 -3.5 2.2 a3.2 3.2 0 0 1 -3.5 -2.2 Z" fill="#E0699C"/>',
+    chalk: '<rect x="12.9" y="3.6" width="6.2" height="24.2" rx="1.6" fill="#F4F2EA"/>' +
+      '<rect x="12.9" y="3.6" width="2.4" height="24.2" rx="1.2" fill="#FFFFFF" opacity=".75"/>' +
+      '<rect x="12.9" y="24.8" width="6.2" height="3" rx="1.1" fill="#DCD8CC"/>',
+    airbrush: kGovde('#8E98B0', 4.2, 18.6, 7.4, 2) + kParlak(5, 18, 7.4) +
+      '<rect x="18.6" y="7.4" width="4.4" height="3" rx="1.2" fill="#5E6779"/>' +
+      kBilezik(18.6, 2.4) + kUc('#C8D2E6', 21, 25.4, 1.7) +
+      '<circle cx="16" cy="27" r=".85" fill="#39BFD6"/>' +
+      '<circle cx="12.9" cy="26.2" r=".6" fill="#39BFD6" opacity=".6"/>' +
+      '<circle cx="19.1" cy="26.2" r=".6" fill="#39BFD6" opacity=".6"/>',
+    /* --- DOKULAR & ARAÇLAR --- */
+    tech: kGovde('#2E7F8E', 3.6, 17.6, 6.4) + kParlak(4.4, 17, 6.4) +
+      '<path d="M12.8 17.6 h6.4 l-1.3 5.2 h-3.8 Z" fill="#3FB6C9"/>' +
+      '<rect x="15.45" y="22.6" width="1.1" height="5.2" rx=".45" fill="#CBD4E2"/>',
+    felt: kGovde('#E0529B', 3.6, 19.8, 8) + kParlak(4.6, 19, 8) + kBilezik(19.8, 2.4) +
+      '<path d="M13 22.4 h6 l-1.3 5.4 h-3.4 Z" fill="#B23A79"/>' +
+      '<path d="M13.6 25.8 h4.8 l-.5 2 h-3.8 Z" fill="#8E2A5E"/>',
+    dot: '<circle cx="16" cy="16" r="9.4" fill="none" stroke="#39BFD6" stroke-width="1.5" opacity=".55"/>' +
+      '<circle cx="16" cy="16" r="5" fill="none" stroke="#39BFD6" stroke-width="1.6"/>' +
+      '<circle cx="16" cy="16" r="2.1" fill="#39BFD6"/>',
+    cross: '<circle cx="16" cy="16" r="6.6" fill="none" stroke="#39BFD6" stroke-width="1.5"/>' +
+      '<path d="M16 3.6 V10 M16 22 V28.4 M3.6 16 H10 M22 16 H28.4" stroke="#39BFD6" stroke-width="1.7" stroke-linecap="round"/>' +
+      '<circle cx="16" cy="16" r="1.7" fill="#E0B355"/>'
+  };
+
   function figThumb(f) {
     if (f === "off") return '<svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
       'stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' +
       '<path d="M5.5 2.8 5.5 16.4 9.1 13.2 16.6 13.2 Z" opacity=".9"/>' +
       '<path d="M3.2 3.2 20.8 20.8" opacity=".6"/></svg>';
+    /* Kartta figürün KENDİ malzeme renkleri kullanılır (bkz. kartSVG).
+       Elde görseli olmayan bir figür olursa eski yol yedek olarak çalışır,
+       yani panel hiçbir koşulda boş kart göstermez. */
+    if (KART_IC[f]) return kartSVG(KART_IC[f]);
     var ink = inkColor(), edge = P.outline ? "#FFFFFF" : "rgba(0,0,0,.55)";
-    /* Kart önizlemesi: imlecin 45° yatıklığı yerine neredeyse DİK duruş ve
-       daha büyük ölçek — her figürün gövdesi, bileziği ve ucu okunur olur. */
     var inner = body(f, ink, edge);
     var i = inner.indexOf("</defs>");
     var d = i >= 0 ? inner.slice(0, i + 7) : "";
@@ -387,18 +498,55 @@
                           'transform="translate(13.6 30.2) rotate(14) scale(1.02)"');
     return '<svg width="46" height="46" viewBox="0 0 32 32">' + d + gpart + "</svg>";
   }
+  /* KATEGORİLER — on yedi kart tek yığın hâlinde göz yoruyordu.
+     Üç grup, kalemlerin gerçek kullanım alanına göre ayrılır. "Tümü" her
+     zaman vardır; seçili figür hangi gruptaysa panel açılırken o grup
+     gösterilir, yani kullanıcı kendi seçimini aramak zorunda kalmaz. */
+  var GRUP = [
+    ["hepsi", "Tümü", null],
+    ["temel", "Temel", ["off", "pen", "fountain", "pencil", "marker", "fine", "stylus"]],
+    ["sanat", "Sanat Kalemleri", ["calig", "brush", "water", "charcoal", "pastel", "chalk", "airbrush"]],
+    ["doku", "Dokular & Araçlar", ["tech", "felt", "dot", "cross"]]
+  ];
+  var aktifGrup = "hepsi";
+  function grupBul(f) {
+    for (var i = 1; i < GRUP.length; i++) if (GRUP[i][2].indexOf(f) >= 0) return GRUP[i][0];
+    return "hepsi";
+  }
+  function renderGrupSekme() {
+    var w = $id("oCurGrup"); if (!w) return;
+    w.innerHTML = GRUP.map(function (g) {
+      return '<button type="button" class="pcur-chip' + (g[0] === aktifGrup ? " on" : "") +
+        '" data-g="' + g[0] + '">' + g[1] + "</button>";
+    }).join("");
+    w.querySelectorAll(".pcur-chip").forEach(function (b) {
+      b.addEventListener("click", function () {
+        aktifGrup = b.dataset.g;
+        w.querySelectorAll(".pcur-chip").forEach(function (x) { x.classList.remove("on"); });
+        b.classList.add("on");
+        renderFigGrid();
+      });
+    });
+  }
   function renderFigGrid() {
     var wrap = $id("oCurFig");
     if (!wrap) return;
-    wrap.innerHTML = FIGS.map(function (o) {
-      return '<button type="button" class="pcur-card' + (o[0] === P.fig ? " on" : "") + '" data-v="' + o[0] + '">' +
-        '<span class="pc-ico">' + figThumb(o[0]) + "</span><span class=\"pc-n\">" + o[1] + "</span></button>";
+    var g = GRUP.filter(function (x) { return x[0] === aktifGrup })[0];
+    var izin = g && g[2];
+    var liste = FIGS.filter(function (o) { return !izin || izin.indexOf(o[0]) >= 0 });
+    wrap.innerHTML = liste.map(function (o) {
+      var secili = o[0] === P.fig;
+      /* "Kapalı" kartında kırmızı gösterge: bu kart bir figür değil, özelliği
+         KAPATAN seçenek. Rozet alanını AKTİF ile paylaşmaz. */
+      var rozet = secili ? '<span class="pc-badge">✓ AKTİF</span>'
+                : (o[0] === "off" ? '<span class="pc-off"></span>' : "");
+      return '<button type="button" class="pcur-card' + (secili ? " on" : "") + '" data-v="' + o[0] + '">' +
+        rozet + '<span class="pc-ico">' + figThumb(o[0]) + "</span><span class=\"pc-n\">" + o[1] + "</span></button>";
     }).join("");
     wrap.querySelectorAll(".pcur-card").forEach(function (b) {
       b.addEventListener("click", function () {
         P.fig = b.dataset.v; save(); lastKey = "";
-        wrap.querySelectorAll(".pcur-card").forEach(function (x) { x.classList.remove("on"); });
-        b.classList.add("on");
+        renderFigGrid();
         sync(); preview();
       });
     });
@@ -414,7 +562,14 @@
       return '<svg width="' + size + '" height="' + size + '" viewBox="0 0 32 32" style="filter:drop-shadow(0 2px 6px rgba(0,0,0,.35))">' +
         body(f, ink, edge) + ringSVG(f, edge, ink) + "</svg>";
     };
-    box.innerHTML = mk(P.fig) + (P.smart ? mk("eraser") + mk("cross") : "");
+    /* Önizleme artık yalnız figürü değil, o figürle ATILMIŞ BİR ÇİZGİYİ de
+       gösterir: imleç çizginin ucunda durur. Kullanıcı seçtiği kalemin
+       tuvalde nasıl duracağını panelden çıkmadan görür. */
+    var iz = '<span class="pcur-iz" style="--iz:' + ink + '">' +
+      '<svg width="96" height="' + Math.max(34, size + 10) + '" viewBox="0 0 96 44" preserveAspectRatio="none">' +
+      '<path d="M4 34 C20 6, 36 40, 52 20 C62 8, 74 14, 88 11" fill="none" stroke="' + ink +
+      '" stroke-width="3.2" stroke-linecap="round" opacity=".95"/></svg></span>';
+    box.innerHTML = (P.fig === "off" ? "" : iz) + mk(P.fig) + (P.smart ? mk("eraser") + mk("cross") : "");
   }
 
   function build() {
@@ -430,10 +585,14 @@
     /* Başlık "Pro İmleç — Kalem Figürü" idi; panelin hiçbir başka bölümü
        kendini "Pro" diye adlandırmıyor. Sade ad hem dürüst hem tutarlı. */
     ekle(sec("İmleç"));
-    ekle(el('<div class="set-row" style="display:block"><div><div class="t">🖊️ İmleç Figürü</div>' +
+    ekle(el('<div class="set-row" style="display:block">' +
+      '<div class="pcur-head"><div><div class="t">🖊️ İmleç Figürü</div>' +
       '<div class="d">Çizerken fare okunun yerine gerçek bir kalem görünür ve mürekkep tam ucundan çıkar. ' +
       'Kapalıyken uygulamanın kendi imleci kullanılır.</div></div>' +
+      '<div class="pcur-chips" id="oCurGrup"></div></div>' +
       '<div class="pcur-grid" id="oCurFig"></div></div>'));
+    aktifGrup = grupBul(P.fig);
+    renderGrupSekme();
     renderFigGrid();
 
     var prev = el('<div class="set-row"><div><div class="t">👁 Canlı Önizleme</div><div class="d">Seçtiğin figür + araca duyarlı imleçler, gerçek boyutta</div></div>' +
@@ -441,7 +600,7 @@
     ekle(prev);
 
     ekle(rowRange("oCurSize", "📏 İmleç Boyutu", sizeLabel(P.size), P.size, 18, 64,
-      function (v, out) { P.size = v; if (out) out.textContent = sizeLabel(v); save(); lastKey = ""; sync(); preview(); }));
+      function (v, out) { P.size = v; if (out) out.innerHTML = sizeLabel(v); save(); lastKey = ""; sync(); preview(); }));
 
     ekle(rowToggle("oCurFollow", "🎨 Kalem Rengini İzle",
       "İmlecin mürekkebi seçili kalem rengine boyanır — hangi renkle çizdiğini imlece bakarak görürsün (fosforluda sarı).",
@@ -461,11 +620,23 @@
 
     preview();
   }
+  /* Boyut etiketi: fabrika değeri ÖNERİLEN rozetiyle işaretlenir, diğerleri
+     ne işe yaradığını söyler. Kullanıcı kaydırağı çevirirken ne seçtiğini
+     sayıdan değil cümleden anlar. */
+  /* Etiket JS'te birleştiği için çeviri katmanı onu metin olarak eşleyemez
+     (dil taramasında tek çevrilmemiş görünür metin buydu). Parçaları
+     sözlükten tek tek çevirip birleştiriyoruz: hem beş dilde doğru çıkıyor
+     hem de sayı/noktalama biçimi tek yerde kalıyor. */
+  /* Etiket JS'te birleşiyordu, bu yüzden çeviri katmanı onu eşleyemiyordu
+     (dil taramasında tek çevrilmemiş görünür metin buydu) ve dil değişince
+     de yenilenmiyordu. Çözüm: sayıyı ve AÇIKLAMAYI ayrı metin düğümlerine
+     koymak. Açıklama tek başına bir sözlük anahtarıdır; katmanın kendi
+     metin tarayıcısı onu her dil değişiminde kendiliğinden çevirir. */
   function sizeLabel(v) {
-    return v <= 22 ? v + " px — küçük ve net (fabrika)"
-      : v <= 34 ? v + " px — normal"
-      : v <= 48 ? v + " px — büyük"
-      : v + " px — devasa (video/sunum için)";
+    var ad = v <= 22 ? "küçük ve net" : v <= 34 ? "normal" : v <= 48 ? "büyük" : "devasa (video/sunum için)";
+    var html = v + " px — <span>" + ad + "</span>";
+    if (v === DEF.size) html += '  ·  <span class="pcur-oner">ÖNERİLEN</span>';
+    return html;
   }
 
   /* Araç değişimini doğrudan yakala — imleç aynı karede güncellensin */

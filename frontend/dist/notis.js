@@ -757,7 +757,7 @@ function drawStroke(c,o){
   const pts=proInkPts(o);if(!pts||!pts.length)return;
   if(o.fx&&o.fx.s){drawSpray(c,o);return}                 // Air Brush özel dalı
   c.save();c.lineCap='round';c.lineJoin='round';c.strokeStyle=o.color;c.globalAlpha*=o.opacity;
-  if(o.tool==='hl'){c.globalCompositeOperation=hlKarisim();c.lineCap='butt'}
+  if(o.tool==='hl'){c.globalCompositeOperation=o.hb||hlKarisim();c.lineCap='butt'}
   const HLPRO=(o.tool==='hl'&&S.proPens&&pts.length>2&&!o.straight);
   if(o.fx&&o.fx.b)c.globalCompositeOperation=o.fx.b;      // çark kalemi blend (Fosforlu: multiply)
   /* Kalem Stüdyosu: pk = basınç etkisi (0.8 = klasik davranış), nib = uç yapısı
@@ -961,9 +961,23 @@ function cizimSirasi(l){
   const L=l.objects; let v=false;
   for(let i=0;i<L.length;i++)if(L[i]&&L[i].hu){v=true;break}
   if(!v)return L;
-  const alt=[],ust=[];
-  for(const o of L)(o&&o.hu?alt:ust).push(o);
-  return alt.concat(ust);
+  /* ÜÇ KATTA SIRALAMA — vurgu YAZININ altına iner, GÖRSELİN değil.
+     "Yazının altında" ilk hâlinde vurguyu katmanın en dibine koyuyordu.
+     El yazısı için doğru; ama bir FOTOĞRAF ya da içe aktarılmış bir görsel
+     de nesne olduğu için vurgu onun da altına iniyordu ve görsel opak
+     olduğundan vurgu tamamen kayboluyordu — "fosforlu fotoğrafların
+     üzerinde çalışmıyor" kusuru buydu (ölçüldü: koyu görsel üstünde piksel
+     hiç değişmiyordu).
+     Doğru sıra fiziksel sırayla aynı: en altta kâğıda yapıştırılan görsel,
+     onun üstünde fosforlu, en üstte mürekkep. */
+  const gorsel=[],vurgu=[],ust=[];
+  for(const o of L){
+    if(!o){ust.push(o);continue}
+    if(o.type==='image')gorsel.push(o);
+    else if(o.hu)vurgu.push(o);
+    else ust.push(o);
+  }
+  return gorsel.concat(vurgu,ust);
 }
 function transformObj(o,fn,sizeK=1){
   o._bb=null;_inkCache.delete(o); // noktalar değişiyor → yumuşatma önbelleği MUTLAKA tazelensin
@@ -1263,6 +1277,10 @@ stage.addEventListener('pointerdown',e=>{
   const rgbKip=(tool==='rgb'&&window.proNeon)?window.proNeon.mode():null;
   live={type:'stroke',tool,color:tool==='hl'?(S.hlColor||'#FFE066'):penColor,size:penSize,
     rgb:rgbKip||undefined,
+    /* Önizleme ile kayıt AYNI karışımı kullanmalı; burada başlangıç
+       noktasının altındaki zemin okunur, kayıtta yol boyunca yeniden
+       değerlendirilir (bkz. hlAltKarisim). */
+    hb:(tool==='hl'?hlAltKarisim({points:[{x:pt.x,y:pt.y}]}):undefined),
     opacity:(tool==='hl'?Math.min(penOp,.6):penOp)*(typeof pkFlowK==='function'?pkFlowK():1)*(curCP&&curCP.flow!=null?curCP.flow:1),
     pk:(typeof pkPressK==='function'?pkPressK():.8),nib:(typeof pkNibK==='function'?pkNibK():1),
     tp:(typeof pkTaperK==='function'?pkTaperK():undefined),
@@ -1616,7 +1634,10 @@ function drawLive(e){
        önbellekli sınır kutusu olduğu için örtüşmeyenleri bedavaya eliyoruz:
        maliyet katmanın büyüklüğüne değil, gerçek örtüşmeye bağlı. */
     for(const ob of L){
-      if(ob.hu)continue;   // alta inen vurgular zaten önizlemenin ALTINDA
+      /* Alta inen vurgular ve GÖRSELLER önizlemenin altındadır: ikisi de
+         yeniden çizilmez. Görsel çizilseydi, üstüne gelen canlı vurguyu
+         örterdi — tam da düzeltilen kusur. */
+      if(ob.hu||ob.type==='image')continue;
       const bb=objBB(ob);
       if(!bb||bb.x1<kx0||bb.x0>kx1||bb.y1<ky0||bb.y0>ky1)continue;
       drawObj(octx,ob);
@@ -1724,6 +1745,9 @@ function commitStroke(){
      çizgide durduğu için ayar sonradan değişse de eski vurgular çizildikleri
      gibi kalır ve dışa aktarıma aynen gider. */
   if(o.tool==='hl'&&S.hlUnder)o.hu=1;
+  /* Karışım kararı BURADA kesinleşir: ana tuvalde bu çizgi henüz yok, yani
+     altındaki gerçek zemin okunabiliyor. */
+  if(o.tool==='hl')o.hb=hlAltKarisim(o);
   layer().objects.push(o);
   dnaRecord(o);redraw();drawOverlay();
 }
@@ -2967,7 +2991,38 @@ function textEditOlc(){
   if(!textEdit||textEdit.style.display!=='block')return;
   textEdit.style.width='0px';   textEdit.style.width=(textEdit.scrollWidth+2)+'px';
   textEdit.style.height='0px';  textEdit.style.height=(textEdit.scrollHeight)+'px';
+  textEditGorunur();
 }
+/* KUTU HER ZAMAN GÖRÜNÜR ALANDA KALIR
+   Kutu içeriğe göre büyüdüğü için, ekranın sağına yakın başlanan bir metin
+   yazdıkça çalışma alanının dışına taşıyordu: yazının devamı ekranda hiç
+   görünmüyordu (ölçüldü: sahnenin 139 px dışına çıkıyordu). Sonsuz tahtada
+   bu özellikle can sıkıcı, çünkü orada "sayfa sonu" diye bir şey yok.
+   Çözüm her metin düzenleyicisinin yaptığı şey: imleci görünür tutmak için
+   görünümü EN AZ miktarda kaydırmak. Kutu alandan genişse sol kenara
+   hizalanır, yani yazının başı kaybolmaz. */
+function textEditGorunur(){
+  try{
+    if(!textEdit||textEdit.style.display!=='block'||!textPos)return;
+    const r=stage.getBoundingClientRect(), ins=viewInset();
+    const q=textEdit.getBoundingClientRect();
+    const pay=14;
+    const sol=r.left+ins.l+pay, sag=r.right-ins.r-pay;
+    const ust=r.top+ins.t+pay, alt=r.bottom-pay;
+    let dx=0,dy=0;
+    if(q.right>sag)dx=sag-q.right;
+    if(q.left+dx<sol)dx=sol-q.left;      // kutu alandan genişse: başı göster
+    if(q.bottom>alt)dy=alt-q.bottom;
+    if(q.top+dy<ust)dy=ust-q.top;
+    if(Math.abs(dx)<0.5&&Math.abs(dy)<0.5)return;
+    view.x+=dx; view.y+=dy;
+    const off=curOff();
+    textEdit.style.left=((textPos.x+off.x)*view.s+view.x)+'px';
+    textEdit.style.top=((textPos.y+off.y)*view.s+view.y-4)+'px';
+    redraw();
+  }catch(_){}
+}
+window.textEditGorunur=textEditGorunur;
 window.textEditOlc=textEditOlc;
 textEdit.addEventListener('input',textEditOlc);
 function commitText(){
@@ -4592,7 +4647,7 @@ function pageToSVG(p){
     d+=' L '+num(pts[pts.length-1].x)+' '+num(pts[pts.length-1].y);
     /* Dışa aktarım ekranla aynı karışımı kullanmalı; koyu tahtada ekranda
        "screen" görünüp SVG'de "multiply" yazılırsa vurgu dosyada kaybolur. */
-    const blend=o.tool==='hl'?' style="mix-blend-mode:'+hlKarisim()+'"':'';
+    const blend=o.tool==='hl'?' style="mix-blend-mode:'+(o.hb||hlKarisim())+'"':'';
     parts.push('<path d="'+d+'" fill="none" stroke="'+(o.color||'#111827')+'" stroke-width="'+
       num(o.size||2)+'" stroke-linecap="round" stroke-linejoin="round" opacity="'+num(op)+'"'+blend+'/>');
   };
@@ -5736,6 +5791,35 @@ function hlKarisim(){
   if(h.length<6)return 'multiply';
   const r=parseInt(h.slice(0,2),16)/255, g=parseInt(h.slice(2,4),16)/255, b=parseInt(h.slice(4,6),16)/255;
   return (0.2126*r+0.7152*g+0.0722*b)<0.45 ? 'screen' : 'multiply';
+}
+/* FOSFORLU KARIŞIMI — TAHTAYA DEĞİL, ALTINDAKİ GERÇEK PİKSELE BAKAR
+   Eskiden karışım yalnız TAHTA rengine göre seçiliyordu. Tahta beyaz olduğu
+   için bir FOTOĞRAFIN ya da taranmış koyu bir PDF sayfasının üstünde de
+   "çarpma" seçiliyordu; çarpma koyu zemini daha da koyulaştırdığı için
+   vurgu sarı görünmüyor, kirli bir leke bırakıyordu (ölçüldü: koyu görsel
+   üstünde 43,58,92 → 43,55,64 — yani sarıya değil koyuya gidiyor).
+   Artık çizginin ALTINDA ne varsa o okunur: ana tuvalden, çizgi eklenmeden
+   önce, yol boyunca birkaç nokta örneklenir. Karar çizginin ÜZERİNDE
+   saklanır (o.hb), yani sonradan sayfa değişse de vurgu çizildiği gibi
+   kalır ve dışa aktarıma aynen gider. */
+function hlAltKarisim(o){
+  try{
+    const P=o&&o.points; if(!P||!P.length)return hlKarisim();
+    const g=cv.getContext('2d',{willReadFrequently:true});
+    const N=Math.min(12,P.length);
+    let top=0,say=0;
+    for(let i=0;i<N;i++){
+      const q=P[Math.floor(i*(P.length-1)/Math.max(1,N-1))];
+      const sx=Math.round((view.x+q.x*view.s)*DPR), sy=Math.round((view.y+q.y*view.s)*DPR);
+      if(sx<0||sy<0||sx>=cv.width||sy>=cv.height)continue;
+      const d=g.getImageData(sx,sy,1,1).data;
+      top+=(0.2126*d[0]+0.7152*d[1]+0.0722*d[2])/255; say++;
+    }
+    if(!say)return hlKarisim();
+    /* Eşik 0.45, tahta kararıyla aynı; böylece beyaz kâğıtta davranış
+       hiç değişmez, yalnız koyu zeminlerde doğru karışıma geçilir. */
+    return (top/say)<0.45 ? 'screen' : 'multiply';
+  }catch(_){ return hlKarisim() }
 }
 function drawBoardStyle(c,x0,y0,x1,y1){
   const st=S.board||'classic';if(st==='classic')return;

@@ -378,6 +378,23 @@ body.pro-cur #cv, body.pro-cur #ovl, body.pro-cur #stage { cursor: var(--pro-cur
    ortalanmış simge ve okunur ad. Figür çizimi sabit yükseklikli bir
    çerçeveye oturur, böylece on figür aynı ızgarada hizalı durur.
    ===================================================================== */
+/* İmleç paneli: başlık satırı + kategori sekmeleri + AKTİF rozeti */
+.pcur-head { display:flex; align-items:flex-start; justify-content:space-between; gap:14px; flex-wrap:wrap }
+.pcur-chips { display:flex; gap:6px; flex:0 0 auto; flex-wrap:wrap }
+.pcur-chip { background:transparent; border:1px solid var(--line,#2C3350); color:var(--mut,#98A2C0);
+  border-radius:999px; padding:5px 12px; font-size:11.5px; font-weight:700; cursor:pointer;
+  transition:border-color .15s ease, color .15s ease, background .15s ease; white-space:nowrap }
+.pcur-chip:hover { color:var(--tx,#E9ECF5); border-color:color-mix(in srgb, var(--acc) 45%, transparent) }
+.pcur-chip.on { color:#1A1203; background:var(--acc,#FFB454); border-color:var(--acc,#FFB454) }
+.pcur-card { position:relative }
+.pcur-card .pc-off { position:absolute; top:7px; right:7px; width:8px; height:8px;
+  border-radius:50%; background:#E2544A; box-shadow:0 0 0 2px color-mix(in srgb,#E2544A 28%,transparent);
+  pointer-events:none }
+.pcur-oner { color:var(--acc,#FFB454); font-weight:800; letter-spacing:.2px }
+.pcur-iz { display:inline-flex; align-items:center; margin-right:2px; opacity:.95 }
+.pcur-card .pc-badge { position:absolute; top:5px; right:5px; font-size:8.5px; font-weight:800;
+  letter-spacing:.3px; color:#1A1203; background:var(--acc,#FFB454); border-radius:999px;
+  padding:2px 6px; line-height:1.25; pointer-events:none }
 .pcur-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
   gap: 7px; margin-top: 12px }
 .pcur-card { display: flex; flex-direction: column; align-items: center; gap: 7px;

@@ -139,23 +139,35 @@
           orig.call(this, c, { ...o, rgb: 0, color: gr });
           return;
         }
+        /* ÇEKİRDEK RENGİ — RGB KALEM HER ZAMAN RGB ÇİZER
+           Bu iki kip çekirdeği kalemin HAM rengiyle çiziyordu. Kullanıcı bir
+           alanı bir renge boyayıp aynı renkle RGB kalem kullandığında çizginin
+           GÖVDESİ kayboluyor, yalnız kenar saçakları kalıyordu: ekranda içi
+           boş bir hayalet iz (ölçüldü: yeşil zeminde merkez farkı 0 kademe,
+           kenarda 109-127). "RGB kalem çizmiyor" şikâyeti buydu.
+           Artık çekirdek de RGB sisteminden geçer: isikli() rengi doygunluk
+           ve parlaklık tabanına çeker, yani kullanıcının seçtiği TON korunur
+           ama çizgi her zeminde ayırt edilir. Diğer kipler (canlı · akış)
+           zaten gökkuşağı degradesi kullandığı için bu sorunu yaşamıyordu. */
         if (kip === 'kromatik') {
           const taban = Math.max(2, o.size || 2);
           const d = Math.max(1.4, taban * 0.5 * (0.45 + P.parlak / 100));
           const kal = taban * 1.1;
+          const cekirdek = isikli(renk);
           c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha *= 0.85 * par;
           c.translate(-d, 0); orig.call(this, c, { ...o, rgb: 0, color: '#00D5FF', size: kal }); c.restore();
           c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha *= 0.85 * par;
           c.translate(d, 0); orig.call(this, c, { ...o, rgb: 0, color: '#FF1E8E', size: kal }); c.restore();
-          c.save(); c.shadowColor = isikli(renk); c.shadowBlur = R * 0.5;
-          orig.call(this, c, { ...o, rgb: 0 });
+          c.save(); c.shadowColor = cekirdek; c.shadowBlur = R * 0.5;
+          orig.call(this, c, { ...o, rgb: 0, color: cekirdek });
           c.restore();
           return;
         }
         if (kip === 'cift') {
-          const dis = acik(isikli(renk), 0.35 + (P.cekirdek / 100) * 0.45);
+          const cekirdek = isikli(renk);
+          const dis = acik(cekirdek, 0.35 + (P.cekirdek / 100) * 0.45);
           orig.call(this, c, { ...o, rgb: 0, color: dis, size: (o.size || 2) * (1.25 + par * 0.5) });
-          orig.call(this, c, { ...o, rgb: 0, color: renk, size: Math.max(0.4, (o.size || 2) * 0.55) });
+          orig.call(this, c, { ...o, rgb: 0, color: cekirdek, size: Math.max(0.4, (o.size || 2) * 0.55) });
           return;
         }
       } catch (_) { /* efekt hiçbir koşulda çizimi engellemez */ }

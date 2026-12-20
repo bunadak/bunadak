@@ -87,6 +87,38 @@
       'Döndürme': ['Rotation', 'Drehung', 'Rotation', 'Rotación'],
       '◯ Tam daire': ['◯ Full circle', '◯ Vollkreis', '◯ Cercle entier', '◯ Círculo completo'],
       '∡ Açı oku': ['∡ Angle readout', '∡ Winkelanzeige', '∡ Lecture d’angle', '∡ Lectura de ángulo'],
+
+      /* ------------------------------------------------ imleç figürleri */
+      'Sanat Kalemleri': ['Art pens', 'Künstlerstifte', 'Crayons d’art', 'Lápices de arte'],
+      'Dokular & Araçlar': ['Textures & tools', 'Texturen & Werkzeuge', 'Textures et outils', 'Texturas y herramientas'],
+      'Sulu Boya': ['Watercolour', 'Aquarell', 'Aquarelle', 'Acuarela'],
+      'Kömür': ['Charcoal', 'Kohle', 'Fusain', 'Carboncillo'],
+      'Pastel': ['Pastel', 'Pastell', 'Pastel', 'Pastel'],
+      'Airbrush': ['Airbrush', 'Airbrush', 'Aérographe', 'Aerógrafo'],
+      'Nokta': ['Dot', 'Punkt', 'Point', 'Punto'],
+      'Nişangâh': ['Crosshair', 'Fadenkreuz', 'Réticule', 'Retícula'],
+      'Tebeşir': ['Chalk', 'Kreide', 'Craie', 'Tiza'],
+      'Stylus': ['Stylus', 'Stylus', 'Stylet', 'Lápiz óptico'],
+      'İnce Uç': ['Fine tip', 'Feine Spitze', 'Pointe fine', 'Punta fina'],
+      'Marker': ['Marker', 'Marker', 'Marqueur', 'Marcador'],
+      'Fırça': ['Brush', 'Pinsel', 'Pinceau', 'Pincel'],
+      'Kurşun Kalem': ['Pencil', 'Bleistift', 'Crayon', 'Lápiz'],
+      'Dolma Kalem': ['Fountain pen', 'Füller', 'Stylo plume', 'Pluma'],
+      'Tükenmez': ['Ballpoint', 'Kugelschreiber', 'Stylo bille', 'Bolígrafo'],
+      'Kapalı': ['Off', 'Aus', 'Désactivé', 'Desactivado'],
+      'ÖNERİLEN': ['RECOMMENDED', 'EMPFOHLEN', 'RECOMMANDÉ', 'RECOMENDADO'],
+      /* Karanlık mod kâğıt tonu — dil taramasında eksik çıktı */
+      'Nötr': ['Neutral', 'Neutral', 'Neutre', 'Neutro'],
+      /* Panel görünürlüğü: komşuları ("Hepsi görünür", "Sol gizli", "İkisi
+         de gizli") çevriliydi, yalnız bu seçenek sözlükte yoktu. */
+      'Üst gizli': ['Top hidden', 'Oben verborgen', 'Haut masqué', 'Superior oculta'],
+      'Serin': ['Cool', 'Kühl', 'Froid', 'Frío'],
+      'küçük ve net': ['small and sharp', 'klein und scharf', 'petit et net', 'pequeño y nítido'],
+      'normal': ['normal', 'normal', 'normal', 'normal'],
+      'büyük': ['large', 'groß', 'grand', 'grande'],
+      'devasa (video/sunum için)': ['huge (for video/presentation)', 'riesig (für Video/Präsentation)',
+        'énorme (vidéo/présentation)', 'enorme (vídeo/presentación)'],
+      '✓ AKTİF': ['✓ ACTIVE', '✓ AKTIV', '✓ ACTIF', '✓ ACTIVO'],
     });
     if (api.reset) api.reset();
   }
