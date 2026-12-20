@@ -422,7 +422,32 @@ function watchDPR(){
   }catch(_){}
 }
 function toDoc(e){const r=stageRect||(stageRect=stage.getBoundingClientRect());return{x:(e.clientX-r.left-view.x)/view.s,y:(e.clientY-r.top-view.y)/view.s}}
-function setZoom(s,cx,cy){if(typeof azCancel==='function')azCancel();viewFitted=false;const r=stage.getBoundingClientRect();cx=cx??r.width/2;cy=cy??r.height/2;s=clamp(s,.1,8);const k=s/view.s;view.x=cx-(cx-view.x)*k;view.y=cy-(cy-view.y)*k;view.s=s;$('#zoomLbl').textContent=Math.round(s*100)+'%';redraw()}
+/* YAKINLAŞTIRMA ÖNCESİ GÖRÜNÜM — "0" geri getirir
+   Kullanıcı bir yeri yakınlaştırıp "0"a bastığında uzaklaşıyor ama BAŞKA bir
+   yere düşüyordu: fit() içeriğin tamamını ortalar, yani yakınlaştırmadan
+   önce baktığın yeri değil. Sonsuz tahtada bu özellikle kaybettirici.
+   Artık yakınlaştırma GEZİSİNİN ilk anındaki görünüm saklanıyor ve "0" önce
+   oraya döndürüyor; ikinci kez basınca eski davranış (tam sığdırma) çalışır.
+   Kaydırma snapshot'ı silmez: yakınlaştırıp gezinsen de dönülecek yer
+   yakınlaştırmaya başladığın yerdir. */
+let zoomOncesi=null;
+function zoomAnSakla(){
+  if(zoomOncesi)return;
+  zoomOncesi={x:view.x,y:view.y,s:view.s};
+}
+function zoomGeriDon(){
+  if(!zoomOncesi)return false;
+  const olcekFark=Math.abs(zoomOncesi.s-view.s)/Math.max(.001,view.s);
+  const konumFark=Math.hypot(zoomOncesi.x-view.x,zoomOncesi.y-view.y);
+  if(olcekFark<.02&&konumFark<8){zoomOncesi=null;return false}   // zaten oradayız
+  view.x=zoomOncesi.x;view.y=zoomOncesi.y;view.s=zoomOncesi.s;
+  zoomOncesi=null;viewFitted=false;
+  $('#zoomLbl').textContent=Math.round(view.s*100)+'%';
+  redraw();
+  return true;
+}
+window.zoomGeriDon=zoomGeriDon;
+function setZoom(s,cx,cy){if(typeof azCancel==='function')azCancel();zoomAnSakla();viewFitted=false;const r=stage.getBoundingClientRect();cx=cx??r.width/2;cy=cy??r.height/2;s=clamp(s,.1,8);const k=s/view.s;view.x=cx-(cx-view.x)*k;view.y=cy-(cy-view.y)*k;view.s=s;$('#zoomLbl').textContent=Math.round(s*100)+'%';redraw()}
 /* Görünüm hâlâ "sığdırılmış" durumda mı? Kullanıcı yakınlaştırıp kaydırınca
    false olur; böylece otomatik yeniden sığdırma kimsenin zoom'unu ezmez. */
 let viewFitted=false;
@@ -480,6 +505,7 @@ function fit(){const p=page(),r=stage.getBoundingClientRect(),fr=fitRect();
     view={x:fr.left,y:fr.top-off.y*s,s};
   }
   viewFitted=true;
+  zoomOncesi=null;        // sığdırma yeni "ev"dir: eski dönüş noktası geçersiz
   $('#zoomLbl').textContent=Math.round(view.s*100)+'%';redraw()}
 /* YATAY ORTALAMA — yakınlaştırmaya DOKUNMADAN.
    Çekmece açılıp kapanınca kullanılabilir genişlik değişir. Burada fit()
@@ -900,6 +926,45 @@ function textOlc(o){
   let w=0; for(const ln of String(o.text||'').split('\n'))w=Math.max(w,_olcC.measureText(ln).width);
   return w;
 }
+/* METİN GENİŞLİK SINIRI — ekran koordinatında kullanılabilir alan.
+   Düzenleyici ve kayıt AYNI sınırı kullanır, böylece ikisi aynı yerden
+   bölünür. Pay, kutunun kenara yapışmaması içindir. */
+function metinEnSinir(){
+  try{
+    const r=stage.getBoundingClientRect(), ins=viewInset();
+    return Math.max(120, Math.round(r.width-ins.l-ins.r-36));
+  }catch(_){ return 900 }
+}
+/* Metni belge biriminde verilen genişliğe göre böler. Önce kullanıcının
+   kendi Enter'ları korunur; her paragraf ayrı sarılır. Kelime sığmıyorsa
+   (tek uzun dizge) harf harf bölünür, yani hiçbir şey dışarı taşmaz. */
+function metinSar(metin,o,enBelge){
+  if(!_olcC)_olcC=document.createElement('canvas').getContext('2d');
+  _olcC.font=textFontCSS(o.size,1,o.font);
+  const olc=t=>_olcC.measureText(t).width;
+  const cik=[];
+  for(const par of String(metin||'').split('\n')){
+    if(olc(par)<=enBelge){cik.push(par);continue}
+    let satir='';
+    const parcalar=par.split(/(\s+)/);
+    for(const p of parcalar){
+      if(!p)continue;
+      if(olc(satir+p)<=enBelge){satir+=p;continue}
+      if(satir.trim()){cik.push(satir.replace(/\s+$/,''));satir=''}
+      if(olc(p)<=enBelge){satir=p.replace(/^\s+/,'');continue}
+      /* tek kelime bile sığmıyor: harf harf */
+      let k='';
+      for(const ch of p){
+        if(olc(k+ch)<=enBelge){k+=ch;continue}
+        if(k)cik.push(k);
+        k=ch;
+      }
+      satir=k;
+    }
+    cik.push(satir.replace(/\s+$/,''));
+  }
+  return cik.join('\n');
+}
 function textYaz(c,o){
   c.font=textFontCSS(o.size,1,o.font);c.textBaseline='top';
   const hiz=o.align||'left';
@@ -1294,6 +1359,7 @@ stage.addEventListener('pointermove',e=>{
   const info=pointers.get(e.pointerId);if(info){info.x=e.clientX;info.y=e.clientY}
   if(pinch&&pointers.size===2){const[a,b]=[...pointers.values()];const d=Math.hypot(a.x-b.x,a.y-b.y);
     const ns=clamp(pinch.s*d/pinch.d,.1,8);const cx=(a.x+b.x)/2,cy=(a.y+b.y)/2;const k=ns/pinch.s;const r=stageRect||(stageRect=stage.getBoundingClientRect());
+    zoomAnSakla();
     view.s=ns;
     view.x=(pinch.cx-r.left)-((pinch.cx-r.left)-pinch.vx)*k+(cx-pinch.cx);
     view.y=(pinch.cy-r.top)-((pinch.cy-r.top)-pinch.vy)*k+(cy-pinch.cy);
@@ -2961,8 +3027,21 @@ function openTextEditor(pt,obj){
      Artık kaydırma kapalı (wrap=off): satır yalnız Enter ile iner, kutu
      yazdıkça hem ene hem boya içeriğine göre büyür ve metni sarmalar.
      Böylece ekranda gördüğün ile sayfaya düşen birebir aynı. */
-  textEdit.wrap='off';
-  textEdit.style.maxWidth='none';textEdit.style.resize='none';
+  /* v4.10.1 — SINIRSIZ TEK SATIR OLMAZ
+     wrap=off ile satır sonsuza kadar uzuyordu. Kutuyu görünür tutmak için
+     görünümü kaydırmak da çözüm değilmiş: uzun bir satırda ekran yazıyla
+     birlikte kayıyor, yazının BAŞI görünmez oluyordu — kullanıcının
+     bildirdiği "kayar ekranda olmuyor" durumu buydu.
+     Doğru sınır dar bir kutu (eski 60ch) değil, ÇALIŞMA ALANININ KENDİSİ:
+     metin ekranın kenarına gelince alt satıra geçer. Enter'la istediğin
+     yerde satır inmeye devam eder; tek değişen, ekran dışına taşmaması.
+     Kayda giren metin de aynı noktalardan bölünür (bkz. metinSar), yani
+     gördüğünle kaydedilen birebir aynı kalır. */
+  textEdit.wrap='soft';
+  textEdit.style.whiteSpace='pre-wrap';
+  textEdit.style.overflowWrap='anywhere';
+  textEdit.style.maxWidth=metinEnSinir()+'px';
+  textEdit.style.resize='none';
   textEdit.style.minWidth=Math.max(14,size*view.s*.75)+'px';
   textEdit.style.width='auto';textEdit.style.height=(size*view.s*1.6)+'px';
   setTimeout(()=>textEditOlc(),0);
@@ -2989,7 +3068,18 @@ window.syncTextEditPos=syncTextEditPos;
    tuş vuruşunda scrollWidth'e çekilerek metin hep görünür tutulur. */
 function textEditOlc(){
   if(!textEdit||textEdit.style.display!=='block')return;
-  textEdit.style.width='0px';   textEdit.style.width=(textEdit.scrollWidth+2)+'px';
+  /* GENİŞLİK TUVALLE ÖLÇÜLÜR, DOM'LA DEĞİL.
+     Önce 'width=0' verip scrollWidth okumak sarma AÇIKKEN işe yaramıyor:
+     sıfır genişlikte tarayıcı her kelimeyi (hatta her harfi) alt satıra
+     atıyor ve scrollWidth tek harfin genişliği çıkıyordu — kutu bir harf
+     enine iniyordu. Metnin doğal genişliğini, çizimde kullanılan aynı
+     yazı tipiyle tuvalden ölçüyoruz; kutu bunun ile çalışma alanı sınırı
+     arasında, hangisi küçükse ona oturur. */
+  const sinir=metinEnSinir();
+  const size=editingObj?editingObj.size:DEF.text;
+  const font=editingObj?editingObj.font:textFont;
+  const dogal=textOlc({text:(textEdit.value||' '),size:size,font:font})*view.s;
+  textEdit.style.width=Math.max(14,Math.min(sinir,Math.ceil(dogal)+8))+'px';
   textEdit.style.height='0px';  textEdit.style.height=(textEdit.scrollHeight)+'px';
   textEditGorunur();
 }
@@ -3012,8 +3102,11 @@ function textEditGorunur(){
     let dx=0,dy=0;
     if(q.right>sag)dx=sag-q.right;
     if(q.left+dx<sol)dx=sol-q.left;      // kutu alandan genişse: başı göster
+    /* Kutu alandan UZUNSA üst ve alt aynı anda sağlanamaz. Öncelik ALT
+       kenarda: imleç orada, yani yazdığın yer görünür kalmalı. Kutu sığıyorsa
+       üst kenar da içeri çekilir. */
     if(q.bottom>alt)dy=alt-q.bottom;
-    if(q.top+dy<ust)dy=ust-q.top;
+    if(q.height<=(alt-ust)&&q.top+dy<ust)dy=ust-q.top;
     if(Math.abs(dx)<0.5&&Math.abs(dy)<0.5)return;
     view.x+=dx; view.y+=dy;
     const off=curOff();
@@ -3028,8 +3121,15 @@ textEdit.addEventListener('input',textEditOlc);
 function commitText(){
   if(textEdit.style.display==='none'||textEdit.style.display==='')return;
   const val=textEdit.value.trim();textEdit.style.display='none';
-  if(editingObj){snapshotDeep();if(val){editingObj.text=textEdit.value;editingObj._bb=null}else{for(const l of page().layers)l.objects=l.objects.filter(o=>o!==editingObj)}editingObj=null}
-  else if(val){snapshot();layer().objects.push({type:'text',x:textPos.x,y:textPos.y,text:textEdit.value,
+  /* Kayda giren metin, düzenleyicide göründüğü yerlerden bölünür: sınır
+     ekran biriminde hesaplanıp belge birimine çevrilir (görünüm ölçeği).
+     Böylece ekranda gördüğün satır düzeni sayfaya aynen düşer ve metin
+     hiçbir zaman çalışma alanının dışına taşmaz. */
+  const _enB=metinEnSinir()/Math.max(.05,view.s);
+  const _sar=t=>metinSar(t,{size:(editingObj?editingObj.size:DEF.text),
+    font:(editingObj?editingObj.font:textFont)},_enB);
+  if(editingObj){snapshotDeep();if(val){editingObj.text=_sar(textEdit.value);editingObj._bb=null}else{for(const l of page().layers)l.objects=l.objects.filter(o=>o!==editingObj)}editingObj=null}
+  else if(val){snapshot();layer().objects.push({type:'text',x:textPos.x,y:textPos.y,text:_sar(textEdit.value),
     size:DEF.text,color:penColor,opacity:penOp,font:textFont,align:textAlign})}
   if(val)memStore(val);memHide();
   redraw();
@@ -4723,6 +4823,8 @@ function fitSmart(){
   try{
     if(window.proSlideActive&&window.proSlideActive()&&window.proSlideFit){window.proSlideFit();return}
   }catch(e){}
+  /* Önce yakınlaştırma öncesi görünüme dön; zaten oradaysak tam sığdır. */
+  if(zoomGeriDon())return;
   fit();
 }
 /* 🔄 Boş tahta ↔ son çalışma geçişi (tek tuş, gidiş-dönüş).
