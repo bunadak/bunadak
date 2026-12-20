@@ -140,7 +140,14 @@ const S={smooth:.45,stab:.22,pressure:true,predict:false,shapeFix:false,snapHl:t
      Uç tipi ve karışım kipi artık birer DENETİM DEĞİL: karışım tahtanın
      parlaklığından kendiliğinden seçilir (bkz. hlKarisim), uç ise
      fosforlunun doğal kesik ucudur — kullanıcıya ayar diye sorulmaz. */
-  hlColor:'#FFE066',hlUnder:true,
+  /* hlUnder VARSAYILAN KAPALI (v4.10.2).
+     v4.9.0'da açık olarak gelmişti; bedeli ağır oldu: vurgu her yerde
+     yazının altına indiği için sıralama beklenmedik yerlerde değişti,
+     fotoğrafların altında kaldı ve kullanıcı "kalemler bozuldu" dedi.
+     Fosforlu kalemin DOĞAL davranışı gerçek bir marker gibi ÜSTTE
+     kalmaktır; alta inmesi bir tercih olmalı, varsayılan değil.
+     Özellik duruyor, üst çubuktaki anahtardan açılıyor. */
+  hlColor:'#FFE066',hlUnder:false,
   spotFeather:26,spotShape:'daire',spotTint:'gece',
   protR:160,protRot:0,protFull:false,protRead:true,protOp:90,
   applyDefaults:true,wheelPage:true,
@@ -1026,23 +1033,28 @@ function cizimSirasi(l){
   const L=l.objects; let v=false;
   for(let i=0;i<L.length;i++)if(L[i]&&L[i].hu){v=true;break}
   if(!v)return L;
-  /* ÜÇ KATTA SIRALAMA — vurgu YAZININ altına iner, GÖRSELİN değil.
-     "Yazının altında" ilk hâlinde vurguyu katmanın en dibine koyuyordu.
-     El yazısı için doğru; ama bir FOTOĞRAF ya da içe aktarılmış bir görsel
-     de nesne olduğu için vurgu onun da altına iniyordu ve görsel opak
-     olduğundan vurgu tamamen kayboluyordu — "fosforlu fotoğrafların
-     üzerinde çalışmıyor" kusuru buydu (ölçüldü: koyu görsel üstünde piksel
-     hiç değişmiyordu).
-     Doğru sıra fiziksel sırayla aynı: en altta kâğıda yapıştırılan görsel,
-     onun üstünde fosforlu, en üstte mürekkep. */
-  const gorsel=[],vurgu=[],ust=[];
+  /* SIRA — OLUŞTURMA SIRASI KORUNUR, YALNIZ VURGU GERİ ÇEKİLİR
+     İlk denememde bütün görselleri listenin en dibine almıştım. Bu, vurgunun
+     fotoğrafın altında kalma kusurunu çözüyordu ama DAHA BÜYÜK bir kusur
+     doğurdu: sonradan eklenen bir fotoğraf da dibe iniyor, yani eski çizimin
+     ÜSTÜNÜ örtmek yerine ALTINA giriyordu. Kullanıcının bildirdiği durum
+     tam olarak buydu.
+     Doğru kural, oluşturma sırasını bozmadan yalnız işaretli vurguyu geri
+     çekmek: vurgu, KENDİSİNDEN ÖNCEKİ SON GÖRSELİN hemen üstüne iner.
+     Böylece
+       görsel → mürekkep → vurgu   olur  görsel → vurgu → mürekkep   (vurgu yazının altında)
+       mürekkep → vurgu → görsel   olur  vurgu → mürekkep → görsel   (yeni görsel hepsini örter)
+     yani hem vurgu yazının altına iner hem de sonradan eklenen her şey
+     kendinden öncekilerin üstünde kalır. */
+  const out=[];
+  let sonGorsel=-1;                 // out içinde en son görselin yeri
   for(const o of L){
-    if(!o){ust.push(o);continue}
-    if(o.type==='image')gorsel.push(o);
-    else if(o.hu)vurgu.push(o);
-    else ust.push(o);
+    if(!o){out.push(o);continue}
+    if(o.type==='image'){out.push(o);sonGorsel=out.length-1;continue}
+    if(o.hu){out.splice(sonGorsel+1,0,o);sonGorsel++;continue}
+    out.push(o);
   }
-  return gorsel.concat(vurgu,ust);
+  return out;
 }
 function transformObj(o,fn,sizeK=1){
   o._bb=null;_inkCache.delete(o); // noktalar değişiyor → yumuşatma önbelleği MUTLAKA tazelensin
@@ -1688,7 +1700,13 @@ function drawLive(e){
      kalanla birebir aynı. Maliyeti vurgunun kendi sınır kutusuyla
      sınırlandırdım, yani katman kalabalıklaşsa da kare başına iş sabit. */
   if(live.tool==='hl'&&S.hlUnder&&live.points&&live.points.length>1){
-    const L=layer().objects, pts2=onizleme.points||live.points;
+    const L0=layer().objects, pts2=onizleme.points||live.points;
+    /* Canlı vurgu, kalem kalkınca SON GÖRSELİN üstüne iner; dolayısıyla
+       önizlemenin üstünde kalacak olanlar yalnız o görselden SONRAKİ
+       mürekkep ve metindir. Daha eskisini yeniden çizmek yanlış olurdu. */
+    let _bas=0;
+    for(let i=L0.length-1;i>=0;i--)if(L0[i]&&L0[i].type==='image'){_bas=i+1;break}
+    const L=L0.slice(_bas);
     let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
     for(const q of pts2){if(q.x<x0)x0=q.x;if(q.x>x1)x1=q.x;if(q.y<y0)y0=q.y;if(q.y>y1)y1=q.y}
     const pay=Math.max(4,live.size*1.2);
@@ -5907,7 +5925,11 @@ function hlKarisim(){
 function hlAltKarisim(o){
   try{
     const P=o&&o.points; if(!P||!P.length)return hlKarisim();
-    const g=cv.getContext('2d',{willReadFrequently:true});
+    /* Ana tuvalin MEVCUT bağlamı kullanılır. Aynı tuvalde ikinci kez farklı
+       seçeneklerle getContext çağırmak (willReadFrequently) bazı tarayıcı
+       sürümlerinde tuvali yazılım kipine düşürebilir; ölçümde yavaşlama
+       çıkmadı ama riski taşımanın bir gerekçesi yok. */
+    const g=ctx;
     const N=Math.min(12,P.length);
     let top=0,say=0;
     for(let i=0;i<N;i++){
@@ -6040,7 +6062,7 @@ function saveOpts(){try{lsSet('notis_opts',JSON.stringify({
   ERT:{...eraserTypes},                        // silgi neyi siler
   STICK:importedStickers.slice(0,40),          // içe aktarılan çıkartmalar
   LEFT:!!S.leftHanded,                         // solak düzeni
-  KEYS:{...KEYMAP},keysV:3,                    // klavye kısayolları (keysV: geçiş damgası)
+  KEYS:{...KEYMAP},keysV:3,hlV:2,                    // klavye kısayolları (keysV: geçiş damgası)
   theme:document.documentElement.dataset.theme||'',
   CP:CPENS.map(p=>({width:p.width,op:p.op,pressure:p.pressure,velocity:p.velocity,
     streamline:p.streamline,smoothing:p.smoothing,stab:p.stab,predict:p.predict,taperS:p.taperS,taperE:p.taperE}))}))}catch{}}
@@ -6067,6 +6089,10 @@ function loadOpts(){try{const o=JSON.parse(localStorage.getItem('notis_opts')||'
      bir kullanıcı eski tuşlarıyla kalırdı, yani değişikliği hiç görmezdi.
      Burada SADECE hâlâ eski VARSAYILANDA duran girdiler yeni varsayılana
      taşınır. Kullanıcı o tuşu kendisi değiştirdiyse tercihi korunur. */
+  /* Kayıtlı ayarı olan kullanıcıda hlUnder true kalmıştı (eski varsayılan);
+     tek seferlik olarak yeni varsayılana alınır. Sonradan kendisi açarsa
+     tercihi kalıcı olur. */
+  if(o.hlV!==2){ S.hlUnder=false }
   if(o.keysV!==3){
     const ESKI={hl:'h',shapes:'g',randColor:'r'};
     for(const a in ESKI){
