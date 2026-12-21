@@ -783,7 +783,7 @@ function drawStroke(c,o){
   const pts=proInkPts(o);if(!pts||!pts.length)return;
   if(o.fx&&o.fx.s){drawSpray(c,o);return}                 // Air Brush özel dalı
   c.save();c.lineCap='round';c.lineJoin='round';c.strokeStyle=o.color;c.globalAlpha*=o.opacity;
-  if(o.tool==='hl'){c.globalCompositeOperation=hlKarisim();c.lineCap='butt'}
+  if(o.tool==='hl'){c.globalCompositeOperation=(o.hb||hlKarisim());c.lineCap='butt'}
   const HLPRO=(o.tool==='hl'&&S.proPens&&pts.length>2&&!o.straight);
   if(o.fx&&o.fx.b)c.globalCompositeOperation=o.fx.b;      // çark kalemi blend (Fosforlu: multiply)
   /* Kalem Stüdyosu: pk = basınç etkisi (0.8 = klasik davranış), nib = uç yapısı
@@ -1026,9 +1026,25 @@ function cizimSirasi(l){
   const L=l.objects; let v=false;
   for(let i=0;i<L.length;i++)if(L[i]&&L[i].hu){v=true;break}
   if(!v)return L;
-  const alt=[],ust=[];
-  for(const o of L)(o&&o.hu?alt:ust).push(o);
-  return alt.concat(ust);
+  /* İşaretli vurgu EL YAZISININ altına iner — ama GÖRSELİN altına İNMEZ.
+     Görsel donuktur; altına inen vurgu tamamen görünmez olur, kullanıcı da
+     fotoğrafın üzerinde fosforluyu hiç kullanamaz. Bu yüzden katman
+     görsellerle bölümlere ayrılır: her bölümde önce o bölümü açan görsel,
+     sonra vurgular, en üstte el yazısı. Görsellerin kendi sırası HİÇ
+     değişmez — sonradan eklenen fotoğraf eski çizimin üstünü örtmeye
+     devam eder. Tek geçiş, O(n). */
+  const out=[]; let vur=[], mur=[];
+  const bosalt=()=>{
+    for(let i=0;i<vur.length;i++)out.push(vur[i]);
+    for(let i=0;i<mur.length;i++)out.push(mur[i]);
+    vur.length=0; mur.length=0;
+  };
+  for(const o of L){
+    if(o&&o.type==='image'){ bosalt(); out.push(o); continue }
+    (o&&o.hu?vur:mur).push(o);
+  }
+  bosalt();
+  return out;
 }
 function transformObj(o,fn,sizeK=1){
   o._bb=null;_inkCache.delete(o); // noktalar değişiyor → yumuşatma önbelleği MUTLAKA tazelensin
@@ -1327,6 +1343,10 @@ stage.addEventListener('pointerdown',e=>{
      çizildikleri hâlde kalır ve dosyaya da öyle kaydedilir. */
   const rgbKip=(tool==='rgb'&&window.proNeon)?window.proNeon.mode():null;
   live={type:'stroke',tool,color:tool==='hl'?(S.hlColor||'#FFE066'):penColor,size:penSize,
+    /* Fosforluda alttaki zemine göre karışım: karar BURADA, çizgi başına bir
+       kez verilir ve nesnede taşınır. commitStroke aynı nesneyi kaydettiği
+       için önizleme ile kayıt birebir aynı kalır. */
+    hb:(tool==='hl'?hlAltKarisim(e,penSize):undefined),
     rgb:rgbKip||undefined,
     opacity:(tool==='hl'?Math.min(penOp,.6):penOp)*(typeof pkFlowK==='function'?pkFlowK():1)*(curCP&&curCP.flow!=null?curCP.flow:1),
     pk:(typeof pkPressK==='function'?pkPressK():.8),nib:(typeof pkNibK==='function'?pkNibK():1),
@@ -1670,7 +1690,15 @@ function drawLive(e){
      kalanla birebir aynı. Maliyeti vurgunun kendi sınır kutusuyla
      sınırlandırdım, yani katman kalabalıklaşsa da kare başına iş sabit. */
   if(live.tool==='hl'&&S.hlUnder&&live.points&&live.points.length>1){
-    const L=layer().objects, pts2=onizleme.points||live.points;
+    const L0=layer().objects, pts2=onizleme.points||live.points;
+    /* Canlı vurgu, kayda girince SON GÖRSELİN hemen üstüne oturur; bu yüzden
+       önizlemenin üstüne yalnız o görselden SONRAKİ el yazısı yeniden çizilir.
+       Son görselin kendisi ve ondan öncesi zaten vurgunun ALTINDA kalır —
+       onları yeniden çizmek fotoğrafı vurgunun üstüne basar ve önizleme
+       kayda uymaz (çizerken kaybolan, bırakınca beliren vurgu). */
+    let _bas=0;
+    for(let i=L0.length-1;i>=0;i--)if(L0[i]&&L0[i].type==='image'){_bas=i+1;break}
+    const L=_bas?L0.slice(_bas):L0;
     let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
     for(const q of pts2){if(q.x<x0)x0=q.x;if(q.x>x1)x1=q.x;if(q.y<y0)y0=q.y;if(q.y>y1)y1=q.y}
     const pay=Math.max(4,live.size*1.2);
@@ -4723,7 +4751,7 @@ function pageToSVG(p){
     d+=' L '+num(pts[pts.length-1].x)+' '+num(pts[pts.length-1].y);
     /* Dışa aktarım ekranla aynı karışımı kullanmalı; koyu tahtada ekranda
        "screen" görünüp SVG'de "multiply" yazılırsa vurgu dosyada kaybolur. */
-    const blend=o.tool==='hl'?' style="mix-blend-mode:'+hlKarisim()+'"':'';
+    const blend=o.tool==='hl'?' style="mix-blend-mode:'+(o.hb||hlKarisim())+'"':'';
     parts.push('<path d="'+d+'" fill="none" stroke="'+(o.color||'#111827')+'" stroke-width="'+
       num(o.size||2)+'" stroke-linecap="round" stroke-linejoin="round" opacity="'+num(op)+'"'+blend+'/>');
   };
@@ -5869,6 +5897,63 @@ function hlKarisim(){
   if(h.length<6)return 'multiply';
   const r=parseInt(h.slice(0,2),16)/255, g=parseInt(h.slice(2,4),16)/255, b=parseInt(h.slice(4,6),16)/255;
   return (0.2126*r+0.7152*g+0.0722*b)<0.45 ? 'screen' : 'multiply';
+}
+/* ALTTAKİ ZEMİNE GÖRE KARIŞIM — fotoğrafın üzerinde de doğru vurgu.
+   hlKarisim yalnız TAHTA rengine bakar. Kâğıt üstünde bu doğrudur, ama
+   yüklenen bir fotoğrafın üzerinde yanlıştır: koyu bir fotoğrafın üstünde
+   çarpma vurguyu kirli bir karartmaya çevirir (ölçüldü: 43,58,92 →
+   43,54,59 — yani daha da koyu). Bu yüzden karar, çizginin ALTINDAKİ
+   gerçek piksellerden verilir.
+
+   ÜÇ TASARIM KARARI:
+   1) Okuma çizgi BAŞLARKEN bir kez yapılır, çizim döngüsünde değil. Kalem
+      kalitesi ve kare süresi kullanıcının birinci önceliği; mürekkep
+      hattına tek bir ek iş bile girmez.
+   2) Tek getImageData çağrısı, uç boyutunda küçük bir kutu (en çok 65×65).
+      Tek tek piksel okumak 9 ayrı GPU→CPU aktarımı demekti.
+   3) HİSTEREZİS: tahtanın kendi kararı esas alınır, piksel kanıtı ancak
+      AÇIKÇA tersini söylüyorsa karar değişir (açık tahtada <0.35, koyu
+      tahtada >0.55). Böylece beyaz kâğıt üstündeki kalın el yazısı kararı
+      yanlışlıkla çeviremez; gerçekten koyu bir fotoğraf ise çevirir.
+      Ölçülen değerler: koyu lacivert fotoğraf 0.225, açık fotoğraf 0.949,
+      beyaz kâğıt + mürekkep ≈0.9 — eşiklerin iki yanında da bol pay var.
+
+   Karar çizginin üzerinde 'hb' olarak saklanır. Önizleme ile kayıt AYNI
+   nesneyi paylaştığı için çizerken görülen ile kaydedilen birebir aynıdır;
+   PNG/PDF/SVG dışa aktarımı da aynı kararı kullanır. Eski çizgilerde 'hb'
+   yoktur, onlar hlKarisim'e düşer — yani görünümleri hiç değişmez. */
+function hlAltKarisim(e,size){
+  const tahta=hlKarisim();
+  try{
+    if(!e||typeof cv==='undefined'||!cv.width)return tahta;
+    /* EKRAN konumu doğrudan olaydan okunur, view üzerinden HESAPLANMAZ.
+       Çizgi noktaları SAYFA-YEREL koordinattadır: çok sayfalı bir belgede —
+       yani içe aktarılmış her PDF'te — ikinci sayfanın y=0'ı belgenin
+       y=0'ı değildir. view ile yapılan dönüşüm o yüzden yanlış yere düşüyordu;
+       ölçüldü: 2. sayfada okuma kanvasın 2883 piksel DIŞINA taşıyor, karar
+       sessizce tahtaya geri dönüyordu (koyu PDF sayfasında vurgu yine
+       karartıyordu). Olayın kendi konumu sayfa ofsetini, yakınlaştırmayı ve
+       aygıt piksel oranını zaten taşır. */
+    const rc=cv.getBoundingClientRect();
+    if(!rc.width||!rc.height)return tahta;
+    const kx=cv.width/rc.width, ky=cv.height/rc.height;
+    if(!isFinite(kx)||!isFinite(ky))return tahta;
+    const cx=Math.round((e.clientX-rc.left)*kx), cy=Math.round((e.clientY-rc.top)*ky);
+    const r=Math.max(3,Math.min(32,Math.round((size||12)*.5*(view.s||1)*kx)));
+    const x0=Math.max(0,cx-r), y0=Math.max(0,cy-r);
+    const x1=Math.min(cv.width,cx+r+1), y1=Math.min(cv.height,cy+r+1);
+    if(x1<=x0||y1<=y0)return tahta;
+    const d=cv.getContext('2d').getImageData(x0,y0,x1-x0,y1-y0).data;
+    let top=0,say=0;
+    for(let i=0;i<d.length;i+=4){
+      if(d[i+3]===0)continue;
+      top+=(0.2126*d[i]+0.7152*d[i+1]+0.0722*d[i+2])/255; say++;
+    }
+    if(!say)return tahta;
+    const L=top/say;
+    if(tahta==='multiply')return L<0.35?'screen':'multiply';
+    return L>0.55?'multiply':'screen';
+  }catch(_){ return tahta }
 }
 function drawBoardStyle(c,x0,y0,x1,y1){
   const st=S.board||'classic';if(st==='classic')return;
