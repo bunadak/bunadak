@@ -140,14 +140,7 @@ const S={smooth:.45,stab:.22,pressure:true,predict:false,shapeFix:false,snapHl:t
      Uç tipi ve karışım kipi artık birer DENETİM DEĞİL: karışım tahtanın
      parlaklığından kendiliğinden seçilir (bkz. hlKarisim), uç ise
      fosforlunun doğal kesik ucudur — kullanıcıya ayar diye sorulmaz. */
-  /* hlUnder VARSAYILAN KAPALI (v4.10.2).
-     v4.9.0'da açık olarak gelmişti; bedeli ağır oldu: vurgu her yerde
-     yazının altına indiği için sıralama beklenmedik yerlerde değişti,
-     fotoğrafların altında kaldı ve kullanıcı "kalemler bozuldu" dedi.
-     Fosforlu kalemin DOĞAL davranışı gerçek bir marker gibi ÜSTTE
-     kalmaktır; alta inmesi bir tercih olmalı, varsayılan değil.
-     Özellik duruyor, üst çubuktaki anahtardan açılıyor. */
-  hlColor:'#FFE066',hlUnder:false,
+  hlColor:'#FFE066',hlUnder:true,
   spotFeather:26,spotShape:'daire',spotTint:'gece',
   protR:160,protRot:0,protFull:false,protRead:true,protOp:90,
   applyDefaults:true,wheelPage:true,
@@ -790,7 +783,7 @@ function drawStroke(c,o){
   const pts=proInkPts(o);if(!pts||!pts.length)return;
   if(o.fx&&o.fx.s){drawSpray(c,o);return}                 // Air Brush özel dalı
   c.save();c.lineCap='round';c.lineJoin='round';c.strokeStyle=o.color;c.globalAlpha*=o.opacity;
-  if(o.tool==='hl'){c.globalCompositeOperation=o.hb||hlKarisim();c.lineCap='butt'}
+  if(o.tool==='hl'){c.globalCompositeOperation=hlKarisim();c.lineCap='butt'}
   const HLPRO=(o.tool==='hl'&&S.proPens&&pts.length>2&&!o.straight);
   if(o.fx&&o.fx.b)c.globalCompositeOperation=o.fx.b;      // çark kalemi blend (Fosforlu: multiply)
   /* Kalem Stüdyosu: pk = basınç etkisi (0.8 = klasik davranış), nib = uç yapısı
@@ -1033,28 +1026,9 @@ function cizimSirasi(l){
   const L=l.objects; let v=false;
   for(let i=0;i<L.length;i++)if(L[i]&&L[i].hu){v=true;break}
   if(!v)return L;
-  /* SIRA — OLUŞTURMA SIRASI KORUNUR, YALNIZ VURGU GERİ ÇEKİLİR
-     İlk denememde bütün görselleri listenin en dibine almıştım. Bu, vurgunun
-     fotoğrafın altında kalma kusurunu çözüyordu ama DAHA BÜYÜK bir kusur
-     doğurdu: sonradan eklenen bir fotoğraf da dibe iniyor, yani eski çizimin
-     ÜSTÜNÜ örtmek yerine ALTINA giriyordu. Kullanıcının bildirdiği durum
-     tam olarak buydu.
-     Doğru kural, oluşturma sırasını bozmadan yalnız işaretli vurguyu geri
-     çekmek: vurgu, KENDİSİNDEN ÖNCEKİ SON GÖRSELİN hemen üstüne iner.
-     Böylece
-       görsel → mürekkep → vurgu   olur  görsel → vurgu → mürekkep   (vurgu yazının altında)
-       mürekkep → vurgu → görsel   olur  vurgu → mürekkep → görsel   (yeni görsel hepsini örter)
-     yani hem vurgu yazının altına iner hem de sonradan eklenen her şey
-     kendinden öncekilerin üstünde kalır. */
-  const out=[];
-  let sonGorsel=-1;                 // out içinde en son görselin yeri
-  for(const o of L){
-    if(!o){out.push(o);continue}
-    if(o.type==='image'){out.push(o);sonGorsel=out.length-1;continue}
-    if(o.hu){out.splice(sonGorsel+1,0,o);sonGorsel++;continue}
-    out.push(o);
-  }
-  return out;
+  const alt=[],ust=[];
+  for(const o of L)(o&&o.hu?alt:ust).push(o);
+  return alt.concat(ust);
 }
 function transformObj(o,fn,sizeK=1){
   o._bb=null;_inkCache.delete(o); // noktalar değişiyor → yumuşatma önbelleği MUTLAKA tazelensin
@@ -1354,10 +1328,6 @@ stage.addEventListener('pointerdown',e=>{
   const rgbKip=(tool==='rgb'&&window.proNeon)?window.proNeon.mode():null;
   live={type:'stroke',tool,color:tool==='hl'?(S.hlColor||'#FFE066'):penColor,size:penSize,
     rgb:rgbKip||undefined,
-    /* Önizleme ile kayıt AYNI karışımı kullanmalı; burada başlangıç
-       noktasının altındaki zemin okunur, kayıtta yol boyunca yeniden
-       değerlendirilir (bkz. hlAltKarisim). */
-    hb:(tool==='hl'?hlAltKarisim({points:[{x:pt.x,y:pt.y}]}):undefined),
     opacity:(tool==='hl'?Math.min(penOp,.6):penOp)*(typeof pkFlowK==='function'?pkFlowK():1)*(curCP&&curCP.flow!=null?curCP.flow:1),
     pk:(typeof pkPressK==='function'?pkPressK():.8),nib:(typeof pkNibK==='function'?pkNibK():1),
     tp:(typeof pkTaperK==='function'?pkTaperK():undefined),
@@ -1700,13 +1670,7 @@ function drawLive(e){
      kalanla birebir aynı. Maliyeti vurgunun kendi sınır kutusuyla
      sınırlandırdım, yani katman kalabalıklaşsa da kare başına iş sabit. */
   if(live.tool==='hl'&&S.hlUnder&&live.points&&live.points.length>1){
-    const L0=layer().objects, pts2=onizleme.points||live.points;
-    /* Canlı vurgu, kalem kalkınca SON GÖRSELİN üstüne iner; dolayısıyla
-       önizlemenin üstünde kalacak olanlar yalnız o görselden SONRAKİ
-       mürekkep ve metindir. Daha eskisini yeniden çizmek yanlış olurdu. */
-    let _bas=0;
-    for(let i=L0.length-1;i>=0;i--)if(L0[i]&&L0[i].type==='image'){_bas=i+1;break}
-    const L=L0.slice(_bas);
+    const L=layer().objects, pts2=onizleme.points||live.points;
     let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
     for(const q of pts2){if(q.x<x0)x0=q.x;if(q.x>x1)x1=q.x;if(q.y<y0)y0=q.y;if(q.y>y1)y1=q.y}
     const pay=Math.max(4,live.size*1.2);
@@ -1718,10 +1682,7 @@ function drawLive(e){
        önbellekli sınır kutusu olduğu için örtüşmeyenleri bedavaya eliyoruz:
        maliyet katmanın büyüklüğüne değil, gerçek örtüşmeye bağlı. */
     for(const ob of L){
-      /* Alta inen vurgular ve GÖRSELLER önizlemenin altındadır: ikisi de
-         yeniden çizilmez. Görsel çizilseydi, üstüne gelen canlı vurguyu
-         örterdi — tam da düzeltilen kusur. */
-      if(ob.hu||ob.type==='image')continue;
+      if(ob.hu)continue;   // alta inen vurgular zaten önizlemenin ALTINDA
       const bb=objBB(ob);
       if(!bb||bb.x1<kx0||bb.x0>kx1||bb.y1<ky0||bb.y0>ky1)continue;
       drawObj(octx,ob);
@@ -1829,9 +1790,6 @@ function commitStroke(){
      çizgide durduğu için ayar sonradan değişse de eski vurgular çizildikleri
      gibi kalır ve dışa aktarıma aynen gider. */
   if(o.tool==='hl'&&S.hlUnder)o.hu=1;
-  /* Karışım kararı BURADA kesinleşir: ana tuvalde bu çizgi henüz yok, yani
-     altındaki gerçek zemin okunabiliyor. */
-  if(o.tool==='hl')o.hb=hlAltKarisim(o);
   layer().objects.push(o);
   dnaRecord(o);redraw();drawOverlay();
 }
@@ -4765,7 +4723,7 @@ function pageToSVG(p){
     d+=' L '+num(pts[pts.length-1].x)+' '+num(pts[pts.length-1].y);
     /* Dışa aktarım ekranla aynı karışımı kullanmalı; koyu tahtada ekranda
        "screen" görünüp SVG'de "multiply" yazılırsa vurgu dosyada kaybolur. */
-    const blend=o.tool==='hl'?' style="mix-blend-mode:'+(o.hb||hlKarisim())+'"':'';
+    const blend=o.tool==='hl'?' style="mix-blend-mode:'+hlKarisim()+'"':'';
     parts.push('<path d="'+d+'" fill="none" stroke="'+(o.color||'#111827')+'" stroke-width="'+
       num(o.size||2)+'" stroke-linecap="round" stroke-linejoin="round" opacity="'+num(op)+'"'+blend+'/>');
   };
@@ -5912,39 +5870,6 @@ function hlKarisim(){
   const r=parseInt(h.slice(0,2),16)/255, g=parseInt(h.slice(2,4),16)/255, b=parseInt(h.slice(4,6),16)/255;
   return (0.2126*r+0.7152*g+0.0722*b)<0.45 ? 'screen' : 'multiply';
 }
-/* FOSFORLU KARIŞIMI — TAHTAYA DEĞİL, ALTINDAKİ GERÇEK PİKSELE BAKAR
-   Eskiden karışım yalnız TAHTA rengine göre seçiliyordu. Tahta beyaz olduğu
-   için bir FOTOĞRAFIN ya da taranmış koyu bir PDF sayfasının üstünde de
-   "çarpma" seçiliyordu; çarpma koyu zemini daha da koyulaştırdığı için
-   vurgu sarı görünmüyor, kirli bir leke bırakıyordu (ölçüldü: koyu görsel
-   üstünde 43,58,92 → 43,55,64 — yani sarıya değil koyuya gidiyor).
-   Artık çizginin ALTINDA ne varsa o okunur: ana tuvalden, çizgi eklenmeden
-   önce, yol boyunca birkaç nokta örneklenir. Karar çizginin ÜZERİNDE
-   saklanır (o.hb), yani sonradan sayfa değişse de vurgu çizildiği gibi
-   kalır ve dışa aktarıma aynen gider. */
-function hlAltKarisim(o){
-  try{
-    const P=o&&o.points; if(!P||!P.length)return hlKarisim();
-    /* Ana tuvalin MEVCUT bağlamı kullanılır. Aynı tuvalde ikinci kez farklı
-       seçeneklerle getContext çağırmak (willReadFrequently) bazı tarayıcı
-       sürümlerinde tuvali yazılım kipine düşürebilir; ölçümde yavaşlama
-       çıkmadı ama riski taşımanın bir gerekçesi yok. */
-    const g=ctx;
-    const N=Math.min(12,P.length);
-    let top=0,say=0;
-    for(let i=0;i<N;i++){
-      const q=P[Math.floor(i*(P.length-1)/Math.max(1,N-1))];
-      const sx=Math.round((view.x+q.x*view.s)*DPR), sy=Math.round((view.y+q.y*view.s)*DPR);
-      if(sx<0||sy<0||sx>=cv.width||sy>=cv.height)continue;
-      const d=g.getImageData(sx,sy,1,1).data;
-      top+=(0.2126*d[0]+0.7152*d[1]+0.0722*d[2])/255; say++;
-    }
-    if(!say)return hlKarisim();
-    /* Eşik 0.45, tahta kararıyla aynı; böylece beyaz kâğıtta davranış
-       hiç değişmez, yalnız koyu zeminlerde doğru karışıma geçilir. */
-    return (top/say)<0.45 ? 'screen' : 'multiply';
-  }catch(_){ return hlKarisim() }
-}
 function drawBoardStyle(c,x0,y0,x1,y1){
   const st=S.board||'classic';if(st==='classic')return;
   c.save();c.lineWidth=1;
@@ -6062,7 +5987,7 @@ function saveOpts(){try{lsSet('notis_opts',JSON.stringify({
   ERT:{...eraserTypes},                        // silgi neyi siler
   STICK:importedStickers.slice(0,40),          // içe aktarılan çıkartmalar
   LEFT:!!S.leftHanded,                         // solak düzeni
-  KEYS:{...KEYMAP},keysV:3,hlV:2,                    // klavye kısayolları (keysV: geçiş damgası)
+  KEYS:{...KEYMAP},keysV:3,                    // klavye kısayolları (keysV: geçiş damgası)
   theme:document.documentElement.dataset.theme||'',
   CP:CPENS.map(p=>({width:p.width,op:p.op,pressure:p.pressure,velocity:p.velocity,
     streamline:p.streamline,smoothing:p.smoothing,stab:p.stab,predict:p.predict,taperS:p.taperS,taperE:p.taperE}))}))}catch{}}
@@ -6089,10 +6014,6 @@ function loadOpts(){try{const o=JSON.parse(localStorage.getItem('notis_opts')||'
      bir kullanıcı eski tuşlarıyla kalırdı, yani değişikliği hiç görmezdi.
      Burada SADECE hâlâ eski VARSAYILANDA duran girdiler yeni varsayılana
      taşınır. Kullanıcı o tuşu kendisi değiştirdiyse tercihi korunur. */
-  /* Kayıtlı ayarı olan kullanıcıda hlUnder true kalmıştı (eski varsayılan);
-     tek seferlik olarak yeni varsayılana alınır. Sonradan kendisi açarsa
-     tercihi kalıcı olur. */
-  if(o.hlV!==2){ S.hlUnder=false }
   if(o.keysV!==3){
     const ESKI={hl:'h',shapes:'g',randColor:'r'};
     for(const a in ESKI){

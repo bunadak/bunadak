@@ -55,7 +55,45 @@
     max:      { mincut: 0.55, beta: 0.022, err: 1.35, step: 1.25, corner: 56 },
     ultra:    { mincut: 0.34, beta: 0.014, err: 1.90, step: 1.35, corner: 50 }
   };
-  function prof() { return LV[P.level] || LV.balanced; }
+  /* ============================================================================
+     ÖLÇEĞE GÖRE AYAR — "kalem PDF'lerde kabiliyetini yitiriyor"un kökü
+     ----------------------------------------------------------------------------
+     Motorun üç sayısı BELGE biriminde tanımlı: yeniden örnekleme adımı (step),
+     eğri uydurma toleransı (err) ve One-Euro'nun hız katsayısı (beta).
+     Boş tahta %100'de açılır, bir PDF sayfası ise genişliğe sığdığı için
+     ~%129'da — üstüne kullanıcı yazarken daha da yakınlaştırır. Yakınlaştıkça
+     aynı EL hareketi daha az belge birimi kat eder, dolayısıyla aynı adım
+     değeri daha SEYREK örnekleme demek olur.
+     Ölçüldü (aynı el hareketi, yalnız yakınlaştırma değişiyor):
+         ölçek 0.6 → 1947 nokta (2.905 nokta/ekran px)
+         ölçek 1.0 → 1169 nokta (1.746)
+         ölçek 1.287 → 907 nokta (1.356)   ← PDF'in açılış ölçeği
+         ölçek 3.0 → 391 nokta (0.585)
+     Yani yakınlaştıkça çizgi kabalaşıyordu ve bu KAYDA giriyordu: uzaklaşınca
+     ya da 300 DPI dışa aktarınca o kabalık öylece kalıyordu.
+     Çözüm: bu üç sayıyı EKRAN'a bağlamak. step ve err ölçeğe bölünür (aynı
+     ekran hassasiyeti), beta ölçekle çarpılır (belge birimindeki hız o kadar
+     düştüğü için). mincut bir frekanstır, ölçekten bağımsızdır.
+     %100'de z=1 olduğundan hiçbir sayı değişmez: boş tahtadaki davranış
+     BİREBİR eskisi gibi kalır, yalnız yakınlaştırılmış görünümler ona uyar.
+     ========================================================================= */
+  function olcek() {
+    try {
+      var z = (typeof view !== "undefined" && view && view.s) ? view.s : 1;
+      return Math.max(0.1, Math.min(8, z));
+    } catch (_) { return 1 }
+  }
+  var _pc = null, _pcAnahtar = "";
+  function prof() {
+    var t = LV[P.level] || LV.balanced, z = olcek();
+    if (z === 1) return t;
+    var k = P.level + "|" + z.toFixed(4);
+    if (k === _pcAnahtar) return _pc;          // kare başına yeniden kurmayalım
+    _pcAnahtar = k;
+    _pc = { mincut: t.mincut, beta: t.beta * z, err: t.err / z,
+            step: t.step / z, corner: t.corner };
+    return _pc;
+  }
 
   /* ------------------------------------------------------------ 1) ONE-EURO */
   function alphaOf(cut, dt) { var te = 1 / (2 * Math.PI * cut); return 1 / (1 + te / dt); }
