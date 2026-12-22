@@ -110,7 +110,7 @@
     var px = pts[0].x, py = pts[0].y, dxf = 0, dyf = 0;
     for (var i = 1; i < n; i++) {
       var a = pts[i - 1], b = pts[i];
-      var dt = Math.max(4, (b.t || 0) - (a.t || 0)) / 1000;      // s (güvenli alt sınır)
+      var dt = Math.max(0.5, (b.t || 0) - (a.t || 0)) / 1000;      // s (güvenli alt sınır)
       var dx = (b.x - px) / dt, dy = (b.y - py) / dt;
       var ad = alphaOf(1.0, dt);
       dxf = dxf + ad * (dx - dxf); dyf = dyf + ad * (dy - dyf);
@@ -366,7 +366,7 @@
     var cor = !!P.corners, sinir = son ? n : n - 1;
     for (; st.i < sinir; st.i++) {
       var a = src[st.i - 1], b = src[st.i];
-      var dt = Math.max(4, (b.t || 0) - (a.t || 0)) / 1000;
+      var dt = Math.max(0.5, (b.t || 0) - (a.t || 0)) / 1000;
       var dx = (b.x - st.px) / dt, dy = (b.y - st.py) / dt;
       var ad = alphaOf(1.0, dt);
       st.dxf += ad * (dx - st.dxf); st.dyf += ad * (dy - st.dyf);

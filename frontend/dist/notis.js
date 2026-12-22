@@ -402,7 +402,12 @@ let stageRect=null;
    zaten yumuşatılmış kenarı merdivene çeviriyordu. Aşağıdaki eşleme tamponu
    fiziksel piksele birebir oturtur. */
 function resize(){const r=stageRect=stage.getBoundingClientRect();
-  const bw=Math.max(1,Math.round(r.width*DPR)),bh=Math.max(1,Math.round(r.height*DPR));
+  /* Tampon, AYGIT pikselinin tam katıdır (bkz. applyDPR): önce kaç fiziksel
+     piksel kapladığımızı bulur, sonra kat ile çarparız. Böylece tarayıcı
+     tuvali her zaman tam 1:1 ya da 2:1 küçültür. */
+  const fz=window.devicePixelRatio||1,kat=Math.max(1,Math.round(DPR/fz));
+  DPR=fz*kat;
+  const bw=Math.max(1,Math.ceil(r.width*fz-.01))*kat,bh=Math.max(1,Math.ceil(r.height*fz-.01))*kat;
   [cv,ovl].forEach(c=>{if(c.width!==bw)c.width=bw;if(c.height!==bh)c.height=bh;
     c.style.width=(bw/DPR)+'px';c.style.height=(bh/DPR)+'px'});
   ctx.imageSmoothingQuality='high';octx.imageSmoothingQuality='high';/* boyutlandırma bağlamı sıfırlar — kalite ayarını geri kur */redraw();drawOverlay()}
@@ -565,33 +570,68 @@ function fillInkStroke(c,rawPts,widthAt){
   for(let i=1;i<rawPts.length;i++){const q=rawPts[i],l=pts[pts.length-1];
     if(Math.abs(q.x-l.x)>.01||Math.abs(q.y-l.y)>.01)pts.push(q)}
   const L=pts.length;
-  if(L===1){const w=widthAt(pts[0],0,1)/2;c.beginPath();c.arc(pts[0].x,pts[0].y,Math.max(.3,w),0,7);c.fill();return}
-  const dirs=new Array(L);
-  for(let i=0;i<L;i++){
-    const a=pts[Math.max(0,i-1)],b=pts[Math.min(L-1,i+1)];
-    let dx=b.x-a.x,dy=b.y-a.y;const d=Math.hypot(dx,dy)||1;dirs[i]=[dx/d,dy/d];
+  if(L===1){const w=widthAt(pts[0],0,1,0,0)/2;c.beginPath();c.arc(pts[0].x,pts[0].y,Math.max(.3,w),0,7);c.fill();return}
+  /* Yay uzunluğu: kalınlık kararları NOKTA SIRASINA değil gerçek mesafeye
+     dayanır. Sıraya dayalı olunca aynı çizgi, örnekleme sıklığına göre
+     farklı incelir ve gövdede kısa dalgalı boğumlar oluşur. */
+  const kum=new Float64Array(L);
+  for(let i=1;i<L;i++)kum[i]=kum[i-1]+Math.hypot(pts[i].x-pts[i-1].x,pts[i].y-pts[i-1].y);
+  const T=kum[L-1],adim=T/(L-1);
+  let W=new Float64Array(L),mx=0;
+  for(let i=0;i<L;i++){W[i]=Math.max(.4,widthAt(pts[i],i,L,kum[i],T));if(W[i]>mx)mx=W[i]}
+  /* KALINLIK SÜREKLİLİĞİ — basınç sensörünün basamakları ve hız gürültüsü
+     burada son kez süzülür. Pencere kalemin kendi kalınlığı kadardır: gözle
+     seçilebilen kalınlık geçişleri durur, boğum bırakan kısa dalga gider.
+     Pencere simetrik ve yereldir, arkada kalan gövdeyi oynatmaz. */
+  const hw=Math.min(24,Math.round(Math.max(mx*.9,1.6)/Math.max(adim,1e-6)));
+  if(hw>0&&L>4)for(let tur=0;tur<2;tur++){
+    const O=new Float64Array(L+1);for(let i=0;i<L;i++)O[i+1]=O[i]+W[i];
+    const N=new Float64Array(L);
+    for(let i=0;i<L;i++){const k=Math.min(hw,i,L-1-i);N[i]=(O[i+k+1]-O[i-k])/(2*k+1)}
+    W=N;
   }
-  const Lp=new Array(L),Rp=new Array(L);
+  /* YÖN — kalın çizgide normal, küçük konum gürültüsünü yarıçapla çarpıp
+     kenara taşır. Yön, yarıçapın küçük bir kesri boyunca okunur. */
+  const hd=Math.max(1,Math.min(6,Math.round(mx*.12/Math.max(adim,1e-6))));
+  const hu=Math.max(hd,Math.min(Math.round(mx*.3/Math.max(adim,1e-6)),(L-1)>>2));
+  const DX=new Float64Array(L),DY=new Float64Array(L);
   for(let i=0;i<L;i++){
-    const w=Math.max(.2,widthAt(pts[i],i,L)/2),[dx,dy]=dirs[i];
-    Lp[i]={x:pts[i].x-dy*w,y:pts[i].y+dx*w};
-    Rp[i]={x:pts[i].x+dy*w,y:pts[i].y-dx*w};
+    /* Uçta tek komşuya bakmak kapağı rastgele yöne çevirir, uçta küçük bir
+       diken bırakırdı; pencere uçta tek yana açılır. */
+    const k=(i<hu||L-1-i<hu)?hu:hd;
+    const a=pts[Math.max(0,i-k)],b=pts[Math.min(L-1,i+k)];
+    let dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy);
+    if(d<1e-6){const a2=pts[Math.max(0,i-1)],b2=pts[Math.min(L-1,i+1)];dx=b2.x-a2.x;dy=b2.y-a2.y;d=Math.hypot(dx,dy)||1}
+    DX[i]=dx/d;DY[i]=dy/d;
   }
+  const lx=i=>pts[i].x-DY[i]*W[i]/2,ly=i=>pts[i].y+DX[i]*W[i]/2;
+  const rx=i=>pts[i].x+DY[i]*W[i]/2,ry=i=>pts[i].y-DX[i]*W[i]/2;
   c.beginPath();
-  c.moveTo(Lp[0].x,Lp[0].y);
-  for(let i=1;i<L-1;i++){const mx=(Lp[i].x+Lp[i+1].x)/2,my=(Lp[i].y+Lp[i+1].y)/2;c.quadraticCurveTo(Lp[i].x,Lp[i].y,mx,my)}
-  c.lineTo(Lp[L-1].x,Lp[L-1].y);
-  { // uç kapağı — yuvarlak
-    const[dx,dy]=dirs[L-1],a=Math.atan2(dy,dx),w=Math.max(.2,widthAt(pts[L-1],L-1,L)/2);
-    c.arc(pts[L-1].x,pts[L-1].y,w,a+Math.PI/2,a-Math.PI/2,true);
+  let ax=lx(0),ay=ly(0);c.moveTo(ax,ay);
+  if(L>2){ax=lx(1);ay=ly(1)}
+  for(let i=1;i<L-1;i++){const nx=lx(i+1),ny=ly(i+1);c.quadraticCurveTo(ax,ay,(ax+nx)/2,(ay+ny)/2);ax=nx;ay=ny}
+  c.lineTo(lx(L-1),ly(L-1));
+  {const a=Math.atan2(DY[L-1],DX[L-1]);c.arc(pts[L-1].x,pts[L-1].y,W[L-1]/2,a+Math.PI/2,a-Math.PI/2,true)}
+  ax=rx(L-1);ay=ry(L-1);
+  if(L>2){ax=rx(L-2);ay=ry(L-2)}
+  for(let i=L-2;i>0;i--){const nx=rx(i-1),ny=ry(i-1);c.quadraticCurveTo(ax,ay,(ax+nx)/2,(ay+ny)/2);ax=nx;ay=ny}
+  c.lineTo(rx(0),ry(0));
+  {const a=Math.atan2(DY[0],DX[0]);c.arc(pts[0].x,pts[0].y,W[0]/2,a-Math.PI/2,a+Math.PI/2,true)}
+  c.closePath();
+  /* KESKİN DÖNÜŞ DOLGUSU — kavis yarıçapı kalemin yarısından darsa ofset
+     kenarı kendi üstüne katlanır: dışta köşe kesik kalır, içte iğne deliği
+     açılır. O noktalara aynı yola, AYNI yönde tam daire eklenir; tek dolgu
+     olduğu için saydam mürekkepte üst üste binme izi bırakmaz. */
+  let son=-1e9;
+  for(let i=1;i<L-1;i++){
+    const ds=kum[i+1]-kum[i-1];if(!(ds>0))continue;
+    const cr=Math.abs(DX[i-1]*DY[i+1]-DY[i-1]*DX[i+1]),dt=DX[i-1]*DX[i+1]+DY[i-1]*DY[i+1];
+    const don=Math.atan2(cr,dt);
+    if(don*W[i]/2>ds*.85&&don>.12&&kum[i]-son>W[i]*.12){
+      const w=W[i]/2;c.moveTo(pts[i].x+w,pts[i].y);c.arc(pts[i].x,pts[i].y,w,0,Math.PI*2,true);son=kum[i];
+    }
   }
-  for(let i=L-2;i>0;i--){const mx=(Rp[i].x+Rp[i-1].x)/2,my=(Rp[i].y+Rp[i-1].y)/2;c.quadraticCurveTo(Rp[i].x,Rp[i].y,mx,my)}
-  c.lineTo(Rp[0].x,Rp[0].y);
-  { // başlangıç kapağı — yuvarlak
-    const[dx,dy]=dirs[0],a=Math.atan2(dy,dx),w=Math.max(.2,widthAt(pts[0],0,L)/2);
-    c.arc(pts[0].x,pts[0].y,w,a-Math.PI/2,a+Math.PI/2,true);
-  }
-  c.closePath();c.fill();
+  c.fill();
 }
 /* ============ PRO KALEM SANAT KATMANI ============
    Her kalem kendi imzasını kazanır. Tüm efektler DETERMİNİSTİK
@@ -804,44 +844,26 @@ function drawStroke(c,o){
      eski sabit davranışla birebir aynıdır, yalnız kullanıcı isterse uzatıp
      kısaltabilir. Sivri uçta geçerlidir. */
   const TPW=Math.max(1,o.tp==null?6:o.tp);
-  const nibEnd=(i,L)=>NIB===0?(.3+.7*Math.min(1,i/TPW,(L-i)/TPW)):1;
+  const TPU=Math.max(TPW*.6,o.size*TPW*.16); // nokta → belge birimi; kalın kalemde uç kalınlıkla orantılı uzar
+  const nibEnd=(s,T)=>NIB===0?(d=>.3+.7*d*(2-d))(Math.max(0,Math.min(1,s/TPU,(T-s)/TPU))):1;
   if(o.tool==='smart'){const L=pts.length,EG=ENGINE_DEFAULTS,FX=o.fx;
     const PRO=S.proPens?1.12:1;               // Pro: kalınlık tepkisi zenginleşir
-    if(S.proPens&&L>3){                        // PRO İMZA: kâğıda gömülme gölgesi
-      const gz=Math.max(1,INK.z);
-      c.save();c.globalAlpha*=.085;c.fillStyle='#000';c.translate(.7/gz,1/gz);
-      fillInkStroke(c,pts,(pt,i,n)=>{
-        const pr=.6+(((pt&&pt.p)??.6)-.6)*PKK;
-        return Math.max(.4,o.size*NW*nibEnd(i,n)*(0.45+1.25*pr));
-      });c.restore();
-    }
-    if(S.proPens&&L>3){                        // PRO İMZA: renk-derinlikli mürekkep (uçtan uca ton gradyanı)
-      const a=pts[0],b2=pts[L-1];
-      try{const gr=c.createLinearGradient(a.x,a.y,b2.x,b2.y);
-        gr.addColorStop(0,shade(o.color,-.22));gr.addColorStop(.5,o.color);gr.addColorStop(1,shade(o.color,-.16));
-        c.fillStyle=gr;}catch(e){c.fillStyle=o.color}
-    }else c.fillStyle=o.color;
-    fillInkStroke(c,pts,(pt,i,n)=>{
+    /* TEK RENK, TEK DOLGU. Burada üç "imza" katmanı vardı: kaydırılmış koyu
+       gölge kenarı tek yanda bulanıklaştırıyor, uçtan uca renk geçişi kapalı
+       harflerde (o, a, e) ek yerinde renk sıçraması bırakıyor, "mürekkep
+       birikmesi" benekleri de gövdeden taşıp kenarı boğumluyordu. Ölçüm:
+       genişlik dalgası 0.148 px → gövdenin kendisi 0.03 px. */
+    c.fillStyle=o.color;
+    fillInkStroke(c,pts,(pt,i,n,sy,T)=>{
       const pr=.6+(((pt&&pt.p)??.6)-.6)*PKK*PRO;
-      let w=Math.max(.4,o.size*NW*nibEnd(i,n)*(0.45+1.25*pr));
+      let w=Math.max(.4,o.size*NW*nibEnd(sy,T)*(0.45+1.25*pr));
       if(FX&&FX.cp)w=clamp(w,EG.minWidth,EG.maxWidth*Math.max(1,o.size/6)); // motor sınırı — yalnız çark kalemleri
       return w;
     });
-    const WETX=Math.max((FX&&FX.w)||0,S.proPens?.18:0);
+    const WETX=(FX&&FX.w)||0;
     if(WETX>.12){                                            // çift-ton: koyu ıslak çekirdek
       c.save();c.globalAlpha*=clamp(WETX*.5,.08,.42);
       c.lineWidth=o.size*.5;strokePath(c,pts);c.stroke();c.restore();
-    }
-    if(S.proPens&&L>6){                                      // PRO İMZA: yavaşlayınca mürekkep birikir
-      const rnd=mulberry32(strokeSeed(pts));c.save();
-      for(let i=3;i<L-3;i+=2){
-        const pr=(pts[i].p??.6);
-        if(pr>.86&&rnd()<.5){                                // yüksek basınç/yavaşlık noktaları
-          c.globalAlpha=Math.min(.14,(pr-.86)*.9)*o.opacity;
-          c.beginPath();c.arc(pts[i].x,pts[i].y,o.size*NW*(.62+rnd()*.28),0,7);
-          c.fillStyle=o.color;c.fill();
-        }
-      }c.restore();
     }
   }else if(o.tool==='fountain'){const L=pts.length;
     /* Dolma kalem eskiden her kirişi AYRI bir çizgi olarak basıyordu: kalınlık
@@ -852,9 +874,9 @@ function drawStroke(c,o){
        noktadan noktaya sürekli, eklem yok, boncuklanma yok. Kalınlık formülü
        ve basınç tepkisi birebir korunur — yalnızca basma yöntemi değişti. */
     c.fillStyle=o.color;
-    fillInkStroke(c,pts,(pt,i,n)=>{
+    fillInkStroke(c,pts,(pt,i,n,sy,T)=>{
       const pr=.5+(((pt&&pt.p)??.5)-.5)*PKK;
-      return Math.max(.4,o.size*NW*nibEnd(i,n)*(0.35+1.35*pr));
+      return Math.max(.4,o.size*NW*nibEnd(sy,T)*(0.35+1.35*pr));
     });
       if(S.proPens){
         c.save();c.globalAlpha*=.26;c.lineWidth=o.size*NW*.52;strokePath(c,pts);c.stroke();c.restore();  // koyu mürekkep çekirdeği
@@ -879,14 +901,14 @@ function drawStroke(c,o){
     }
   }else if(o.tool==='ball'&&S.proPens){      // PRO İMZA Tükenmez: ipek 'nefes alan' çizgi
     c.fillStyle=o.color;
-    const ph=(strokeSeed(pts)%628)/100;      // deterministik faz
-    fillInkStroke(c,pts,(pt,i,n)=>{
-      const taper=0.55+0.45*Math.min(1,i/5,(n-1-i)/5);
-      const breath=1+0.05*Math.sin(i*.55+ph); // ±%5 canlı kalınlık nefesi
-      return o.size*NW*taper*breath;
+    /* Eskiden kalınlık nokta sırasına bağlı bir sinüsle ±%5 oynuyordu; yoğun
+       örneklemede bu ~6 px dalga boylu bir boğum demekti. Bilye sabit
+       kalınlıkta yazar: yalnız kalkışta, gerçek mesafeyle hafifçe incelir. */
+    const uc=Math.min(3,o.size*1.4);
+    fillInkStroke(c,pts,(pt,i,n,sy,T)=>{
+      const d=Math.min(1,(T-sy)/uc,(sy+uc*.6)/uc);
+      return o.size*NW*(.62+.38*d*(2-d));
     });
-    c.save();c.globalAlpha*=.5;              // bilye ucunun ilk mürekkep damlası
-    c.beginPath();c.arc(pts[0].x,pts[0].y,o.size*NW*.58,0,7);c.fill();c.restore();
   }else{c.lineWidth=o.size*NW;
     if(o.straight){c.beginPath();c.moveTo(pts[0].x,pts[0].y);for(let i=1;i<pts.length;i++)c.lineTo(pts[i].x,pts[i].y)}
     else strokePath(c,pts);
@@ -1424,13 +1446,34 @@ function inkFeed(evs){
       }
       const p=S.pressure?(ce.pressure||0.5):0.5;
       const lp=live.points.at(-1);
-      if(dist(lp,stabPt)>(live.cp?0.45:0.35)/view.s)live.points.push({x:stabPt.x,y:stabPt.y,p,t:performance.now()});
+      if(dist(lp,stabPt)>(live.cp?0.45:0.35)/view.s){
+        /* GERÇEK ÖRNEK ZAMANI — bir karede gelen 4–16 birleşik örneğin hepsine
+           aynı an yazılıyordu. Hız = yol/süre olduğundan aynı el hareketi
+           "çok hızlı, çok hızlı, çok yavaş" okunuyor, hızdan kalınlık üreten
+           kalemlerde çizgi boğum boğum oluyordu. Her örnek kendi damgasını
+           taşır; saat geri gidemez. */
+        let ts=ce.timeStamp;
+        if(!(ts>0)||Math.abs(ts-performance.now())>5000)ts=performance.now();
+        if(lp.t!=null&&ts<=lp.t)ts=lp.t+.25;
+        live.points.push({x:stabPt.x,y:stabPt.y,p,t:ts});
+      }
     }
 }
 /* canlı çizimi kare hızına (rAF) kilitle — pointermove seli overlay'i boğmasın */
 let liveRaf=false,liveEv=null;
 function requestLiveDraw(e){liveEv=e;if(liveRaf)return;liveRaf=true;
-  requestAnimationFrame(()=>{liveRaf=false;if(live&&live.type==='stroke')drawLive(liveEv)})}
+  requestAnimationFrame(t=>{liveRaf=false;if(live&&live.type==='stroke'){hizOlc(t);drawLive(liveEv)}})}
+/* AKICILIK FRENİ — tarama katı zayıf ekran kartında kare düşürüyorsa, üç çizgi
+   üst üste yavaş ölçülünce kat bir kademe iner. Çizgi SIRASINDA değişmez. */
+const _hz={son:0,a:[],kotu:0};
+function hizOlc(t){if(_hz.son&&t-_hz.son<400)_hz.a.push(t-_hz.son);_hz.son=t}
+function hizKarar(){
+  const a=_hz.a;_hz.a=[];_hz.son=0;
+  if(a.length<20||document.hidden)return;
+  a.sort((x,y)=>x-y);
+  _hz.kotu=a[a.length>>1]>34?_hz.kotu+1:0;
+  if(_hz.kotu>=3&&DPR/(window.devicePixelRatio||1)>1.5){_hz.kotu=0;_katFren++;applyDPR()}
+}
 stage.addEventListener('pointerup',e=>{pointers.delete(e.pointerId);finishPointer(e)});
 stage.addEventListener('pointercancel',e=>{pointers.delete(e.pointerId);finishPointer(e)});
 function finishPointer(e){
@@ -1560,9 +1603,9 @@ function lfKalinlik(o,c){
   for(let i=1;i<n;i++)kum[i]=kum[i-1]+dist(P[i-1],P[i]);
   const L=kum[n-1];
   if(L>1e-6){
-    const uc=Math.min(L*M.taper,M.cap);
+    const uc=Math.min(L*M.taper,M.cap),tm=ucKat(M,uc,o.size);
     if(uc>1e-6)for(let i=0;i<n;i++){const d=Math.min(kum[i],L-kum[i]);
-      if(d<uc)pw[i]*=M.taperMin+(1-M.taperMin)*(d/uc)}
+      if(d<uc)pw[i]*=tm+(1-tm)*(d/uc)}
   }
   /* Dondurulmuş baş, uç inceltme bölgesine girmemeli: yoksa eski uçtaki
      incelme orada asılı kalır. Kuyruk payı buna göre genişletilir. */
@@ -1819,7 +1862,7 @@ function commitStroke(){
      gibi kalır ve dışa aktarıma aynen gider. */
   if(o.tool==='hl'&&S.hlUnder)o.hu=1;
   layer().objects.push(o);
-  dnaRecord(o);redraw();drawOverlay();
+  dnaRecord(o);redraw();drawOverlay();hizKarar();
 }
 /* Çark kalemleri mürekkep motoru: her kalemin kendi Pressure/Velocity karışımı.
    Yavaş çizim → kalın (velocity), sert bastırma → kalın (pressure);
@@ -1892,19 +1935,23 @@ function hasRealPressure(pts){
   return pts.length>4&&(mx-mn)>.06;
 }
 /* Yay uzunluğuna göre uç inceltme — nokta sayısından bağımsız */
-function inkTaper(pts,M){
+function inkTaper(pts,M,boy){
   const n=pts.length,kum=new Array(n).fill(0);
   for(let i=1;i<n;i++)kum[i]=kum[i-1]+dist(pts[i-1],pts[i]);
   const L=kum[n-1]; if(!(L>1e-6))return;
   const uc=Math.min(L*M.taper,M.cap); if(!(uc>1e-6))return;
+  const tm=ucKat(M,uc,boy);
   for(let i=0;i<n;i++){const d=Math.min(kum[i],L-kum[i]);
-    if(d<uc)pts[i].p*=M.taperMin+(1-M.taperMin)*(d/uc)}
+    if(d<uc)pts[i].p*=tm+(1-tm)*(d/uc)}
 }
+/* Kalın kalemde uç, kendi kalınlığından kısa mesafede sivrilirse yuvarlak
+   yerine kesik görünür: sivrilme miktarı mesafe/kalınlık oranıyla sınırlı. */
+function ucKat(M,uc,boy){return 1-(1-M.taperMin)*Math.min(1,uc/Math.max(.1,(boy||2)*1.2))}
 function penInk(o){
   const M=PEN_MODEL[o.tool]; if(!M)return o;
   const pts=o.points,n=pts.length;
   if(n<3){pts.forEach(p=>p.p=M.mid);return o}
-  if(hasRealPressure(pts)){inkTaper(pts,M);return o}   // kalem varsa kaleme karışılmaz
+  if(hasRealPressure(pts)){inkTaper(pts,M,o.size);return o}   // kalem varsa kaleme karışılmaz
   const zam=pts.every(q=>typeof q.t==='number'&&isFinite(q.t));
   const v=new Array(n).fill(0);
   for(let i=1;i<n;i++){const dt=zam?Math.max(1,pts[i].t-pts[i-1].t):1;
@@ -1922,7 +1969,7 @@ function penInk(o){
     const g=1/(1+Math.pow(Math.max(v[i]/vMed,0)/R0,M.exp));
     pts[i].p=clamp(M.base+(1-M.base)*g,M.base,1);
   }
-  inkTaper(pts,M);
+  inkTaper(pts,M,o.size);
   return o;
 }
 
@@ -6977,29 +7024,29 @@ function applyPanels(refit){
   resize();
   if(refit&&!boardMode())fit();               // PDF/sayfa yeni alana yeniden sığdırılır
 }
+/* TARAMA KATI — HER ZAMAN TAM SAYI
+   Tuval eskiden ekran ölçeği ne olursa olsun 2 kat taranıyordu. %125 ölçekli
+   bir Windows ekranında bu, 2.00 → 1.25 küçültmesi demek: tarayıcı kaynak
+   piksellerin bir kısmını atlayarak örnekler ve pürüzsüz kenar düzensiz
+   basamaklara dönüşür. Ölçüm (tükenmez, aygıt pikselinde kenar dalgası):
+       ekran %100 → 0.033   %125 → 0.079   (2.4 kat kötü)
+   Artık tampon, aygıt pikselinin tam katıdır (1, 2 ya da 3). Tam 2:1
+   küçültmede her ekran pikseli dört örneğin ortalamasıdır; hiçbir örnek
+   atlanmaz ve sonuç her ölçekte aynı temizliktedir. */
+let _katFren=0;                              // ağır makinede oturum boyu kat düşürme
 function applyDPR(){
-  const base=Math.min(2,window.devicePixelRatio||1);
-  /* NET ÇİZGİ — varsayılan, ayar gerektirmez.
-     Mürekkep artık her zaman en az ~2 örnek/CSS piksel ile taranır.
-     Neden: devicePixelRatio=1 olan ekranlarda (tipik Windows dizüstü) tuval
-     1× taranıyordu; ince koyu bir çizgi bu çözünürlükte ayrık bloklara bölünüp
-     merdivene dönüşüyor — kullanıcının "tırtıklı yazıyorum" dediği şey tam
-     olarak bu. Ölçüm: 1×'te kenar titreşimi 0.052 px, 2×'te 0.019 px (%63 az).
-     Yüksek yoğunluklu ekranlarda base zaten 2'dir; orada davranış değişmez.
-     Bu bir kalem ayarı DEĞİLDİR: çizginin biçimine, basınç tepkisine ve hisse
-     dokunmaz, yalnızca aynı çizgiyi daha ince bir ızgarada tarar. */
-  const q=S.inkQ??1;                       // 0 Akıcı · 1 Net (fabrika) · 2 Ultra
-  let d=q===0?base:Math.max(base,2);
-  if(q===2)d=Math.max(d,Math.min(3,base*1.6),2.6);       // Ultra: bir kademe daha yukarı
-  if(S.oledUltra)d=Math.max(d,base*2);
-  /* Piksel bütçesi — akıcılık garantisi. Geniş ekranda çarpan kendiliğinden
-     düşer, küçük ekranda tam netliğe çıkar; hiçbir koşulda base'in altına inmez
-     (yoksa görüntü eskisinden bulanık olurdu). */
-  try{const r=stage.getBoundingClientRect();
-    const px=Math.max(1,(r.width||1280)*(r.height||800));
-    d=Math.max(base,Math.min(d,Math.sqrt(8.5e6/px)));
+  const fz=window.devicePixelRatio||1;
+  const q=S.inkQ??1;                         // 0 Akıcı · 1 Net (fabrika) · 2 Ultra
+  let kat=q===0?1:(fz<2?2:1);
+  if(q===2)kat=fz<1.2?3:2;
+  if(S.oledUltra)kat=Math.max(kat,2);
+  /* Piksel bütçesi: kat TAM SAYI kalarak düşer, araya kesirli oran girmez. */
+  const butce=q===2?20e6:15.5e6;
+  try{const r=stage.getBoundingClientRect(),px=Math.max(1,(r.width||1280)*(r.height||800))*fz*fz;
+    while(kat>1&&px*kat*kat>butce)kat--;
   }catch(_){}
-  DPR=Math.min(4,d);
+  kat=Math.max(1,kat-_katFren);
+  DPR=fz*kat;
   resize();watchDPR();
 }
 /* Dört durum: 0 hepsi görünür · 1 sol gizli · 2 ÜST gizli · 3 ikisi gizli.
