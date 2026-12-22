@@ -4174,7 +4174,9 @@ async function importPDF(f){
     await LIB.openWork(id);
   }catch(err){
     impDone();
-    if(err&&err.vazgec){proPdfHD.kapat();if(LIB.currentId)proPdfHD.kayittanYukle(LIB.currentId());return toast('PDF açılmadı')}
+    /* Ekrandaki belge de bir PDF olabilir: onun kaynağı geri bağlanır. */
+    proPdfHD.kapat();proPdfHD.kayittanYukle(LIB.currentId());
+    if(err&&err.vazgec)return toast('PDF açılmadı');
     console.warn('PDF anında açılış:',err);
     if(err&&err.kesin)return toast.kritik('PDF eklenemedi — '+err.message);
     if(/Invalid PDF|Missing PDF/i.test(err&&err.message))return toast.kritik('PDF açılamadı — dosya bozuk ya da PDF değil.');

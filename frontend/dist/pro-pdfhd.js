@@ -55,7 +55,9 @@
   function kapat() {
     isci.forEach(function (k) { try { k.w.terminate() } catch (_) { } }); isci = [];
     Object.keys(bekleyen).forEach(function (k) { try { bekleyen[k].rj(new Error('kapandı')) } catch (_) { } }); bekleyen = {};
-    kuyruk = []; canli.slice().forEach(dusur); canli = []; metinler = {}; kaynak = null; kaynakId = null; sifre = ''; acikSoz = null;
+    /* Kuyruktakiler de sonuçlanmalı: yoksa sayfa sonsuza dek "taranıyor" sayılır */
+    var kq = kuyruk; kuyruk = []; kq.forEach(function (j) { try { j.rj(new Error('kapandı')) } catch (_) { } });
+    canli.slice().forEach(dusur); canli = []; metinler = {}; kaynak = null; kaynakId = null; sifre = ''; acikSoz = null;
   }
   /* Belgeyi açar; ilk işçi ölçüleri de getirir. Şifreliyse kullanıcıya sorar. */
   function ac(blob, olculer, ilerle) {
