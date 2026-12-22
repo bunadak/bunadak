@@ -369,58 +369,64 @@
      saklanır; Türkçeye dönünce vurgular aynen geri gelir. */
   const DEL = {};
   const SELD = '#paneD, .set-row .d, .pkx-sub, .pk-prevcap, .lib-empty p, .lib-empty .d, .side-hint';
+  /* YALNIZ DEĞİŞEN YAZILIR
+     Bu katman eskiden her çağrıda bütün metinleri yeniden yazıyordu. Yazdığı
+     her metin gözlemciyi yine tetiklediği için uygulama boş dururken bile
+     her karede tüm arayüz baştan taranıyordu (kare başına ~9 ms); çizimin
+     ağırlaşmasının gizli nedeni buydu. Şimdi: (1) aynı değer yazılmaz,
+     (2) gözlemci yalnız değişen düğümü çevirir, (3) kendi yazdığımız
+     değişiklik kuyruktan atılır, (4) uygulama metni sonradan değiştirirse
+     yeni metin özgün sayılır, eskisi geri yazılmaz. */
+  function cevirEl(el) {
+    const simdi = el.textContent;
+    if (el.__oHTML !== undefined && simdi !== el.__yaz) { delete el.__oHTML; delete el.__key }   // uygulama değiştirmiş
+    if (el.__oHTML === undefined) {
+      const k = simdi.replace(/\s+/g, ' ').trim();
+      if (!DEL[k]) return;
+      el.__oHTML = el.innerHTML; el.__key = k; el.__dil = 'tr'; el.__yaz = simdi;
+    }
+    if (el.__dil === cur) return;
+    const row = DEL[el.__key];
+    if (cur === 'tr' || !row || !row[IDX[cur]]) el.innerHTML = el.__oHTML;
+    else el.textContent = row[IDX[cur]];
+    el.__dil = cur; el.__yaz = el.textContent;
+  }
   function walkEl(root) {
     if (!root || !root.querySelectorAll) return;
-    const list = [...root.querySelectorAll(SELD)];
-    if (root.nodeType === 1 && root.matches && root.matches(SELD)) list.unshift(root);
-    for (const el of list) {
-      if (el.__noTr) continue;
-      if (el.__oHTML === undefined) {
-        const k = el.textContent.replace(/\s+/g, ' ').trim();
-        if (!DEL[k]) { el.__noTr = 1; continue }
-        el.__oHTML = el.innerHTML; el.__key = k;
-      }
-      const row = DEL[el.__key];
-      if (cur === 'tr' || !row || !row[IDX[cur]]) el.innerHTML = el.__oHTML;
-      else el.textContent = row[IDX[cur]];
+    const ust = root.closest && root.closest(SELD);
+    if (ust) cevirEl(ust);
+    for (const el of root.querySelectorAll(SELD)) cevirEl(el);
+  }
+  function cevirMetin(t) {
+    const p = t.parentElement;
+    if (!p || SKIP[p.nodeName] || !t.nodeValue || !t.nodeValue.trim() || inNoTr(p)) return;
+    for (let e = p; e; e = e.parentElement) if (e.__key) return;   // eleman düzeyinde çevrildi
+    if (t.__o === undefined || t.nodeValue !== t.__w) t.__o = t.nodeValue;
+    const raw = t.__o, s = raw.trim(), v = tr(s), y = v == null ? raw : raw.replace(s, () => v);
+    if (t.nodeValue !== y) t.nodeValue = y;
+    t.__w = y;
+  }
+  function cevirOz(el) {
+    for (const a of ATTRS) {
+      const d = el.getAttribute(a); if (d == null) continue;
+      if (inNoTr(el)) return;
+      const k = '__o_' + a, w = '__w_' + a;
+      if (el[k] === undefined || d !== el[w]) el[k] = d;
+      const raw = el[k], v = tr(raw.trim()), y = v == null ? raw : v;
+      if (d !== y) el.setAttribute(a, y);
+      el[w] = y;
     }
   }
-
   function walk(root) {
     if (!root) return;
+    if (root.nodeType === 3) { const u = root.parentElement && root.parentElement.closest(SELD); if (u) cevirEl(u); cevirMetin(root); return }
+    if (root.nodeType !== 1) return;
     walkEl(root);
-    // metin düğümleri
-    const it = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
-      acceptNode(n) {
-        const p = n.parentNode;
-        if (!p || SKIP[p.nodeName]) return NodeFilter.FILTER_REJECT;
-        /* eleman düzeyinde çevrilen kapsayıcıların içine girilmez */
-        for (let e = p; e && e !== root; e = e.parentElement) if (e.__key) return NodeFilter.FILTER_REJECT;
-        if (inNoTr(p)) return NodeFilter.FILTER_REJECT;
-        return n.nodeValue && n.nodeValue.trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
-      }
-    });
-    const list = []; let n;
+    const it = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), list = []; let n;
     while ((n = it.nextNode())) list.push(n);
-    for (const t of list) {
-      if (t.__o === undefined) t.__o = t.nodeValue;
-      const raw = t.__o, s = raw.trim();
-      const v = tr(s);
-      t.nodeValue = v == null ? raw : raw.replace(s, v);
-    }
-    // öznitelikler
-    const els = root.querySelectorAll ? root.querySelectorAll('[title],[placeholder],[aria-label]') : [];
-    const all = (root.nodeType === 1 && (root.hasAttribute('title') || root.hasAttribute('placeholder') || root.hasAttribute('aria-label'))) ? [root, ...els] : [...els];
-    for (const el of all) {
-      if (inNoTr(el)) continue;
-      for (const a of ATTRS) {
-        if (!el.hasAttribute(a)) continue;
-        const k = '__o_' + a;
-        if (el[k] === undefined) el[k] = el.getAttribute(a);
-        const raw = el[k], v = tr((raw || '').trim());
-        el.setAttribute(a, v == null ? raw : v);
-      }
-    }
+    list.forEach(cevirMetin);
+    cevirOz(root);
+    root.querySelectorAll('[title],[placeholder],[aria-label]').forEach(cevirOz);
   }
 
   /* SÖZLÜK SONRADAN BÜYÜYEBİLİR
@@ -431,23 +437,28 @@
   function reset() {
     try {
       for (const el of document.querySelectorAll(SELD)) {
-        if (el.__oHTML !== undefined) el.innerHTML = el.__oHTML;
-        delete el.__noTr; delete el.__oHTML; delete el.__key;
+        if (el.__oHTML !== undefined && el.textContent === el.__yaz) el.innerHTML = el.__oHTML;
+        delete el.__oHTML; delete el.__key; delete el.__dil; delete el.__yaz;
       }
     } catch (_) { }
     applyAll();
   }
 
-  let pending = false, obs = null;
+  let pending = false, obs = null; const kuy = new Set();
+  const birak = () => { if (obs) obs.takeRecords() };   // kendi yazdıklarımız yeni iş doğurmasın
   function applyAll() {
     walk(document.body);
     try { document.documentElement.lang = cur } catch (_) { }
-    renderPicker();
+    renderPicker(); birak();
   }
   function schedule(root) {
-    if (cur === 'tr' && !pending) { /* Türkçe'de de özgün metni geri yazmalıyız */ }
+    kuy.add(root || document.body);
     if (pending) return; pending = true;
-    requestAnimationFrame(() => { pending = false; try { walk(root || document.body); renderPicker() } catch (_) { } });
+    requestAnimationFrame(() => {
+      pending = false; const is = [...kuy]; kuy.clear();
+      try { if (is.length > 80 || is.includes(document.body)) walk(document.body); else for (const r of is) if (r.isConnected) walk(r) } catch (e) { console.warn('çeviri:', e) }
+      birak();
+    });
   }
 
   function setLang(c) {
@@ -498,19 +509,18 @@
     if (cur !== 'tr') applyAll();
     if (!obs) {
       obs = new MutationObserver(ms => {
+        if (cur === 'tr') return;                     // kaynak dil: yapılacak iş yok
         for (const m of ms) {
-          if (m.addedNodes && m.addedNodes.length) { schedule(document.body); return }
-          /* Panel başlığı ve açıklaması textContent ile yazılıyor; yalnız
-             childList dinlenirse bu değişiklikler çeviriye hiç uğramıyordu. */
-          if (m.type === 'characterData') { schedule(document.body); return }
+          if (m.type === 'childList') m.addedNodes.forEach(n => schedule(n));
+          else schedule(m.target);
         }
       });
-      obs.observe(document.body, { childList: true, subtree: true, characterData: true });
+      obs.observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ATTRS });
     }
     const dlg = document.getElementById('setDlg');
     if (dlg && !dlg.__i18n) {
       dlg.__i18n = true;
-      new MutationObserver(() => { if (dlg.open) schedule(dlg) }).observe(dlg, { attributes: true, attributeFilter: ['open'] });
+      new MutationObserver(() => { if (dlg.open && cur !== 'tr') schedule(dlg) }).observe(dlg, { attributes: true, attributeFilter: ['open'] });
     }
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();

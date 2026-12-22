@@ -365,6 +365,7 @@ Kararlar ve görevler|Decisions and tasks|Beschlüsse und Aufgaben|Décisions et
 Çalışma kütüphaneden silinecek. Bu işlem geri alınamaz.|This work will be deleted from the library. This cannot be undone.|Die Arbeit wird aus der Bibliothek gelöscht. Das lässt sich nicht rückgängig machen.|Ce travail sera supprimé de la bibliothèque. C'est irréversible.|El trabajo se eliminará de la biblioteca. No se puede deshacer.
 Disk dolu, çalışma kaydedilemedi. Yer açıp yeniden dene.|Disk full, work not saved. Free some space and try again.|Datenträger voll, nicht gespeichert. Bitte Platz schaffen.|Disque plein, travail non enregistré. Libérez de l'espace.|Disco lleno, no se guardó. Libera espacio e inténtalo.
 Çalışma kaydedilemedi. Birazdan yeniden denenecek.|Work not saved. It will retry shortly.|Nicht gespeichert. Neuer Versuch folgt gleich.|Travail non enregistré. Nouvel essai bientôt.|No se guardó. Se reintentará en breve.
+Mürekkep Yoğunluğu|Ink density|Tintendichte|Densité de l'encre|Densidad de tinta
 Sorumlu|Owner|Zuständig|Responsable|Responsable
 İpuçları ve sorular|Cues and questions|Stichworte und Fragen|Indices et questions|Pistas y preguntas
 `;
