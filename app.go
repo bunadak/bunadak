@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"sort"
@@ -21,6 +22,8 @@ import (
 type App struct {
 	ctx context.Context
 	dir string
+	// savePath is the last path picked in SaveDialog (see AppendFile).
+	savePath string
 }
 
 // NotebookMeta is the lightweight index entry shown in the library.
@@ -143,6 +146,55 @@ func (a *App) ExportFile(defaultName string, data string) (string, error) {
 		return "", err
 	}
 	return dest, nil
+}
+
+// SaveDialog asks where to save a (possibly very large) file. The returned path
+// is the only one AppendFile accepts, so the page cannot write anywhere else.
+func (a *App) SaveDialog(defaultName string) (string, error) {
+	dest, err := runtime.SaveFileDialog(a.ctx, runtime.SaveDialogOptions{
+		DefaultFilename: defaultName,
+		Title:           "Dışa Aktar",
+	})
+	if err != nil || dest == "" {
+		return "", err
+	}
+	a.savePath = dest
+	return dest, nil
+}
+
+// AppendFile writes one base64 chunk to the file picked in SaveDialog. The data
+// goes to a temporary file that replaces the target only after the last chunk:
+// a failed save never destroys an existing file.
+func (a *App) AppendFile(path string, chunk string, first bool, last bool) error {
+	if path == "" || path != a.savePath {
+		return errors.New("path was not chosen in the save dialog")
+	}
+	raw, err := base64.StdEncoding.DecodeString(chunk)
+	if err != nil {
+		return err
+	}
+	tmp := path + ".yaziliyor"
+	mode := os.O_WRONLY | os.O_CREATE | os.O_APPEND
+	if first {
+		mode = os.O_WRONLY | os.O_CREATE | os.O_TRUNC
+	}
+	f, err := os.OpenFile(tmp, mode, 0o644)
+	if err != nil {
+		return err
+	}
+	_, err = f.Write(raw)
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
+		os.Remove(tmp)
+		return err
+	}
+	if last {
+		a.savePath = ""
+		return os.Rename(tmp, path)
+	}
+	return nil
 }
 
 // Quit closes the application (bound fallback for the frontend exit hook).

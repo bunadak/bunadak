@@ -8,6 +8,7 @@
 <link rel="stylesheet" href="libs/fonts/excalifont.css">
 <link rel="stylesheet" href="notis.css">
 <link rel="stylesheet" href="pro-theme.css">
+<link rel="stylesheet" href="pro-ui.css">
 
 </head>
 <body>
@@ -176,7 +177,7 @@
       </div>
     </div>
     <div id="libList"></div>
-    <p class="lib-note">PDF ve görsel çalışmaların otomatik ve sessizce buraya kaydedilir. Bir karta dokunarak kaldığın yerden devam et.</p>
+    <p class="lib-note">Çizdiğin her şey kendiliğinden buraya kaydedilir. Bir karta dokunup kaldığın yerden sürdür.</p>
   </div>
 </aside>
 
@@ -287,11 +288,11 @@
 
         <!-- 3 · HAZIR UÇLAR — küçük resimlerin her biri GERÇEK motorla,
              seçili kalemle, o ayarlarla çizilir. Sabit resim değildir. -->
-        <div class="pkx-sec">Hazır uçlar<span class="pkx-sub" id="pkPresetSub">seçili kalem için — dokun, anında uygulanır</span></div>
+        <div class="pkx-sec">Hazır uçlar<span class="pkx-sub" id="pkPresetSub" hidden></span></div>
         <div class="pkx-presets" id="pkPresets"></div>
 
         <!-- 4 · VARSAYILANLAR — eskiden "Ek Ayarlar" katının içindeydi -->
-        <div class="pkx-sec">Varsayılanlar<span class="pkx-sub">uygulama her açılışta buradan başlar</span></div>
+        <div class="pkx-sec">Açılış değerleri</div>
         <!-- Varsayılanlar — v3.6 YENİDEN TASARIM.
              Eski düzende etiketler sarmıyordu (white-space:nowrap) ve uzun
              etiketli kart içeriğini dışarı itiyordu; panelde 15 px yatay
@@ -310,7 +311,7 @@
         </div>
 
         <!-- 5 · ÇARK KALEMLERİ — eskiden "Ek Ayarlar" katının en dibindeydi -->
-        <div class="pkx-sec">Çark kalemleri<span class="pkx-sub">sağ tık basılı tut &rsaquo; Kalem</span></div>
+        <div class="pkx-sec">Sağ tık halkasındaki kalemler</div>
         <div id="cpenSet"></div>
       </div>
       <div class="set-pane" id="sp-draw">
@@ -406,7 +407,7 @@
 <dialog id="pageDlg">
   <div class="dlg-head"><h3>Sayfa Özellikleri</h3><button class="tbtn" onclick="pageDlg.close()">✕</button></div>
   <div class="dlg-body">
-    <div class="fld"><label>SAYFA ETİKETİ</label><input id="pgName"></div>
+    <div class="fld"><label>Sayfa adı</label><input id="pgName"></div>
     <div class="fld"><label>KÂĞIT TÜRÜ</label>
       <select id="pgPaper">
         <option value="plain">Düz</option><option value="lined">Çizgili</option><option value="dotted">Noktalı</option>
@@ -458,5 +459,10 @@
 <script src="pro-kaydirak.js"></script>
 <script src="pro-num.js"></script>
 <script src="pro-present.js"></script>
+<script src="pro-sablon.js"></script>
+<script src="pro-ayarlar.js"></script>
+<script src="pro-arayuz.js"></script>
+<script src="pro-ara.js"></script>
+<script src="pro-i18n11.js"></script>
 </body>
 </html>

@@ -544,21 +544,29 @@ function fitPresent(){const p=page(),fr=fitRect();
 /* ============================================================
    KÂĞIT DESENLERİ
 ============================================================ */
+let _pkR='',_pkK=false;
+function paperKoyu(){const h=kagitRengi();if(h===_pkR)return _pkK;_pkR=h;const n=parseInt(String(h).replace('#',''),16);
+  return _pkK=((n>>16&255)*.299+(n>>8&255)*.587+(n&255)*.114)<120}
 function paperPattern(c,pp,x0,y0,x1,y1){
-  c.save();c.lineWidth=1;
+  c.save();c.lineWidth=1;if(pp==='iso'){c.beginPath();c.rect(x0,y0,x1-x0,y1-y0);c.clip()}
   const g=32,fine=10;
+  /* Koyu tahtada (kara tahta vb.) aynı desen açık tonla: eskiden görünmüyordu */
+  const koyu=paperKoyu(),R=(r,a)=>koyu?'rgba(196,210,245,'+(a*.95).toFixed(3)+')':'rgba('+r+','+a+')';
   const strokeLines=(step,color,horiz,vert)=>{c.strokeStyle=color;c.beginPath();
     if(vert)for(let x=Math.floor(x0/step)*step;x<=x1;x+=step){c.moveTo(x,y0);c.lineTo(x,y1)}
     if(horiz)for(let y=Math.floor(y0/step)*step;y<=y1;y+=step){c.moveTo(x0,y);c.lineTo(x1,y)}
     c.stroke()};
-  if(pp==='lined')strokeLines(g,'rgba(60,90,160,.20)',true,false);
-  else if(pp==='grid')strokeLines(g,'rgba(60,90,160,.16)',true,true);
-  else if(pp==='graph'){strokeLines(fine,'rgba(200,90,80,.10)',true,true);strokeLines(fine*5,'rgba(200,90,80,.22)',true,true)}
-  else if(pp==='dotted'){c.fillStyle='rgba(60,90,160,.30)';for(let x=Math.floor(x0/28)*28;x<=x1;x+=28)for(let y=Math.floor(y0/28)*28;y<=y1;y+=28){c.beginPath();c.arc(x,y,1.1,0,7);c.fill()}}
-  else if(pp==='iso'){c.strokeStyle='rgba(60,90,160,.16)';const st=26,t=Math.tan(Math.PI/6),W=x1-x0,H=y1-y0;c.beginPath();
-    for(let i=-Math.ceil(H/(st/t));i<W/st+Math.ceil(H/(st/t));i++){const bx=x0+i*st;c.moveTo(bx,y0);c.lineTo(bx+H/t,y1);c.moveTo(bx,y0);c.lineTo(bx-H/t,y1)}c.stroke()}
-  else if(pp==='coord'){strokeLines(g,'rgba(60,90,160,.13)',true,true);const cx=(x0+x1)/2,cy=(y0+y1)/2;c.strokeStyle='rgba(30,50,110,.55)';c.lineWidth=1.6;c.beginPath();c.moveTo(x0,cy);c.lineTo(x1,cy);c.moveTo(cx,y0);c.lineTo(cx,y1);c.stroke();
-    c.fillStyle='rgba(30,50,110,.55)';c.beginPath();c.moveTo(x1,cy);c.lineTo(x1-10,cy-5);c.lineTo(x1-10,cy+5);c.fill();c.beginPath();c.moveTo(cx,y0);c.lineTo(cx-5,y0+10);c.lineTo(cx+5,y0+10);c.fill()}
+  if(pp==='lined')strokeLines(g,R('60,90,160',.20),true,false);
+  else if(pp==='grid')strokeLines(g,R('60,90,160',.16),true,true);
+  else if(pp==='graph'){strokeLines(fine,R('200,90,80',.10),true,true);strokeLines(fine*5,R('200,90,80',.22),true,true)}
+  else if(pp==='dotted'){c.fillStyle=R('60,90,160',.30);for(let x=Math.floor(x0/28)*28;x<=x1;x+=28)for(let y=Math.floor(y0/28)*28;y<=y1;y+=28){c.beginPath();c.arc(x,y,1.1,0,7);c.fill()}}
+  else if(pp==='iso'){   // gerçek izometrik: ±30° ve dikey; başlangıcı sayfaya bağlı, ekranla kaymaz
+    const st=30,t=Math.tan(Math.PI/6),dx=st/(2*t);c.strokeStyle=R('60,90,160',.18);c.beginPath();
+    for(let k=Math.floor((y0-t*x1)/st)*st;k<=y1-t*x0;k+=st){c.moveTo(x0,t*x0+k);c.lineTo(x1,t*x1+k)}
+    for(let k=Math.floor((y0+t*x0)/st)*st;k<=y1+t*x1;k+=st){c.moveTo(x0,-t*x0+k);c.lineTo(x1,-t*x1+k)}c.stroke();
+    c.strokeStyle=R('60,90,160',.10);c.beginPath();for(let x=Math.floor(x0/dx)*dx;x<=x1;x+=dx){c.moveTo(x,y0);c.lineTo(x,y1)}c.stroke()}
+  else if(pp==='coord'){strokeLines(g,R('60,90,160',.13),true,true);const cx=(x0+x1)/2,cy=(y0+y1)/2;c.strokeStyle=R('30,50,110',.55);c.lineWidth=1.6;c.beginPath();c.moveTo(x0,cy);c.lineTo(x1,cy);c.moveTo(cx,y0);c.lineTo(cx,y1);c.stroke();
+    c.fillStyle=R('30,50,110',.55);c.beginPath();c.moveTo(x1,cy);c.lineTo(x1-10,cy-5);c.lineTo(x1-10,cy+5);c.fill();c.beginPath();c.moveTo(cx,y0);c.lineTo(cx-5,y0+10);c.lineTo(cx+5,y0+10);c.fill()}
   c.restore();
 }
 
@@ -1183,7 +1191,7 @@ function redraw(){ctx.imageSmoothingQuality='high';
         ctx.save();ctx.fillStyle='rgba(17,24,39,.10)';
         ctx.font=(13/Math.max(.4,view.s))+'px Manrope,sans-serif';ctx.textAlign='center';
         ctx.fillText(pg._pdfHata>2?tr('Bu sayfa çizilemedi'):tr('sayfa yükleniyor…'),pg.w/2,pg.h/2);ctx.restore()}
-      paperPattern(ctx,pg.paper,0,0,pg.w,pg.h);
+      paperPattern(ctx,pg.paper,0,0,pg.w,pg.h,pg);
       if(i===cur)drawGridHint(pg,0,0,pg.w,pg.h);
       ctx.restore();
       ctx.restore();
@@ -1228,6 +1236,7 @@ function redraw(){ctx.imageSmoothingQuality='high';
   if(selection.length){const off=curOff();ctx.save();ctx.translate(off.x,off.y);drawSelection();ctx.restore()}
   syncTextEditPos();
   if(window.proPdfHD)proPdfHD.cizildi();
+  if(window.cizimSonu)for(const f of cizimSonu)f();
 }
 /* TEMBEL SAYFA GÖRSELİ YÜKLEYİCİ + BELLEK TAHLİYESİ
    200 sayfalık PDF açılırken artık TÜM görseller çözülmez (4+ GB bellek!) —
@@ -3770,7 +3779,7 @@ $$('.stab').forEach(t=>t.addEventListener('click',()=>{
 function renderPageTo(c,p,scale){INK.z=1;INK.q=scale;const g=c.getContext('2d');g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,c.width,c.height);
   g.setTransform(scale,0,0,scale,0,0);g.fillStyle=kagitRengi();g.fillRect(0,0,p.w,p.h);
   if(p.bgImg&&p.bgImg.complete)drawPageBg(g,p,p.w,p.h);
-  paperPattern(g,p.paper,0,0,p.w,p.h);
+  paperPattern(g,p.paper,0,0,p.w,p.h,p);
   for(const l of p.layers){if(!l.visible)continue;g.save();g.globalAlpha=l.opacity;for(const o of cizimSirasi(l))drawObj(g,o);g.restore()}}
 /* SAYFA PANELİNDEN ÇOĞALTMA — kullanıcının bildirdiği bozukluğun kaynağı.
    İki kusuru vardı:
@@ -4828,6 +4837,7 @@ function pageToSVG(p){
   if(pdfSanal(p)){_bg=null;if(p.bgImg){const c=document.createElement('canvas');c.width=p.bgImg.width;c.height=p.bgImg.height;
     c.getContext('2d').drawImage(p.bgImg,0,0);_bg=c.toDataURL('image/jpeg',.94)}}
   if(_bg)parts.push('<image href="'+svgEsc(_bg)+'" x="0" y="0" width="'+p.w+'" height="'+p.h+'"/>');
+  if(window.kagitSVG)parts.push(kagitSVG(p));
   const num=v=>(Math.round(v*100)/100);
   let maskeNo=1;
   const emitMetin=o=>{
@@ -5052,7 +5062,9 @@ $$('.set-tab').forEach(t=>t.addEventListener('click',()=>{
    diğer kaynağı buydu. */
 function openDlg(d){
   if(!d)return false;
-  try{if(d.open)return true;d.showModal();return true}
+  /* Odak pencerenin kendisinde başlar: ilk düğme ya da arama kutusu boş yere yanmasın */
+  const odak=()=>{const a=document.activeElement;if(a&&a!==d&&d.contains(a)&&!a.hasAttribute('autofocus')&&!d.classList.contains('ask-dlg')){d.tabIndex=-1;d.focus({preventScroll:true})}return true};
+  try{if(d.open)return true;d.showModal();return odak()}
   catch(_){try{d.close()}catch(_){}try{d.showModal();return true}catch(_){return false}}
 }
 window.openDlg=openDlg;
@@ -5270,10 +5282,10 @@ $('#homeBtn').addEventListener('click',async()=>{
   const hasContent=doc.pages.some(p=>p.layers.some(l=>l.objects.length))||doc.pages.length>1;
   /* Tahta kaydı varsayılan KAPALI olduğu için bu işlem çalışmayı tamamen
      yok edebilir — içerik varken önce onay sorulur. */
-  let boardSaved=true;try{boardSaved=localStorage.getItem('notis_board_save')==='1'}catch(_){}
+  let boardSaved=true;try{boardSaved=localStorage.getItem('notis_board_save')!=='0'}catch(_){}
   if(hasContent&&!boardSaved&&(!window.LIB||!doc.pages.some(p=>p.bg))){
     const ok=await askConfirm({title:'Yeni boş tahtaya geç',
-      body:'Bu tahtadaki çizimler <b>kaydedilmiyor</b> (Ayarlar › Depolama › “Tahta çizimlerini de kaydet” kapalı). '+
+      body:'Bu tahtadaki çizimler <b>kaydedilmiyor</b> (Ayarlar › Kayıt ve yedek › “Tahtaları da kaydet” kapalı). '+
            'Devam edersen bu çalışma kaybolur.',
       okText:'Yine de devam et',danger:true});
     if(!ok)return;
@@ -5940,19 +5952,19 @@ function applyCPen(i){const p=CPENS[i];if(!p)return;
   const tn=$('#toolName');if(tn)tn.textContent=p.n;
   toast(p.n+' aktif — çark kalemi')}
 function renderCPenSet(){const box=$('#cpenSet');if(!box)return;box.innerHTML='';
-  const F=[['width','Kalınlık (px)','num',.5,40,.1],['op','Opaklık','pct'],
-    ['pressure','Pressure (basınç etkisi)','pct'],['velocity','Velocity (hız etkisi)','pct'],
-    ['streamline','Streamline','pct'],['smoothing','Smoothing','pct'],['stab','Stabilizer','pct'],
-    ['predict','Prediction (ms)','num',0,40,1],
-    ['thin','Thinning (incelme genliği)','pct'],['flow','Flow (akış)','pct'],
-    ['taperS','Taper Start (px)','num',0,30,1],['taperE','Taper End (px)','num',0,30,1],
-    ['tx','Texture (doku)','pct'],['gr','Grain (tanecik)','pct'],['ns','Noise (pürüz)','pct'],
-    ['wet','Wetness (ıslaklık)','pct'],['sp','Spacing (aralık)','pct'],
-    ['sprayR','Sprey Yarıçapı (px)','num',4,60,1],['sprayD','Sprey Yoğunluğu','pct']];
+  const F=[['width','Kalınlık','num',.5,40,.1],['op','Opaklık','pct'],
+    ['pressure','Basınç etkisi','pct'],['velocity','Hız etkisi','pct'],
+    ['streamline','Akıcılık','pct'],['smoothing','Yumuşatma','pct'],['stab','Titreme azaltma','pct'],
+    ['predict','Gecikme tahmini','num',0,40,1],
+    ['thin','İncelme','pct'],['flow','Akış','pct'],
+    ['taperS','Giriş incelmesi','num',0,30,1],['taperE','Çıkış incelmesi','num',0,30,1],
+    ['tx','Doku','pct'],['gr','Tanecik','pct'],['ns','Pürüz','pct'],
+    ['wet','Islaklık','pct'],['sp','Aralık','pct'],
+    ['sprayR','Sprey yarıçapı','num',4,60,1],['sprayD','Sprey yoğunluğu','pct']];
   CPENS.forEach((p,pi)=>{
-    const h=document.createElement('div');h.className='set-sec-t';h.style.marginTop=pi?'18px':'4px';
-    h.textContent='Kalem '+(pi+1)+' — '+p.n;box.appendChild(h);
-    const dd=document.createElement('div');dd.className='d';dd.style.margin='0 0 8px';dd.textContent=p.d;box.appendChild(dd);
+    const det=document.createElement('details');det.className='cp-kat';
+    const sm=document.createElement('summary');const sn=document.createElement('b'),sd=document.createElement('span');sn.textContent=p.n;sd.textContent=String(p.d).replace(/^⭐\s*/,'');sm.append(sn,sd);
+    const kr=document.createElement('div');kr.className='ay-kart';det.append(sm,kr);box.appendChild(det);
     for(const[key,lbl,kind,mn,mx,st]of F){
       if(!(key in p))continue;   // yalnız bu kalemin tanımladığı alanlar (ör. sprey alanları sadece Air Brush)
       const row=document.createElement('div');row.className='set-row';
@@ -5971,10 +5983,8 @@ function renderCPenSet(){const box=$('#cpenSet');if(!box)return;box.innerHTML=''
           if(curCP===p&&key==='width'){penSize=p.width;$('#sizeRng').value=penSize;$('#sizeOut').textContent=penSize}
           saveOpts()});
       }
-      row.appendChild(inp);box.appendChild(row);
+      row.appendChild(inp);kr.appendChild(row);
     }
-    const st2=document.createElement('div');st2.className='d';st2.style.margin='6px 0 0';
-    st2.textContent=(pi===0?'⭐ Varsayılan · ':'')+'Brush Engine: '+ENGINE_DEFAULTS.quality+' · '+ENGINE_DEFAULTS.strokeInterpolation+' interpolasyon · '+ENGINE_DEFAULTS.velocityFiltering+' hız süzgeci · Anti Alias: Ultra · Palm Rejection: Açık';box.appendChild(st2);
   });
 }
 
@@ -6645,15 +6655,28 @@ const LIB=(()=>{
   const hasContent=()=>doc.pages.some(p=>p.bg||p.layers.some(l=>l.objects.length))||doc.pages.length>1;
   function serialize(){return JSON.stringify({title:doc.title,cur,
     pages:doc.pages.map(p=>serializePage(p))},jsonSafe)}
-  function thumb(){try{const p=doc.pages[0];const w=220,h=Math.max(80,Math.min(300,Math.round(w*p.h/p.w)));
-    const c=document.createElement('canvas');c.width=w;c.height=h;renderPageTo(c,p,w/p.w);
-    return c.toDataURL('image/jpeg',.72)}catch{return ''}}
+  /* Kapak: ilk sayfa. Sonsuz tahtada sabit bir köşe değil, İÇERİĞİN kendisi;
+     PDF'in ilk sayfası bellekte değilse null (eski kapak korunur). */
+  function thumb(){try{const p=doc.pages[0];
+    if(pdfSanal(p)&&!p.bgImg)return null;
+    const c=document.createElement('canvas'),w=440;let kx=0,ky=0,kw=p.w,kh=p.h;
+    if(boardMode()){let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
+      for(const l of p.layers)if(l.visible)for(const o of l.objects){const b=bboxOf(o);x0=Math.min(x0,b.x0);y0=Math.min(y0,b.y0);x1=Math.max(x1,b.x1);y1=Math.max(y1,b.y1)}
+      if(x1>x0){const pay=Math.max(30,(x1-x0)*.06);kx=x0-pay;ky=y0-pay;kw=Math.max(300,x1-x0+2*pay);kh=Math.max(kw*.62,Math.min(kw*1.4,y1-y0+2*pay))}}
+    c.width=w;c.height=Math.max(120,Math.min(660,Math.round(w*kh/kw)));
+    if(boardMode()){const oz=INK.z,oq=INK.q,k=w/kw,g=c.getContext('2d');INK.z=1;INK.q=k;g.setTransform(k,0,0,k,-kx*k,-ky*k);g.fillStyle=boardBg();g.fillRect(kx,ky,kw,c.height/k);
+      if(p.bgImg&&p.bgImg.complete)drawPageBg(g,p,p.w,p.h);
+      for(const l of p.layers){if(!l.visible)continue;g.save();g.globalAlpha=l.opacity;for(const o of cizimSirasi(l))drawObj(g,o);g.restore()}
+      INK.z=oz;INK.q=oq}
+    else{const oz=INK.z,oq=INK.q;renderPageTo(c,p,w/p.w);INK.z=oz;INK.q=oq}
+    return c.toDataURL('image/jpeg',.8)}catch{return ''}}
   async function saveNow(){
-    if(kind==='board'&&localStorage.getItem('notis_board_save')!=='1')return; // tahta kaydı opsiyonel (varsayılan kapalı)
+    if(kind==='board'&&localStorage.getItem('notis_board_save')==='0')return; // varsayılan AÇIK: çizilen hiçbir şey kaybolmaz
     if(!AS()||scratch||!hasContent())return;
     try{
       const meta={id:sessId,title:doc.title||'Adsız Tahta',updatedAt:Date.now(),
         pages:doc.pages.length,kind,thumb:thumb()};
+      if(meta.thumb===null){let e=null;try{e=await tx('meta','readonly',s=>s.get(sessId))}catch(_){}meta.thumb=e&&e.thumb||''}
       if(SRV){
         /* İNCE YAMA: değişmeyen sayfa görselleri '@keep' — 50MB yerine KB'lar gider */
         const thin=JSON.stringify({title:doc.title,cur,
@@ -6681,8 +6704,8 @@ const LIB=(()=>{
       fillPane(); // depolama paneli açıksa sayıları tazele (sessiz)
     }catch(e){console.warn('kütüphane kaydı:',e)}
   }
-  let dirtyT0=0;
-  function dirty(){if(!AS())return;clearTimeout(tmr);
+  let dirtyT0=0,sonKirli=0;
+  function dirty(){if(!AS())return;sonKirli=Date.now();clearTimeout(tmr);
     if(!dirtyT0)dirtyT0=Date.now();
     tmr=setTimeout(()=>{
       /* PERFORMANS: kalem kâğıttayken / nesne sürüklenirken ağır serileştirme
@@ -7044,7 +7067,54 @@ const LIB=(()=>{
   window.addEventListener('beforeunload',()=>{clearTimeout(tmr);saveNow()});
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){clearTimeout(tmr);saveNow()}});
   window.addEventListener('pagehide',()=>{clearTimeout(tmr);saveNow()});
-  return{dirty,fresh,tag,renderLib,fillPane,wipe,exit,openWork,saveNow,saveExternal,all,rename,putBlob,getBlob,
+  /* ÇOĞALT — belge, görseller ve PDF kaynağıyla birlikte */
+  async function cogalt(id){
+    if(id===sessId){clearTimeout(tmr);await saveNow()}
+    const rec=await tx('data','readonly',s=>s.get(id)),meta=await tx('meta','readonly',s=>s.get(id));
+    if(!rec||!meta)throw new Error('kayıt bulunamadı');
+    const nid=uid(),keys=(await tx('bg','readonly',s=>s.getAllKeys())||[]).filter(k=>String(k).startsWith(id+'::'));
+    for(const k of keys){const r=await tx('bg','readonly',s=>s.get(k),60000);if(r)await tx('bg','readwrite',s=>{s.put({k:nid+String(k).slice(id.length),d:r.d});return null},180000)}
+    await tx('data','readwrite',s=>s.put({...rec,id:nid}));
+    await tx('meta','readwrite',s=>s.put({...meta,id:nid,title:(meta.title||'Adsız')+' (kopya)',updatedAt:Date.now()}));
+    renderLib();return nid;
+  }
+  /* YEDEK — "NOTISYDK" + 4 bayt dizin uzunluğu + dizin (JSON) + gövdeler.
+     PDF'ler ham bayt olarak girer; bütün kütüphane belleğe alınmaz. */
+  async function yedekYap(ilerle){
+    clearTimeout(tmr);await saveNow();
+    const diz=[],par=[];let say=0;
+    const metas=await tx('meta','readonly',s=>s.getAll()),dk=await tx('data','readonly',s=>s.getAllKeys()),bk=await tx('bg','readonly',s=>s.getAllKeys()),N=dk.length+bk.length;
+    const ekle=(b,o)=>{par.push(b);diz.push({...o,n:b.size})};
+    for(const k of dk){ekle(new Blob([JSON.stringify(await tx('data','readonly',s=>s.get(k)))]),{t:'data',k});ilerle&&ilerle(++say,N)}
+    for(const k of bk){const r=await tx('bg','readonly',s=>s.get(k),60000);if(r&&r.d!=null)ekle(r.d instanceof Blob?r.d:new Blob([r.d]),{t:'bg',k,b:r.d instanceof Blob?1:0});ilerle&&ilerle(++say,N)}
+    const ay={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(/^notis_/.test(k)&&k!=='notis_sess1')ay[k]=localStorage.getItem(k)}
+    const bas=new TextEncoder().encode(JSON.stringify({v:1,at:Date.now(),metas,ay,diz})),u=new Uint8Array(4);new DataView(u.buffer).setUint32(0,bas.length);
+    return{blob:new Blob(['NOTISYDK',u,bas,...par],{type:'application/octet-stream'}),kayit:metas.length};
+  }
+  async function yedekOku(f){
+    if(await f.slice(0,8).text()!=='NOTISYDK')throw new Error('bu dosya bir Notis yedeği değil');
+    const n=new DataView(await f.slice(8,12).arrayBuffer()).getUint32(0);
+    let o;try{o=JSON.parse(await f.slice(12,12+n).text())}catch(_){throw new Error('yedek dosyası bozuk')}
+    let y=12+n;for(const d of o.diz){d.y=y;y+=d.n}
+    if(y!==f.size)throw new Error('yedek dosyası eksik ya da bozuk');
+    return o;
+  }
+  /* Birleştirir: aynı kayıt varsa yeni olan kalır, hiçbir çalışma silinmez. */
+  async function yedekYukle(f,o,ilerle){
+    const var_=new Map((await tx('meta','readonly',s=>s.getAll())).map(m=>[m.id,m.updatedAt||0]));
+    const al=o.metas.filter(m=>!var_.has(m.id)||var_.get(m.id)<(m.updatedAt||0)),ids=new Set(al.map(m=>m.id));
+    let i=0;const D=o.diz.filter(d=>ids.has(d.t==='data'?d.k:String(d.k).split('::')[0]));
+    for(const d of D){
+      const b=f.slice(d.y,d.y+d.n);
+      if(d.t==='data'){const r=JSON.parse(await b.text());await tx('data','readwrite',s=>s.put(r))}
+      else{const v=d.b?new Blob([await b.arrayBuffer()],{type:'application/pdf'}):await b.text();await tx('bg','readwrite',s=>{s.put({k:d.k,d:v});return null},180000);bgWritten.add(d.k)}
+      ilerle&&ilerle(++i,D.length);
+    }
+    for(const m of al)await tx('meta','readwrite',s=>s.put(m));
+    const acik=ids.has(sessId);renderLib();fillPane();
+    return{yeni:al.length,ayni:o.metas.length-al.length,acik};
+  }
+  return{cogalt,yedekYap,yedekOku,yedekYukle,softDelete,dirty,fresh,tag,renderLib,fillPane,wipe,exit,openWork,saveNow,saveExternal,all,rename,putBlob,getBlob,
     setQuery:(q)=>{libQ=q;renderLib()},setSort:(s2)=>{libSort=s2;renderLib()},
     setKind:(k)=>{libKind=k;renderLib()},setView:setLibView,view:()=>libView,
     currentId:()=>sessId};
@@ -7151,7 +7221,7 @@ $$('#sInkQSeg button').forEach((b,i)=>b.addEventListener('click',()=>{
    (Ayarlar › Kısayollar › 'Panel gizle döngüsü', varsayılan F9). */
 {const ur=$('#uiRestore');if(ur)ur.addEventListener('click',()=>{S.hideLeft=S.hideTop=false;saveOpts();applyPanels(true)});}
 {const b=$('#oBoardSave');
- try{b.checked=localStorage.getItem('notis_board_save')==='1'}catch{}
+ try{b.checked=localStorage.getItem('notis_board_save')!=='0'}catch{}
  b.addEventListener('change',()=>{try{localStorage.setItem('notis_board_save',b.checked?'1':'0')}catch{};if(b.checked)LIB.dirty()})}
 {const c=$('#oAutosave');
  try{c.checked=localStorage.getItem('notis_autosave')!=='0'}catch{}
@@ -7341,7 +7411,7 @@ window.addEventListener('keydown',e=>{
     '<div class="set-row"><div><div class="t">🛟 Takılı durumları sıfırla</div>'+
     '<div class="d">Bir kısayol, panel ya da opsiyon aniden cevap vermez olursa uygulamayı kapatmadan buradan toparlayabilirsin. '+
     'Çizimlerine ve kayıtlarına <b>dokunmaz</b>; yalnız yarım kalmış etkileşimleri temizler. Kısayol: <b>Ctrl+Alt+R</b>.</div></div>'+
-    '<button class="btn" id="healBtn" type="button">Onar</button></div>'+
+    '<button class="ghost" id="healBtn" type="button">Onar</button></div>'+
     '<div class="set-row"><div><div class="t">🧾 Son bildirimler</div><div class="d" id="healLog">Kayıt yok.</div>'+
     '<div class="d" style="margin-top:6px;opacity:.75">Ekran bildirimleri kapalıyken de her mesaj buraya yazılır.</div></div></div>';
   while(w.firstChild)sp.appendChild(w.firstChild);

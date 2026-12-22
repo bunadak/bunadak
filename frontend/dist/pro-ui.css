@@ -1,0 +1,212 @@
+/* ============================================================================
+   ARAYÜZ DİLİ — en son yüklenen katman.
+   Kurallar: tek vurgu rengi, düz yüzey, ince çizgi. Seçili olan nötr zeminle,
+   etkin araç vurgu rengiyle gösterilir. Parıltı, degrade ve köşe gölgesi yok.
+   ========================================================================= */
+:root {
+  --acc-grad: var(--acc);
+  --acc-glow: none;
+  --yuz: color-mix(in srgb, var(--tx) 4.5%, var(--p1));
+  --yuz2: color-mix(in srgb, var(--tx) 9%, var(--p1));
+  --cizgi: color-mix(in srgb, var(--tx) 11%, transparent);
+  --cizgi2: color-mix(in srgb, var(--tx) 20%, transparent);
+  --yumusak: color-mix(in srgb, var(--tx) 66%, var(--p1));
+  --golge: 0 1px 2px rgba(0,0,0,.18), 0 12px 32px -14px rgba(0,0,0,.45);
+}
+[data-theme="light"], [data-theme="paper"] { --golge: 0 1px 2px rgba(20,28,60,.08), 0 14px 34px -16px rgba(20,28,60,.32) }
+:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px }
+button:focus:not(:focus-visible) { outline: none }
+.gizli { display: none !important }
+[hidden] { display: none !important }
+#stage::before, #stage::after { display: none !important }
+
+/* ------------------------------------------------------------ paneller */
+#topbar, #rail, #side { border: 1px solid var(--cizgi) !important; box-shadow: var(--golge) !important }
+#logo svg { filter: none !important }
+#topbar #toolName { color: var(--tx) !important; font-weight: 700 !important; letter-spacing: 0 !important; text-transform: none !important }
+html body .tbtn { background: transparent !important; border-color: transparent !important; box-shadow: none !important; color: var(--yumusak); transform: none !important }
+html body .tbtn:hover { background: var(--yuz2) !important; color: var(--tx) }
+html body .tbtn.on { background: var(--yuz2) !important; color: var(--acc) !important }
+html body .tbtn:disabled { opacity: .32 }
+#ekleBtn { background: var(--acc) !important; color: var(--acc-ink) !important }
+#ekleBtn:hover { filter: brightness(1.07) }
+#rail { align-self: start; max-height: calc(100% - 2 * var(--fl-gap)); scrollbar-width: none }
+#rail .rtool { transform: none !important }
+#rail .rtool:hover { background: var(--yuz2) !important }
+#rail .rtool.on, #rail .rtool.on2 { background: var(--acc) !important; color: var(--acc-ink) !important; --ic-acc: var(--acc-ink); box-shadow: none !important }
+
+/* ---------------------------------------------------------- düğmeler */
+.cta { background: var(--acc) !important; color: var(--acc-ink) !important; box-shadow: none !important; border: 0; border-radius: 10px !important; font-weight: 700; font-size: 13px !important; padding: 9px 16px !important; transform: none !important; justify-content: center; white-space: nowrap }
+.cta:hover { filter: brightness(1.07) } .cta:active { filter: brightness(.95) }
+.ghost { background: transparent !important; border: 1px solid var(--cizgi2) !important; border-radius: 10px !important; font-size: 13px !important; font-weight: 600 !important; padding: 8px 14px !important; justify-content: center; white-space: nowrap }
+.ghost:hover { background: var(--yuz2) !important }
+.sw-toggle { width: 40px; height: 24px }
+.sw-toggle i { background: var(--cizgi2) !important }
+.sw-toggle i::after { width: 18px; height: 18px; background: #fff !important; box-shadow: 0 1px 3px rgba(0,0,0,.35) }
+.sw-toggle input:checked + i { background: var(--acc) !important; box-shadow: none !important }
+.sw-toggle input:checked + i::after { left: 19px; background: #fff !important }
+.sw-toggle input:focus-visible + i { outline: 2px solid var(--acc); outline-offset: 2px }
+.secim, .set-row .pk-seg, #setDlg .ay-kart .pk-seg { display: inline-flex; gap: 2px; padding: 3px; background: var(--yuz2); border: 0 !important; border-radius: 10px; flex: none; max-width: 100% }
+.secim button, .set-row .pk-seg button { min-height: 28px; padding: 5px 12px !important; border: 0 !important; border-radius: 8px !important; font: 600 12.5px Manrope, sans-serif !important; color: var(--yumusak) !important; background: transparent !important; box-shadow: none !important; white-space: nowrap }
+.secim button:hover, .set-row .pk-seg button:hover { color: var(--tx) !important }
+.secim button.on, .set-row .pk-seg button.on { background: var(--p1) !important; color: var(--tx) !important; box-shadow: 0 1px 3px rgba(0,0,0,.22), 0 0 0 1px var(--cizgi) !important }
+.secim button:disabled { opacity: .38; cursor: default }
+.kapat { width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center; font-size: 14px; color: var(--yumusak); flex: none }
+.kapat:hover { background: var(--yuz2); color: var(--tx) }
+.bosluk { flex: 1; min-width: 0 }
+
+/* ---------------------------------------------------------- pencereler */
+dialog { margin: auto; border: 1px solid var(--cizgi) !important; border-radius: 18px !important; box-shadow: 0 30px 80px -20px rgba(0,0,0,.6) !important; color: var(--tx) }
+dialog::backdrop { background: rgba(6,9,20,.46) !important; backdrop-filter: none !important }
+.pencere { background: var(--p1) !important; max-width: 94vw; max-height: 92vh; overflow: hidden }
+.pencere[open] { display: flex; flex-direction: column }
+.pencere .dlg-head { padding: 18px 18px 14px 24px; border: 0; flex: none }
+.pencere .dlg-head h3 { font: 700 19px Sora, sans-serif; letter-spacing: -.01em }
+.pencere .dlg-body { padding: 4px 24px 22px; max-height: none; flex: 1; min-height: 0; overflow: auto }
+.pencere .dlg-foot { padding: 14px 24px; border-top: 1px solid var(--cizgi); flex: none; align-items: center; gap: 10px }
+.pencere .fld label { font: 600 12.5px Manrope, sans-serif; letter-spacing: 0; color: var(--yumusak); text-transform: none !important }
+#expDlg { width: min(660px, 94vw) } #pageDlg { width: min(520px, 94vw) }
+
+/* ------------------------------------------------------------- ayarlar */
+#setDlg.yeni { inset: 0; margin: auto !important; top: 0 !important; left: 0 !important; right: 0; bottom: 0; width: min(1080px, calc(100vw - 48px)); height: min(790px, calc(100vh - 48px)); background: var(--p1) !important; overflow: hidden }
+#setDlg.yeni .set-wrap { grid-template-columns: 232px minmax(0,1fr) }
+#setDlg.yeni .set-tabs { padding: 22px 14px 16px; gap: 2px; border-right: 1px solid var(--cizgi); background: var(--yuz) }
+.yeni .set-brand { padding: 0 8px 12px; display: grid; gap: 14px }
+.yeni .set-brand h3 { font: 700 20px Sora, sans-serif; letter-spacing: -.015em }
+.ay-ara { display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 11px; border-radius: 10px; background: var(--yuz2); color: var(--yumusak); border: 1px solid transparent; min-width: 0 }
+.ay-ara:focus-within { border-color: var(--acc) }
+.ay-ara svg { width: 15px; height: 15px; flex: none }
+.ay-ara input { all: unset; flex: 1; min-width: 0; font: 500 13px Manrope, sans-serif; color: var(--tx); user-select: text }
+.ay-ara input::placeholder { color: var(--yumusak); opacity: .85 }
+#setDlg.yeni .set-tab { display: flex; align-items: center; gap: 11px; min-height: 38px; padding: 7px 11px; border: 0 !important; border-radius: 10px; background: transparent !important; box-shadow: none !important; color: var(--yumusak) !important; margin: 0; transform: none !important }
+#setDlg.yeni .set-tab .tt { font: 600 13.5px Manrope, sans-serif; color: inherit !important }
+#setDlg.yeni .set-tab svg { width: 18px; height: 18px; color: inherit }
+#setDlg.yeni .set-tab:hover { background: var(--yuz2) !important; color: var(--tx) !important }
+#setDlg.yeni .set-tab.on { background: var(--yuz2) !important; color: var(--tx) !important; --ic-acc: var(--acc) }
+#setDlg.yeni .set-tab.on .tt { font-weight: 700 }
+#setDlg.yeni .set-mainhead { padding: 22px 28px 16px; border: 0; align-items: center }
+.yeni .pane-ico { display: none !important }
+.yeni .pane-hd h3 { font: 700 19px Sora, sans-serif; color: var(--tx) !important; letter-spacing: -.01em }
+.yeni .set-mainhead .set-sub { font: 500 13px Manrope, sans-serif; color: var(--yumusak); margin-top: 3px }
+#setDlg.yeni .set-pane { padding: 4px 28px 32px; overflow-y: auto; scrollbar-gutter: stable }
+.ay-grup { margin-bottom: 26px }
+.ay-grup > h4 { font: 700 13px Manrope, sans-serif; color: var(--tx); margin: 0 2px 9px }
+.ay-kart { border: 1px solid var(--cizgi); border-radius: 14px; background: var(--yuz); overflow: hidden }
+.ay-kart .set-row:not([hidden]) { display: flex; align-items: center; gap: 10px 20px; margin: 0; padding: 13px 16px; min-height: 58px; background: transparent !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; flex-wrap: wrap }
+.ay-kart > .set-row + .set-row { border-top: 1px solid var(--cizgi) !important }
+.ay-kart .set-row > div:first-child { flex: 1 1 220px; min-width: 0 }
+.ay-kart .set-row .t { font: 600 13.5px/1.35 Manrope, sans-serif !important; letter-spacing: 0 !important; color: var(--tx) }
+.ay-kart .set-row .d { font: 500 12.5px/1.45 Manrope, sans-serif !important; color: var(--yumusak); margin-top: 2px; max-width: 62ch }
+.ay-kart .set-row.bagli > div:first-child { padding-left: 14px; border-left: 2px solid var(--cizgi2) }
+.degerler { font: 600 12.5px Manrope, sans-serif; color: var(--yumusak); font-variant-numeric: tabular-nums; text-align: right; max-width: 240px }
+.degerler > *, .degerler .rv { font: inherit !important; color: inherit !important }
+.ay-kart .dugmeler { display: flex; gap: 8px; flex-wrap: wrap }
+.ay-kart input[type=range], .set-row input[type=range] { width: 168px }
+.ay-kart input[type=text] { background: var(--p1); border: 1px solid var(--cizgi2); border-radius: 9px; padding: 8px 11px; color: var(--tx); font: 500 13px Manrope, sans-serif }
+.ay-kart input[type=color] { width: 40px; height: 28px; border: 1px solid var(--cizgi2); border-radius: 8px; background: none; padding: 2px }
+.ay-kart > .th-grid, .ay-kart > #themeGrid, .ay-kart > #boardGrid, .ay-kart > #langGrid { margin: 0; padding: 14px }
+.ay-kart > #themeGrid, .ay-kart > #boardGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(212px, 1fr)); gap: 8px }
+.ay-kart > #themeGrid > *, .ay-kart > #boardGrid > *, .ay-kart > #langGrid > * { background: transparent !important; border: 1px solid var(--cizgi) !important; border-radius: 11px !important; box-shadow: none !important; transform: none !important; min-width: 0 }
+.ay-kart > #themeGrid > *:hover, .ay-kart > #boardGrid > *:hover, .ay-kart > #langGrid > *:hover { border-color: var(--cizgi2) !important; background: var(--yuz2) !important }
+.ay-kart > #themeGrid > .on, .ay-kart > #boardGrid > .on, .ay-kart > #langGrid > .on { border-color: var(--acc) !important; box-shadow: 0 0 0 1px var(--acc) !important }
+.ay-kart > * + #boardGrid, .ay-kart > #themeGrid + .set-row, .ay-kart > #langGrid + .set-row { border-top: 1px solid var(--cizgi) !important }
+.araniyor .set-panels { overflow-y: auto }
+#setDlg.araniyor .set-pane { display: block !important; height: auto; padding-bottom: 0; overflow: visible }
+#setDlg.araniyor .set-pane:not(:has(.ay-grup:not(.ay-yok))) { display: none !important }
+#setDlg.araniyor .set-tab.on { background: transparent !important }
+.ay-yok { display: none !important }
+.bos-durum { display: grid; justify-items: center; gap: 7px; padding: 72px 24px; text-align: center; color: var(--yumusak); font: 500 13.5px Manrope, sans-serif }
+.bos-durum b { font: 700 17px Sora, sans-serif; color: var(--tx) } .bos-durum svg { width: 44px; height: 44px; margin-bottom: 8px; stroke-width: 1.4; opacity: .7 }
+
+/* kalem panosu: renkli kaydırıcılar tek dile iner */
+#sp-pens .pk-cd { background: var(--yuz); border: 1px solid var(--cizgi); box-shadow: none !important; transform: none !important }
+#sp-pens .pk-cd:hover { border-color: var(--cizgi2) } #sp-pens .pk-cd.on { border-color: var(--acc); box-shadow: 0 0 0 1px var(--acc) !important; background: var(--yuz) !important }
+#sp-pens .pk-cd.on .nm { color: var(--tx) } #sp-pens .pk-cd .sb { font-size: 11.5px; color: var(--yumusak); font-weight: 500 }
+#sp-pens .pkx-sec { border: 0; padding: 0; margin: 26px 2px 10px; font: 700 13px Manrope, sans-serif; color: var(--tx); letter-spacing: 0; text-transform: none } #sp-pens .pkx-sec::before { display: none }
+
+#setDlg:focus, .pencere:focus { outline: none }
+#sp-pens .pk-cards { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px } @media (max-width: 1000px) { #sp-pens .pk-cards { grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)) } }
+#sp-pens .pk-cd svg.strk { width: 74px; height: 40px; filter: none !important } #sp-pens .pk-cd .nm { font: 600 12.5px Manrope, sans-serif }
+#sp-pens .pk-prev.pkx-hero { background: var(--yuz) !important; border: 1px solid var(--cizgi) !important; box-shadow: none !important; border-radius: 14px } #sp-pens .pk-prevhead { font: 700 13px Manrope, sans-serif !important }
+#sp-pens .pk-slider { --thb: var(--acc) !important } #sp-pens .pk-slider input[type=range]::-webkit-slider-runnable-track { height: 4px !important; border: 0 !important; background: var(--cizgi2) !important }
+#sp-pens .pk-slider input[type=range]::-webkit-slider-thumb { width: 16px !important; height: 16px !important; margin-top: -6px !important; background: var(--acc) !important; border: 0 !important; box-shadow: 0 1px 3px rgba(0,0,0,.35) !important }
+#sp-pens .pkx-pst, #sp-pens .pkx-def, #sp-pens .pp-card, #sp-pens .pp-empty { background: var(--yuz); border: 1px solid var(--cizgi) !important; box-shadow: none !important; transform: none !important } #sp-pens .pkx-pst.on, #sp-pens .pp-card.on { border-color: var(--acc) !important }
+#sp-pens .pkx-pst .nm, #sp-pens .pp-card .pp-t { font: 600 12px Manrope, sans-serif } #sp-pens .pkx-pst .sb, #sp-pens .pp-card .pp-d, #sp-pens .pp-empty { font: 500 11.5px/1.45 Manrope, sans-serif; color: var(--yumusak) }
+#side .side-head span { font: 700 13px Manrope, sans-serif !important; letter-spacing: 0 !important; text-transform: none !important; color: var(--tx) !important } #side .mini svg { width: 15px; height: 15px }
+
+#sp-pens .pk-grid, #sp-pens .pk-cards + .pk-prev + div { background: none !important; border: 0 !important; padding: 0 !important; box-shadow: none !important }
+#sp-pens .pk-card { background: var(--yuz) !important; border: 1px solid var(--cizgi) !important; box-shadow: none !important; border-radius: 13px } #sp-pens .pk-lbl { font: 600 13px Manrope, sans-serif !important } #sp-pens .pk-val { font: 600 12.5px Manrope, sans-serif !important; color: var(--yumusak) !important }
+#sp-pens .pk-seg { background: var(--yuz2) !important; border: 0 !important; border-radius: 10px; padding: 3px } #sp-pens .pk-seg button { font: 600 12px Manrope, sans-serif !important; color: var(--yumusak); border-radius: 8px; box-shadow: none !important } #sp-pens .pk-seg button.on { background: var(--p1) !important; color: var(--tx) !important; box-shadow: 0 1px 3px rgba(0,0,0,.22), 0 0 0 1px var(--cizgi) !important }
+#sp-pens .pk-nib { background: transparent !important; border: 1px solid var(--cizgi) !important; box-shadow: none !important } #sp-pens .pk-nib.on { border-color: var(--acc) !important; color: var(--acc) } #sp-pens .pk-step { background: transparent !important; border: 1px solid var(--cizgi2) !important }
+#sp-pens .pp-add { background: transparent; border: 1px solid var(--cizgi2); color: var(--tx); font: 600 13px Manrope, sans-serif }
+#setDlg input[type=range]:not(.pk-slider input) { outline-offset: 4px } #setDlg #dOp { appearance: none; -webkit-appearance: none; height: 16px; background: transparent } #setDlg #dOp::-webkit-slider-runnable-track { height: 4px; border-radius: 4px; background: var(--cizgi2) } #setDlg #dOp::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; border-radius: 50%; margin-top: -6px; background: var(--acc); box-shadow: 0 1px 3px rgba(0,0,0,.35) }
+.cp-kat { border: 1px solid var(--cizgi); border-radius: 13px; background: var(--yuz); margin-bottom: 8px; overflow: hidden } .cp-kat summary { display: flex; align-items: center; gap: 12px; padding: 13px 16px; cursor: pointer; list-style: none } .cp-kat summary::after { content: ''; width: 7px; height: 7px; border: solid var(--yumusak); border-width: 0 2px 2px 0; transform: rotate(45deg); margin-left: auto; flex: none; transition: transform .15s } .cp-kat[open] summary::after { transform: rotate(225deg) }
+.cp-kat b { font: 600 13.5px Manrope, sans-serif } .cp-kat summary span { font: 500 12.5px Manrope, sans-serif; color: var(--yumusak); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap } .cp-kat .ay-kart { border: 0; border-top: 1px solid var(--cizgi); border-radius: 0; background: none }
+#sp-keys .ks-ara { height: 38px; padding: 0 12px; background: var(--yuz2); border: 1px solid transparent; border-radius: 10px } #sp-keys .ks-ara input { all: unset; flex: 1; font: 500 13px Manrope, sans-serif; color: var(--tx); user-select: text }
+#sp-keys .ks-bas { font: 700 13px Manrope, sans-serif; margin: 22px 2px 8px } #sp-keys .ks-bas::before { display: none } #sp-keys .ks-bas span { font: 500 12.5px Manrope, sans-serif; color: var(--yumusak) } #sp-keys .ks-tbl { gap: 0 32px } #sp-keys .ks-sat { background: none; border: 0; border-bottom: 1px solid var(--cizgi); border-radius: 0; padding: 9px 2px } #sp-keys .ks-ad { font: 500 13px Manrope, sans-serif; color: var(--tx) } #sp-keys .ks-kap { font: 600 12px Manrope, sans-serif; background: var(--yuz2); border: 1px solid var(--cizgi); box-shadow: none; border-radius: 7px; color: var(--tx) } #sp-keys .ks-kap.rec { background: var(--acc); color: var(--acc-ink) }
+#setDlg .app-ver { background: none; border: 0; border-radius: 0; margin: 0; padding: 14px 16px; font: 600 13.5px Manrope, sans-serif; color: var(--tx); text-align: left }
+#proCurPrev { background: #fff !important; border: 1px solid var(--cizgi) !important }
+
+/* --------------------------------------------------------- açılır menü */
+.menu { position: fixed; z-index: 4000; min-width: 232px; max-width: 320px; padding: 6px; background: var(--p1); border: 1px solid var(--cizgi); border-radius: 13px; box-shadow: 0 18px 50px -12px rgba(0,0,0,.5); animation: menuac .12s ease-out }
+@keyframes menuac { from { opacity: 0; transform: translateY(-4px) } }
+.menu > button { display: flex; align-items: center; gap: 11px; width: 100%; min-height: 36px; padding: 7px 10px; border-radius: 9px; color: var(--tx); font: 500 13.5px Manrope, sans-serif; text-align: left }
+.menu > button:hover, .menu > button:focus-visible { background: var(--yuz2); outline: none }
+.menu > button svg { width: 18px; height: 18px; color: var(--yumusak); flex: none } .menu > button span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.menu kbd { font: 500 11.5px Manrope, sans-serif; color: var(--yumusak); background: none; border: 0; padding: 0 }
+.menu hr { border: 0; border-top: 1px solid var(--cizgi); margin: 6px 8px } .menu .tehlike, .menu .tehlike svg { color: var(--dgr) !important }
+.prof-kap { padding: 10px; width: 280px } .prof-kap > b { display: block; font: 700 13px Manrope, sans-serif; margin-bottom: 10px }
+.prof-kap #favRow { display: flex; flex-wrap: wrap; gap: 6px } .prof-kap #favSave { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; height: 38px; margin-top: 10px; border: 1px solid var(--cizgi2); border-radius: 10px; background: none; color: var(--tx); font: 600 13px Manrope, sans-serif } .prof-kap #favSave:hover { background: var(--yuz2) } .prof-kap #favSave svg { width: 16px; height: 16px }
+
+/* ----------------------------------------------------------- şablonlar */
+.pencere.genis { width: min(1040px, 94vw); height: min(780px, 90vh) }
+.sb-ust { padding: 0 24px 14px } .sb-bol { display: flex; gap: 4px; flex-wrap: wrap }
+.sb-bol button { padding: 7px 13px; border-radius: 9px; font: 600 13px Manrope, sans-serif; color: var(--yumusak) } .sb-bol button:hover { color: var(--tx) } .sb-bol button.on { background: var(--yuz2); color: var(--tx) }
+.sb-izgara { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 24px 24px; display: grid; grid-template-columns: repeat(auto-fill, minmax(142px, 1fr)); gap: 20px 16px; align-content: start }
+.sb-kart { display: flex; flex-direction: column; gap: 9px; align-items: stretch; text-align: center; font: 600 12.5px Manrope, sans-serif; color: var(--yumusak); min-width: 0 }
+.sb-kart canvas { width: 100%; height: auto; display: block; border-radius: 7px; box-shadow: 0 0 0 1px var(--cizgi), 0 6px 16px -8px rgba(0,0,0,.4); transition: box-shadow .14s }
+.sb-kart:hover { color: var(--tx) } .sb-kart:hover canvas { box-shadow: 0 0 0 2px var(--cizgi2), 0 6px 16px -8px rgba(0,0,0,.4) } .sb-kart.on { color: var(--tx) } .sb-kart.on canvas { box-shadow: 0 0 0 3px var(--acc) }
+.sb-alt { flex-wrap: wrap } .sb-adet { display: flex; align-items: center; gap: 6px; font: 600 13px Manrope, sans-serif; color: var(--yumusak) } .sb-adet b { min-width: 20px; text-align: center; color: var(--tx); font-variant-numeric: tabular-nums } .sb-adet button { width: 30px; height: 30px; border-radius: 8px; border: 1px solid var(--cizgi2); color: var(--tx); font-size: 16px } .sb-adet button:hover { background: var(--yuz2) }
+
+/* ---------------------------------------------------------- kütüphane */
+.pencere.tam { width: min(1280px, calc(100vw - 48px)); height: calc(100vh - 48px); max-width: none; max-height: none } .pencere.tam[open] { flex-direction: row }
+.kt-yan { width: 224px; flex: none; display: flex; flex-direction: column; padding: 24px 14px 16px; background: var(--yuz); border-right: 1px solid var(--cizgi); overflow-y: auto }
+.kt-yan h3 { font: 700 20px Sora, sans-serif; letter-spacing: -.015em; padding: 0 10px 16px } .kt-yan h4 { font: 700 12.5px Manrope, sans-serif; color: var(--yumusak); padding: 20px 10px 8px } .kt-kl p { padding: 0 10px; font: 500 12.5px/1.5 Manrope, sans-serif; color: var(--yumusak) }
+.kt-yan button { display: flex; align-items: center; gap: 11px; width: 100%; min-height: 38px; padding: 7px 10px; border-radius: 10px; font: 600 13.5px Manrope, sans-serif; color: var(--yumusak); text-align: left } .kt-yan button:hover { background: var(--yuz2); color: var(--tx) } .kt-yan button.on { background: var(--yuz2); color: var(--tx); font-weight: 700 } .kt-yan button.on svg { color: var(--acc) }
+.kt-yan svg { width: 18px; height: 18px; flex: none } .kt-yan button span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap } .kt-yan button i { font: 500 12.5px Manrope, sans-serif; opacity: .8; font-variant-numeric: tabular-nums }
+.kt-ana { flex: 1; min-width: 0; display: flex; flex-direction: column } .kt-ana header { display: flex; align-items: center; gap: 10px; padding: 18px 18px 14px 28px } .kt-ana header .ay-ara { flex: 0 1 260px }
+.kt-ic { flex: 1; min-height: 0; overflow-y: auto; padding: 8px 28px 32px } .kt-izgara { display: grid; grid-template-columns: repeat(auto-fill, minmax(196px, 1fr)); gap: 26px 20px }
+.kt-kart { position: relative; cursor: pointer; border-radius: 12px; min-width: 0 } .kt-kapak { aspect-ratio: 4/3; border-radius: 12px; overflow: hidden; background: var(--yuz2); display: grid; place-items: center; box-shadow: 0 0 0 1px var(--cizgi); transition: box-shadow .14s } .kt-kapak img { width: 100%; height: 100%; object-fit: cover; object-position: top; display: block } .kt-kapak svg { width: 38px; height: 38px; color: var(--yumusak); stroke-width: 1.4 }
+.kt-kart:hover .kt-kapak { box-shadow: 0 0 0 2px var(--cizgi2) } .kt-kart.acik .kt-kapak { box-shadow: 0 0 0 3px var(--acc) } .kt-kart.aciliyor { opacity: .6 }
+.kt-alt { display: flex; gap: 6px; align-items: flex-start; padding: 10px 2px 0 } .kt-alt > div { flex: 1; min-width: 0 } .kt-alt b { display: block; font: 700 13.5px Manrope, sans-serif; overflow: hidden; text-overflow: ellipsis; white-space: nowrap } .kt-alt p { display: flex; gap: 10px; margin-top: 3px; font: 500 12.5px Manrope, sans-serif; color: var(--yumusak); white-space: nowrap; overflow: hidden }
+.kt-m, .kt-yz { width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; color: var(--yumusak); flex: none } .kt-m svg, .kt-yz svg { width: 17px; height: 17px } .kt-m:hover { background: var(--yuz2); color: var(--tx) }
+.kt-yz { position: absolute; top: 8px; right: 8px; background: rgba(12,16,32,.62); color: #fff; opacity: 0; transition: opacity .12s } .kt-kart:hover .kt-yz, .kt-kart:focus-within .kt-yz, .yildizli .kt-yz { opacity: 1 } .yildizli .kt-yz svg { fill: #FFC24B; stroke: #FFC24B }
+.kt-buyuk { display: flex; align-items: center; justify-content: center; gap: 9px; width: 100%; min-height: 38px; margin-bottom: 10px; border: 1px solid var(--cizgi2); border-radius: 10px; font: 600 13px Manrope, sans-serif; color: var(--tx) } .kt-buyuk:hover { background: var(--yuz2) } .kt-buyuk svg { width: 17px; height: 17px }
+
+/* ------------------------------------------------------- dışa aktarma */
+.bi-izgara { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-bottom: 14px }
+.bi-izgara button { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding: 14px 13px; border: 1px solid var(--cizgi); border-radius: 13px; background: var(--yuz); text-align: left; color: var(--tx); min-width: 0 } .bi-izgara button:hover { border-color: var(--cizgi2) } .bi-izgara button.on { border-color: var(--acc); box-shadow: 0 0 0 1px var(--acc) } .bi-izgara svg { width: 22px; height: 22px; margin-bottom: 9px; color: var(--yumusak) } .bi-izgara .on svg { color: var(--acc) } .bi-izgara b { font: 700 13.5px Manrope, sans-serif } .bi-izgara span { font: 500 12px/1.4 Manrope, sans-serif; color: var(--yumusak) }
+
+/* --------------------------------------------------------- yan panel */
+#side .side-tabs, #side .stabs { gap: 2px } html body .stab { background: transparent !important; color: var(--yumusak) !important; box-shadow: none !important; border: 0 !important; font-weight: 600 !important } html body .stab:hover { color: var(--tx) !important } html body .stab.on { background: var(--yuz2) !important; color: var(--tx) !important }
+#side input[type=range] { accent-color: var(--acc) }
+
+/* -------------------------------------------- gösterge ve belgede ara */
+#hud { position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%); z-index: 60; padding: 8px 15px; border-radius: 11px; background: rgba(16,20,38,.86); color: #fff; font: 600 13.5px Manrope, sans-serif; font-variant-numeric: tabular-nums; white-space: pre; opacity: 0; transition: opacity .2s; pointer-events: none } #hud.on { opacity: 1 }
+#araKut { position: fixed; top: 82px; right: 18px; z-index: 70; display: none; align-items: center; gap: 4px; height: 46px; padding: 0 7px 0 14px; background: var(--p1); border: 1px solid var(--cizgi); border-radius: 13px; box-shadow: var(--golge) } #araKut.on { display: flex }
+#araKut svg { width: 16px; height: 16px; color: var(--yumusak) } #araKut input { all: unset; width: 210px; padding: 0 8px; font: 500 14px Manrope, sans-serif; color: var(--tx); user-select: text } #araKut .ar-n { min-width: 52px; text-align: right; padding-right: 6px; font: 500 12.5px Manrope, sans-serif; color: var(--yumusak); font-variant-numeric: tabular-nums } #araKut button { width: 32px; height: 32px; border-radius: 8px; font-size: 17px; color: var(--yumusak) } #araKut button:last-child { font-size: 13px } #araKut button:hover { background: var(--yuz2); color: var(--tx) }
+#araKat { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 3 } #araKat i { position: absolute; background: rgba(255,196,0,.34); border-radius: 2px; mix-blend-mode: multiply } #araKat i.on { background: rgba(255,132,0,.5); box-shadow: 0 0 0 2px rgba(255,120,0,.9); mix-blend-mode: normal }
+
+@media (max-width: 1100px) { .kt-sir { display: none !important } }
+@media (max-width: 860px) {
+  #setDlg.yeni .set-wrap { grid-template-columns: 1fr; grid-template-rows: auto minmax(0,1fr) } #setDlg.yeni .set-tabs { flex-direction: row; overflow-x: auto; padding: 10px; border-right: 0; border-bottom: 1px solid var(--cizgi) } .yeni .set-brand { padding: 0; min-width: 150px } .yeni .set-brand h3 { display: none } #setDlg.yeni .set-tab { flex: none }
+  .kt-yan { width: 178px } .kt-ac { display: none !important } .bi-izgara { grid-template-columns: repeat(3, 1fr) }
+}
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important } }
+
+#sp-pens .pk-card .pk-cols, #sp-pens #pkCols { gap: 5px !important }
+
+/* dar pencere: önce adlar, sonra saydamlık kaydırıcısı kısalır; hiçbir düğme kırpılmaz */
+@media (max-width: 1260px) { #topbar #toolName, #topbar #logo b { display: none } #topbar .ctrl input[type=range] { width: 62px !important } }
+@media (max-width: 1040px) { #topbar #opCtrl { display: none } }
+@media (max-width: 900px) { #topbar #sizeCtrl input[type=range] { display: none } #topbar #toolOpts { display: none } }

@@ -234,7 +234,7 @@
     if (!body || document.getElementById('expRngWrap')) return;
     const f = document.createElement('div');
     f.className = 'fld'; f.id = 'expRngFld';
-    f.innerHTML = '<label>SAYFA ARALIĞI</label>' + mkRangeUI('expRng');
+    f.innerHTML = '<label>Sayfa aralığı</label>' + mkRangeUI('expRng');
     body.appendChild(f);
     bindRangeUI('expRng');
     const sel = document.getElementById('expFmt');
