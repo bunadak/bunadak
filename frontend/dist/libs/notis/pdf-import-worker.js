@@ -52,6 +52,16 @@ const _ackGeldi = () => {
    bırakır; aşan sayfa atlanır ve zaten var olan ikinci geçişte yeniden
    denenir, yani sayfa kaybolmaz, akış durmaz. */
 const RENDER_SINIR = 12000;
+/* İŞÇİDE RESİMLİ SAYFA — pdf.js ara tuvalleri document.createElement ile kurar;
+   işçide document yoktur ve içinde resim/maske/desen olan her sayfa hata verip
+   atlanıyordu (taranmış belgelerin tamamı). Ara tuvaller OffscreenCanvas olur. */
+class IsciTuval {
+  create(w, h) { const canvas = new OffscreenCanvas(Math.max(1, w | 0), Math.max(1, h | 0)); return { canvas, context: canvas.getContext('2d') } }
+  reset(o, w, h) { o.canvas.width = Math.max(1, w | 0); o.canvas.height = Math.max(1, h | 0) }
+  destroy(o) { o.canvas.width = o.canvas.height = 0; o.canvas = null; o.context = null }
+}
+class IsciSuzgec { addFilter() { return 'none' } addHCMFilter() { return 'none' } addAlphaFilter() { return 'none' } addLuminosityFilter() { return 'none' } destroy() { } }
+const _sahteBelge = { fonts: null, createElement: ad => ad === 'canvas' ? new OffscreenCanvas(1, 1) : { style: {}, remove() { }, append() { } }, createElementNS: () => ({ style: {}, setAttribute() { }, append() { }, remove() { } }), documentElement: { append() { } }, body: { append() { } }, head: { append() { } } };
 const _to = (p, ms, ad) => Promise.race([
   p, new Promise((_, rj) => setTimeout(() => rj(new Error(ad + ' zaman aşımı (' + ms + ' ms)')), ms)),
 ]);
@@ -70,6 +80,7 @@ onmessage = async e => {
       standardFontDataUrl: base + '/pdf.js/3.11.174/standard_fonts/',
       cMapUrl: base + '/pdf.js/3.11.174/cmaps/', cMapPacked: true,
       useWorkerFetch: true, disableFontFace: true,
+          canvasFactory: new IsciTuval(), filterFactory: new IsciSuzgec(), ownerDocument: _sahteBelge,
     }).promise, 90000, 'belge açma');
     const N = Math.min(pdf.numPages, maxN);
     let tw = targetW;

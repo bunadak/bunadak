@@ -187,6 +187,9 @@ let scratch=null, solveDraft=null;
 let prevPen='ball';
 const EMOJI=['⭐','❤️','✅','🔥','📌','💡','🎯','📚','☕','🌙','☀️','🌈','✏️','📎','🏆','🎉','🧠','⏰','🍀','🎵','💪','🔖','🌸','⚡'];
 
+/* Tuvale çizilen ya da JS'te birleştirilen metinler için çeviri */
+function tr(t){try{const a=window.proI18n;if(!a)return t;const l=a.lang();if(l==='tr')return t;
+  const d=a.dict[t];return d&&d[a.IDX[l]]||t}catch(_){return t}}
 function newLayer(name){return{id:uid(),name,visible:true,locked:false,opacity:1,objects:[]}}
 function newPage(paper='plain'){return{id:uid(),name:'Sayfa '+(doc.pages.length+1),paper,bookmark:false,infinite:false,bg:null,bgImg:null,w:1000,h:1414,layers:[newLayer('Katman 1')],_undo:[],_redo:[]}}
 /* SAYFA SERİLEŞTİRME — TEK KAPI (kritik kayıt güvenliği)
@@ -200,11 +203,13 @@ function newPage(paper='plain'){return{id:uid(),name:'Sayfa '+(doc.pages.length+
    önbellekleri (o._img, o._bb ...) kayda '{}' olarak sızamaz. serializePage
    sayfa düzeyini, bu eleyici nesne düzeyini korur. */
 function jsonSafe(k,v){return (k.charAt(0)==='_'&&k!=='_undo'&&k!=='_redo')?undefined:v}
+/* Arka planı saklı PDF'in kendisinden taranan sayfa (bkz. pro-pdfhd.js) */
+function pdfSanal(p){return !!(p&&typeof p.bg==='string'&&p.bg.startsWith('pdf:'))}
 function serializePage(p,thin){
   const o={};
   for(const k in p){if(k==='bgImg'||k.charAt(0)==='_')continue;o[k]=p[k]}
   o._undo=[];o._redo=[];
-  if(thin)o.bg=p.bg?'@keep':null;
+  if(thin)o.bg=p.bg?(pdfSanal(p)?p.bg:'@keep'):null;   // 'pdf:12' zaten birkaç bayt
   return o;
 }
 /* Kayıttan gelen sayfayı temizler: eski sürümlerin kayda sızdırdığı bozuk
@@ -272,7 +277,10 @@ function pageWidthCm(p){
 function drawPageBg(c,pg,w,h){
   const im=pg&&pg.bgImg;if(!im||!im.complete)return false;
   const r=((pg.bgRot||0)%360+360)%360;
-  if(!r){c.drawImage(im,0,0,w,h);return true}
+  if(!r){c.drawImage(im,0,0,w,h);
+    const d=pg._dilim;                      // derin yakınlaştırmada görünen dilim, tam keskinlikte
+    if(d&&c===ctx&&d.taban===im&&w===pg.w&&view.s>d.s*.8)c.drawImage(d.bm,d.x,d.y,d.w,d.h);
+    return true}
   c.save();
   if(r===90){c.translate(w,0);c.rotate(Math.PI/2);c.drawImage(im,0,0,h,w)}
   else if(r===180){c.translate(w,h);c.rotate(Math.PI);c.drawImage(im,0,0,w,h)}
@@ -1174,7 +1182,7 @@ function redraw(){ctx.imageSmoothingQuality='high';
       else if(pg.bg){ // görsel yolda: zarif yüklenme göstergesi (boş sayfa sanılmasın)
         ctx.save();ctx.fillStyle='rgba(17,24,39,.10)';
         ctx.font=(13/Math.max(.4,view.s))+'px Manrope,sans-serif';ctx.textAlign='center';
-        ctx.fillText('sayfa yükleniyor…',pg.w/2,pg.h/2);ctx.restore()}
+        ctx.fillText(pg._pdfHata>2?tr('Bu sayfa çizilemedi'):tr('sayfa yükleniyor…'),pg.w/2,pg.h/2);ctx.restore()}
       paperPattern(ctx,pg.paper,0,0,pg.w,pg.h);
       if(i===cur)drawGridHint(pg,0,0,pg.w,pg.h);
       ctx.restore();
@@ -1219,6 +1227,7 @@ function redraw(){ctx.imageSmoothingQuality='high';
   }
   if(selection.length){const off=curOff();ctx.save();ctx.translate(off.x,off.y);drawSelection();ctx.restore()}
   syncTextEditPos();
+  if(window.proPdfHD)proPdfHD.cizildi();
 }
 /* TEMBEL SAYFA GÖRSELİ YÜKLEYİCİ + BELLEK TAHLİYESİ
    200 sayfalık PDF açılırken artık TÜM görseller çözülmez (4+ GB bellek!) —
@@ -1226,6 +1235,7 @@ function redraw(){ctx.imageSmoothingQuality='high';
 const BGQ={q:[],busy:0,MAX:5,t:0};   // t: son ilerleme zamanı (tıkanma tespiti)
 function ensureBg(p){
   if(!p||!p.bg||p.bgImg||p._bgLoad)return;
+  if(pdfSanal(p)){if(window.proPdfHD)proPdfHD.tetikle();return}
   p._bgLoad=true;BGQ.q.unshift(p);pumpBG();      // LIFO: en son görünen ÖNCE yüklenir
 }
 /* Belge değişince kuyruk temizlenir. KRİTİK: kuyruktan düşen sayfaların
@@ -1269,7 +1279,7 @@ function evictFarBgs(i0,i1){
   if(doc.pages.length<=30)return;
   for(let i=0;i<doc.pages.length;i++){
     if(i>=i0-12&&i<=i1+12)continue;              // geniş histerezis: gel-git ile boşaltma olmaz
-    const p=doc.pages[i];
+    const p=doc.pages[i];if(pdfSanal(p))continue;   // PDF sayfalarının belleğini sayfa servisi yönetir
     if(p.bgImg||p._bgLoad){p.bgImg=null;p._bgLoad=false}
   }
 }
@@ -3778,7 +3788,7 @@ function dupPage(i){const sPg=doc.pages[i];
   if(tahtaydi)doc.pages[0].infinite=false;      // kopyalamadan ÖNCE
   const c=sanitizePage(JSON.parse(JSON.stringify(serializePage(sPg),jsonSafe)));c.id=uid();c.name+=' (kopya)';
   c.infinite=false;
-  c.layers.forEach(l=>l.objects.forEach(hydrate));if(sPg.bgImg)c.bgImg=sPg.bgImg;
+  c.layers.forEach(l=>l.objects.forEach(hydrate));if(sPg.bgImg&&!pdfSanal(sPg))c.bgImg=sPg.bgImg;
   doc.pages.splice(i+1,0,c);pagesTutarla();invalidateLayout();renderPages();gotoPage(i+1);
   if(tahtaydi)fit()}
 /* Sayfanın küçük resmini önbellekten koyar; yoksa görünür olduğunda çizer. */
@@ -3789,15 +3799,23 @@ function paintThumb(c,p){
   try{
     if(p._th&&p._thK===thumbKey(p)){const g=c.getContext('2d');g.clearRect(0,0,c.width,c.height);
       g.drawImage(p._th,0,0,c.width,c.height);return}
+    if(pdfSanal(p)&&!p.bgImg&&window.proPdfHD&&!c.__kuc){
+      c.__kuc=1;const K=thumbKey(p);
+      proPdfHD.kucuk(p,c.width).then(bm=>{const es=p.bgImg;bm.complete=true;bm.naturalWidth=bm.width;
+        p.bgImg=bm;try{kucukCiz(c,p,K)}finally{p.bgImg=es;bm.close()}}).catch(()=>{}).finally(()=>{c.__kuc=0});
+      const g=c.getContext('2d');g.fillStyle=kagitRengi();g.fillRect(0,0,c.width,c.height);return}
+    kucukCiz(c,p,thumbKey(p));
+  }catch(_){}
+}
+function kucukCiz(c,p,K){
     renderPageTo(c,p,c.width/p.w);
     const cache=document.createElement('canvas');cache.width=c.width;cache.height=c.height;
     cache.getContext('2d').drawImage(c,0,0);
-    p._th=cache;p._thK=thumbKey(p);
-  }catch(_){}
+    p._th=cache;p._thK=K;
 }
 function thumbKey(p){
   let n=0;for(const l of p.layers)n+=l.objects.length;
-  return n+'|'+(p._rev||0)+'|'+(p.bg?1:0)+'|'+(p.bgImg&&p.bgImg.complete?1:0)+'|'+p.paper+'|'+p.w+'x'+p.h+'|'+(p.bgRot||0);
+  return n+'|'+(p._rev||0)+'|'+(p.bg?1:0)+'|'+(pdfSanal(p)||(p.bgImg&&p.bgImg.complete)?1:0)+'|'+p.paper+'|'+p.w+'x'+p.h+'|'+(p.bgRot||0);
 }
 function invalidateThumb(p){if(p){p._th=null;p._thK=''}}
 window.invalidateThumb=invalidateThumb;
@@ -3905,7 +3923,7 @@ $('#pgDup').addEventListener('click',()=>{
   if(tahtaydi)doc.pages[0].infinite=false;      // kopyalamadan ÖNCE
   const c=sanitizePage(JSON.parse(JSON.stringify(serializePage(page()),jsonSafe)));
   c.id=uid();c.name+=' (kopya)';c.infinite=false;
-  c.layers.forEach(l=>l.objects.forEach(hydrate));if(page().bgImg)c.bgImg=page().bgImg;
+  c.layers.forEach(l=>l.objects.forEach(hydrate));if(page().bgImg&&!pdfSanal(page()))c.bgImg=page().bgImg;
   doc.pages.splice(cur+1,0,c);pagesTutarla();invalidateLayout();renderPages();gotoPage(cur+1);
   if(tahtaydi)fit()});   // bkz. #pgAdd: tahtadan belgeye geçişte sığdırma şart
 let pageDlgIdx=0;
@@ -4028,6 +4046,19 @@ $('#importBtn').addEventListener('click',()=>pickFile('.pdf,.notis,image/*','obj
 /* .notis GERİ AÇMA (madde 20)
    "Düzenlenebilir proje dosyası" dışa aktarılıyor ama geri açılamıyordu —
    tek yönlü bir formattı. Artık doğrulanıp kütüphaneye eklenir ve açılır. */
+/* PROJE PAKETİ — tek dosyada her şey: sayfalar, çizimler ve (varsa) PDF'in
+   kendisi. Başka bilgisayarda da aynen açılır. */
+function blobB64(b){return new Promise((rs,rj)=>{const r=new FileReader();
+  r.onload=()=>rs(String(r.result).split(',')[1]||'');r.onerror=()=>rj(r.error);r.readAsDataURL(b)})}
+async function notisPaket(){
+  const o={v:2,app:'notis',title:doc.title,pages:doc.pages.map(p=>serializePage(p))};
+  if(doc.pages.some(pdfSanal)){
+    const k=window.proPdfHD&&proPdfHD.kaynak();
+    if(!k)throw new Error('PDF kaynağı henüz hazır değil — birkaç saniye sonra yeniden dene');
+    o.pdf=await blobB64(k);if(proPdfHD.sifre())o.pdfPw=proPdfHD.sifre();
+  }
+  return JSON.stringify(o,jsonSafe);
+}
 async function importNotis(f){
   try{
     const txt=await f.text();
@@ -4040,7 +4071,11 @@ async function importNotis(f){
     pages.forEach(p=>{sanitizePage(p);p.id=p.id||uid();
       p.layers.forEach(l=>{l.id=l.id||uid();(l.objects||[]).forEach(hydrate)})});
     const title=(o.title||f.name.replace(/\.notis$/i,''))||'Proje';
-    const id=await LIB.saveExternal(title,pages,'board');
+    const nid=uid();
+    if(o.pdf){const bin=await(await fetch('data:application/pdf;base64,'+o.pdf)).blob();
+      if(!await LIB.putBlob(nid+'::__pdf',bin))throw new Error('PDF kaynağı kaydedilemedi — depolama dolu olabilir');
+      if(o.pdfPw)await LIB.putBlob(nid+'::__pdfpw',o.pdfPw)}
+    const id=await LIB.saveExternal(title,pages,o.pdf?'pdf':'board',nid);
     await LIB.openWork(id);
     toast('“'+title+'” açıldı — '+pages.length+' sayfa 📂');
   }catch(err){toast.error('.notis dosyası açılamadı: '+(err&&err.message||err))}
@@ -4113,7 +4148,40 @@ stage.addEventListener('drop',e=>{e.preventDefault();
     if(f.type.startsWith('image/')){importImageFile(f);return}
   }
 });
+/* ANINDA AÇILIŞ — PDF'in kendisi saklanır, sayfalar göründükçe taranır.
+   Başarısız olursa (işçi çalışmıyor, bozuk yapı) eski, sayfa sayfa tarayan
+   yola düşülür: importPDFTarama. */
 async function importPDF(f){
+  if(!(window.proPdfHD&&proPdfHD.ac&&window.LIB&&!window.__NOTIS_SRV&&typeof Worker!=='undefined'&&typeof OffscreenCanvas!=='undefined'))return importPDFTarama(f);
+  const title=String(f&&f.name||'PDF').replace(/\.pdf$/i,''),id=uid();
+  impStart(title,()=>{});
+  try{
+    try{await LIB.saveNow()}catch(_){}
+    const blob=new Blob([await f.arrayBuffer()],{type:'application/pdf'});
+    proPdfHD.kapat();
+    const m=await proPdfHD.ac(blob,true,o=>impStep(o.i,o.N));
+    if(impCancelled)throw Object.assign(new Error('iptal'),{vazgec:1});
+    const pages=[];
+    for(let i=0;i<m.N;i++)pages.push({id:uid(),name:(i+1)+'. sayfa',paper:'plain',bookmark:false,infinite:false,
+      bg:'pdf:'+(i+1),pdfI:i+1,w:1000,h:Math.max(50,Math.round(1000*m.h[i]/m.w[i])),layers:[newLayer('Katman 1')]});
+    let th='';
+    try{const bm=await proPdfHD.kucuk(pages[0],440),c=document.createElement('canvas');c.width=bm.width;c.height=bm.height;
+      c.getContext('2d').drawImage(bm,0,0);bm.close();th=c.toDataURL('image/jpeg',.82)}catch(_){}
+    if(!await LIB.putBlob(id+'::__pdf',blob))throw Object.assign(new Error('depolama alanı yetersiz — kütüphaneden eski kayıtları silip yeniden dene'),{kesin:1});
+    if(proPdfHD.sifre())await LIB.putBlob(id+'::__pdfpw',proPdfHD.sifre());
+    await LIB.saveExternal(title,pages,'pdf',id,th);
+    proPdfHD.kimlik(id);impDone();
+    await LIB.openWork(id);
+  }catch(err){
+    impDone();
+    if(err&&err.vazgec){proPdfHD.kapat();if(LIB.currentId)proPdfHD.kayittanYukle(LIB.currentId());return toast('PDF açılmadı')}
+    console.warn('PDF anında açılış:',err);
+    if(err&&err.kesin)return toast.kritik('PDF eklenemedi — '+err.message);
+    if(/Invalid PDF|Missing PDF/i.test(err&&err.message))return toast.kritik('PDF açılamadı — dosya bozuk ya da PDF değil.');
+    return importPDFTarama(f);
+  }
+}
+async function importPDFTarama(f){
   let cancelWorker=null;
   /* total/atlanan/N YUKARI TAŞINDI: catch bloğu iptal mesajında total'a
      bakıyordu ama total try içinde tanımlıydı — iptalde catch'in kendisi
@@ -4146,7 +4214,8 @@ async function importPDF(f){
     const atlananlar=[];
     /* HD katmanı içe aktarma başlar başlamaz kurulur: kullanıcı ilk sayfa
        gelir gelmez yakınlaştırabilir ve o anda keskin görüntüyü alır. */
-    try{ if(window.proPdfHD)proPdfHD.kaynakKur(pdfBaytKopya,workId) }catch(_){}
+    try{ if(window.proPdfHD){const q=proPdfHD.kaynakKur(pdfBaytKopya,workId);if(q&&q.catch)q.catch(()=>{})}
+      LIB.putBlob(workId+'::__pdf',new Blob([pdfBaytKopya],{type:'application/pdf'})) }catch(_){}
     const meta=()=>({id:workId,title,updatedAt:Date.now(),pages:total,kind:'pdf',thumb:window.__pdfThumb||'',res:window.__pdfRes||0});
     const flushChunk=async()=>{
       if(!chunk.length)return;
@@ -4651,16 +4720,16 @@ $('#expGo').addEventListener('click',async()=>{
         dl(c.toDataURL('image/png'),title+'.png');
         toast('Tahtadaki tüm içerik PNG olarak indirildi ✓');
       }else{
-        const k=2,c=document.createElement('canvas');c.width=p.w*k;c.height=p.h*k;renderPageTo(c,p,k);
+        const k=2,c=document.createElement('canvas');if(pdfSanal(p))await proPdfHD.hazirla(p.id,p.w*k);c.width=p.w*k;c.height=p.h*k;renderPageTo(c,p,k);
         dl(c.toDataURL('image/png'),title+'.png');
       }
     }}
-  else if(fmt==='notis'){const data=JSON.stringify({v:1,app:'notis',title:doc.title,
-      pages:doc.pages.map(p=>serializePage(p))},jsonSafe);
-    dl('data:application/json;charset=utf-8,'+encodeURIComponent(data),title+'.notis')}
+  else if(fmt==='notis'){
+    await dl('data:application/json;base64,'+await blobB64(new Blob([await notisPaket()])),title+'.notis')}
   else if(fmt==='svg'){
     try{
       const p=scratch?scratch.page:doc.pages[cur];
+      if(pdfSanal(p))await proPdfHD.hazirla(p.id,2400);
       const svg=pageToSVG(p);
       await dl('data:image/svg+xml;base64,'+btoa(unescape(encodeURIComponent(svg))),title+'.svg');
     }catch(err){toast.error('SVG oluşturulamadı: '+(err&&err.message||err))}
@@ -4753,7 +4822,10 @@ function pageToSVG(p){
   parts.push('<svg xmlns="http://www.w3.org/2000/svg" width="'+p.w+'" height="'+p.h+
     '" viewBox="0 0 '+p.w+' '+p.h+'">');
   parts.push('<rect width="'+p.w+'" height="'+p.h+'" fill="'+kagitRengi()+'"/>');
-  if(p.bg)parts.push('<image href="'+svgEsc(p.bg)+'" x="0" y="0" width="'+p.w+'" height="'+p.h+'"/>');
+  let _bg=p.bg;
+  if(pdfSanal(p)){_bg=null;if(p.bgImg){const c=document.createElement('canvas');c.width=p.bgImg.width;c.height=p.bgImg.height;
+    c.getContext('2d').drawImage(p.bgImg,0,0);_bg=c.toDataURL('image/jpeg',.94)}}
+  if(_bg)parts.push('<image href="'+svgEsc(_bg)+'" x="0" y="0" width="'+p.w+'" height="'+p.h+'"/>');
   const num=v=>(Math.round(v*100)/100);
   let maskeNo=1;
   const emitMetin=o=>{
@@ -6515,7 +6587,7 @@ const LIB=(()=>{
       rq.onblocked=()=>rej(new Error('IndexedDB engellendi'));
     }),DBTIMEOUT,'db-open').catch(e=>{db=null;throw e});
   }
-  const tx=(st,mode,fn)=>open().then(d=>withTimeout(new Promise((res,rej)=>{
+  const tx=(st,mode,fn,sure)=>open().then(d=>withTimeout(new Promise((res,rej)=>{
     let t;
     try{t=d.transaction(st,mode)}catch(e){db=null;return rej(e)}
     let r;
@@ -6523,7 +6595,7 @@ const LIB=(()=>{
     t.oncomplete=()=>res(r&&'result'in r?r.result:undefined);
     t.onerror=()=>rej(t.error||new Error('işlem hatası'));
     t.onabort=()=>rej(t.error||new Error('işlem iptal edildi'));
-  }),DBTIMEOUT,'db-tx').catch(e=>{
+  }),sure||DBTIMEOUT,'db-tx').catch(e=>{
     if(String(e&&e.message||'').indexOf('zaman aşımı')===0)db=null;   // takılı bağlantıyı bırak
     throw e;
   }));
@@ -6533,7 +6605,7 @@ const LIB=(()=>{
   async function putPageBgs(id){
     const yaz=[];
     for(const p of doc.pages){
-      if(!p.bg||p.bg==='@keep')continue;
+      if(!p.bg||p.bg==='@keep'||pdfSanal(p))continue;
       const k=id+'::'+p.id;
       if(bgWritten.has(k))continue;
       yaz.push({k,d:p.bg});
@@ -6566,8 +6638,8 @@ const LIB=(()=>{
      yeniden açıldığında sayfalar vektör kaynağından yeniden taranabiliyor
      (bkz. pro-pdfhd.js). Anahtar '<kayıt id>::__' ile başladığı için sayfa
      anahtarlarıyla çakışmaz ve delPageBgs kaydı silerken onu da siler. */
-  async function putBlob(k,d){ try{ await tx('bg','readwrite',st=>{st.put({k,d});return null}); return true }catch(e){ return false } }
-  async function getBlob(k){ try{ const r=await tx('bg','readonly',st=>st.get(k)); return r&&r.d||null }catch(e){ return null } }
+  async function putBlob(k,d){ try{ await tx('bg','readwrite',st=>{st.put({k,d});return null},180000); return true }catch(e){ console.warn('blob yazılamadı',e); return false } }
+  async function getBlob(k){ try{ const r=await tx('bg','readonly',st=>st.get(k),60000); return r&&r.d||null }catch(e){ return null } }
   const hasContent=()=>doc.pages.some(p=>p.bg||p.layers.some(l=>l.objects.length))||doc.pages.length>1;
   function serialize(){return JSON.stringify({title:doc.title,cur,
     pages:doc.pages.map(p=>serializePage(p))},jsonSafe)}
@@ -6683,12 +6755,6 @@ const LIB=(()=>{
     if(document.body.classList.contains('side-open'))$('#sideBtn').click();
     requestAnimationFrame(()=>{resize();fit()});
     toast('“'+doc.title+'” kütüphaneden açıldı — kaldığın yerden devam');
-    if(kind==='pdf'&&doc.pages[0]&&doc.pages[0].bg){
-      const probe=new Image();
-      probe.onload=()=>{if(probe.naturalWidth<2000)
-        toast('⚠ Bu kayıt ESKİ düşük çözünürlükte ('+probe.naturalWidth+'p). En iyi kalite için: kaydı sil, PDF\'i yeniden yükle.',6500)};
-      probe.src=doc.pages[0].bg;
-    }
   }
   /* Dış kayıt: mevcut belgeye dokunmadan doğrudan kütüphaneye yaz (PDF içe aktarımı) */
   async function saveExternal(title,pages,knd,fixedId,thumbOverride){

@@ -1,250 +1,239 @@
 /* ============================================================================
-   PDF — İSTEK ÜZERİNE ORİJİNAL KALİTE
+   PDF SAYFA SERVİSİ — anında açılış, her ölçekte vektör keskinliği
    ----------------------------------------------------------------------------
-   SORUN (ölçüldü, v4.9.2): içe aktarma bütün sayfaları ÖNDEN tarayıp bitmap
-   olarak saklıyor. Bellek sınırlı olduğundan çözünürlük kısılmak zorunda:
-   A4 sayfa 1600 px = 193 DPI; 60+ sayfada 2000 px, 120+ sayfada 1600 px,
-   250+ sayfada 1400 px = 169 DPI. Üstüne webp (kayıplı, q .86-.93).
-   Kullanıcı yakınlaştırınca bu bitmap BÜYÜTÜLÜYOR, metin bulanıklaşıyor —
-   "orijinal kalitesinde yüklenmiyor" şikâyetinin kaynağı buydu.
-   Çözünürlüğü topluca yükseltmek işe yaramaz: 300 sayfalık bir kitapta bellek
-   ve süre katlanır, bu sefer "çok yavaş" olur. İki şikâyet birbirini yiyordu.
+   Eskiden bir PDF açılırken bütün sayfalar ÖNDEN taranıp JPEG'e çevriliyor ve
+   kütüphaneye yazılıyordu. 60 sayfada saniyeler, 300 sayfada dakikalar; üstüne
+   saklanan bitmap yakınlaştırınca bulanıklaşıyordu. Hız ve kalite aynı yerden
+   çıktığı için biri düzelince öbürü bozuluyordu.
 
-   ÇÖZÜM: vektör kaynağını yanımızda tutuyoruz. Önden tarama olduğu gibi kalır
-   (hızlı açılış, küçük bellek), ama GÖRÜNEN sayfa, ekranda kapladığı piksel
-   sayısında, PDF'in kendisinden ve KAYIPSIZ olarak yeniden taranır. Yüksek
-   çözünürlüklü kopya yalnız bellekte durur — kayda girmez, kayıt boyutu
-   değişmez — ve üç sayfalık bir önbellekte tutulur, yani maliyet sabittir.
-
-   Belge kütüphaneden yeniden açıldığında PDF de geri yüklenir. PDF yoksa
-   (eski kayıtlar) hiçbir şey bozulmaz: eldeki bitmap kullanılmaya devam eder.
+   Şimdi PDF'in KENDİSİ saklanıyor. Sayfanın "arka planı" yalnız bir işaret
+   ('pdf:12') ve gerçek görüntü, sayfa GÖRÜNDÜĞÜNDE, ekrandaki piksel sayısında
+   taranıyor:
+     · görünen boş sayfa   → hemen, ekran çözünürlüğünde
+     · görüntü durunca     → tuvalin tam çözünürlüğünde (2 kat örnekleme)
+     · derin yakınlaştırma → yalnız görünen dilim, sınırsız keskinlikte
+     · komşu sayfalar      → boş zamanda önden
+   Bellek bir bütçeyle sınırlı; bütçe aşılınca en eski, görünmeyen sayfa düşer.
+   Eski kayıtlar (saklı JPEG'li) aynen çalışır; PDF'i yanındaysa keskinleşir.
    ========================================================================= */
 (function () {
   'use strict';
+  var ANAH = '::__pdf', BUTCE = 420e6, TAVAN_W = 4400, ALAN = 34e6;
+  var kaynak = null, kaynakId = null, sifre = '';
+  var isci = [], seq = 0, bekleyen = {};
+  var canli = [];                         // {p, bm, w, t, b}
+  var durdu = 0, zmn = 0, acikSoz = null, metinler = {};
 
-  var ANAH = '::__pdf';     // LIB blob anahtarı eki (delPageBgs kaydı silerken bunu da siler)
-  var ONBELLEK_N = 3;       // bellekte tutulacak yüksek çözünürlüklü sayfa sayısı
-  var TAVAN = 6000;         // tek kenar üst sınırı (px)
-  var ESIK = 1.25;          // eldeki pikselin bu katından fazlası isteniyorsa yeniden tara
-  var BEKLE = 220;          // yakınlaştırma dururken beklenecek süre (ms)
+  function log() { try { console.info.apply(console, ['[pdf]'].concat([].slice.call(arguments))) } catch (_) { } }
+  function sanal(p) { return !!(p && typeof p.bg === 'string' && p.bg.slice(0, 4) === 'pdf:') }
+  function no(p) { return p ? (sanal(p) ? +p.bg.slice(4) : (p.pdfI | 0)) : 0 }
 
-  var buf = null;                       // açık belgenin PDF baytları
-  var worker = null, hazir = false, aciliyor = false;
-  var sirada = null, calisiyor = false; // kuyrukta en fazla TEK iş durur
-  var onbellek = [];                    // [{pid, w, img, url}]
-  var istekSeq = 0, istekler = {};      // istek kimliği → sayfa kimliği
-
-  function log() { try { console.info.apply(console, ['[pdfhd]'].concat([].slice.call(arguments))) } catch (_) { } }
-  function sayfaBul(pid) {
-    try { for (var i = 0; i < doc.pages.length; i++) if (doc.pages[i].id === pid) return doc.pages[i] } catch (_) { }
-    return null;
-  }
-
-  /* ------------------------------------------------------------- önbellek */
-  function onbellekBul(pid, w) {
-    for (var i = 0; i < onbellek.length; i++)
-      if (onbellek[i].pid === pid && onbellek[i].w >= w) return onbellek[i];
-    return null;
-  }
-  function birak(o) { try { URL.revokeObjectURL(o.url) } catch (_) { } }
-  function dusur(o) {
-    /* Önbellekten düşen sayfa, kayda giren DÜŞÜK çözünürlüklü görseline geri
-       döner: bellek sınırlı kalır ama sayfa asla boş görünmez. */
-    var p = sayfaBul(o.pid);
-    if (p && p._hdW) { p._hdW = 0; if (p._bgDus) p.bgImg = p._bgDus; }
-    birak(o);
-  }
-  function onbellekKoy(pid, w, img, url) {
-    for (var i = onbellek.length - 1; i >= 0; i--)
-      if (onbellek[i].pid === pid) { birak(onbellek[i]); onbellek.splice(i, 1) }
-    onbellek.push({ pid: pid, w: w, img: img, url: url });
-    while (onbellek.length > ONBELLEK_N) dusur(onbellek.shift());
-  }
-  function onbellegiBosalt() { onbellek.forEach(dusur); onbellek = [] }
-
-  /* --------------------------------------------------------- worker kurulum */
-  function workerKur() {
-    if (worker || aciliyor || !buf) return;
-    aciliyor = true;
-    try { worker = new Worker('libs/notis/pdf-page-worker.js') }
-    catch (e) { aciliyor = false; log('worker kurulamadı', e); return }
-
-    worker.onmessage = function (e) {
+  /* ---------------------------------------------------------------- işçiler */
+  function isciKur(opts) {
+    var w = new Worker('libs/notis/pdf-page-worker.js'), k = { w: w, hazir: false, is: null };
+    w.onmessage = function (e) {
       var m = e.data || {};
-      if (m.t === 'ready') { hazir = true; aciliyor = false; log('hazır —', m.N, 'sayfa'); pompala(); return }
-      if (m.t === 'err') { log('tarama hatası', m.i, m.m); delete istekler[m.id]; calisiyor = false; pompala(); return }
-      if (m.t === 'img') {
-        var pid = istekler[m.id]; delete istekler[m.id];
-        calisiyor = false;
-        var p = pid && sayfaBul(pid);
-        if (!p) { pompala(); return }
-        var url = URL.createObjectURL(m.blob);
-        var im = new Image(); im.decoding = 'async';
-        im.onload = function () {
-          /* Sayfa bu arada değiştiyse (kullanıcı uzaklaştı) yine de önbelleğe
-             koyuyoruz: geri dönünce anında hazır olur. */
-          if (!p._bgDus) p._bgDus = p.bgImg;
-          p.bgImg = im; p._hdW = m.w;
-          onbellekKoy(p.id, m.w, im, url);
-          try { redraw() } catch (_) { }
-          pompala();
-        };
-        im.onerror = function () { try { URL.revokeObjectURL(url) } catch (_) { } pompala() };
-        im.src = url;
-        return;
-      }
+      if (m.t === 'ready') { k.hazir = true; if (opts && opts.hazir) opts.hazir(m); pompala(); return }
+      if (m.t === 'olcu') { if (opts && opts.olcu) opts.olcu(m); return }
+      if (m.t === 'sifre') { if (opts && opts.sifre) opts.sifre(m, k); return }
+      if (m.t === 'err' && m.acilis) { if (opts && opts.hata) opts.hata(new Error(m.m)); return }
+      var b = bekleyen[m.id]; delete bekleyen[m.id]; k.is = null;
+      if (b) { if (m.t === 'err') { log('tarama', m.m); b.rj(new Error(m.m)) } else b.rs(m) }
+      else if (m.bm) m.bm.close();
+      pompala();
     };
-    worker.onerror = function (er) { log('worker hatası', er && er.message); kapat() };
-    /* Baytların KOPYASI gönderilir: aslı bizde kalmalı, worker çökerse ya da
-       belge yeniden açılırsa tekrar kurabilmek için. */
-    try { worker.postMessage({ t: 'open', buf: buf.slice(0), base: location.origin }) }
-    catch (e) { aciliyor = false; log('open gönderilemedi', e) }
+    w.onerror = function (er) {
+      log('işçi', er && er.message); if (er && er.preventDefault) er.preventDefault();
+      if (k.is) { var b = bekleyen[k.is]; delete bekleyen[k.is]; if (b) b.rj(new Error('işçi hatası')) }
+      isci = isci.filter(function (x) { return x !== k }); try { w.terminate() } catch (_) { }
+      if (opts && opts.hata) opts.hata(new Error(er && er.message || 'PDF okuyucu başlatılamadı'));
+    };
+    isci.push(k);
+    k.ac = function (olculer) { w.postMessage({ t: 'open', blob: kaynak, sifre: sifre, base: location.origin, olculer: olculer }) };
+    return k;
   }
-
   function kapat() {
-    try { worker && worker.postMessage({ t: 'close' }) } catch (_) { }
-    try { worker && worker.terminate() } catch (_) { }
-    worker = null; hazir = false; aciliyor = false; calisiyor = false;
-    sirada = null; istekler = {};
-    onbellegiBosalt();
+    isci.forEach(function (k) { try { k.w.terminate() } catch (_) { } }); isci = [];
+    Object.keys(bekleyen).forEach(function (k) { try { bekleyen[k].rj(new Error('kapandı')) } catch (_) { } }); bekleyen = {};
+    kuyruk = []; canli.slice().forEach(dusur); canli = []; metinler = {}; kaynak = null; kaynakId = null; sifre = ''; acikSoz = null;
   }
-
-  /* ------------------------------------------------------------------ kuyruk */
-  function pompala() {
-    if (!hazir || calisiyor || !sirada) return;
-    var is = sirada; sirada = null; calisiyor = true;
-    var id = ++istekSeq; istekler[id] = is.pid;
-    try { worker.postMessage({ t: 'page', i: is.pdfI, w: is.w, id: id }) }
-    catch (e) { calisiyor = false; delete istekler[id]; log('istek gönderilemedi', e) }
-  }
-
-  /* ------------------------------------------------- gereken piksel genişliği */
-  function gereken(p) {
-    try {
-      var dpr = window.DPR || window.devicePixelRatio || 1;
-      return Math.min(TAVAN, Math.round(p.w * view.s * dpr));
-    } catch (_) { return 0 }
-  }
-
-  function kontrol() {
-    if (!buf) return;
-    var p; try { p = doc.pages[cur] } catch (_) { return }
-    if (!p || !p.pdfI) return;
-
-    var ister = gereken(p);
-    var elde = p._hdW || p.bgW || 0;
-    if (!ister || ister <= elde * ESIK) return;     // eldeki piksel yetiyor
-
-    var vr = onbellekBul(p.id, ister);
-    if (vr) {
-      if (p.bgImg !== vr.img) {
-        if (!p._bgDus) p._bgDus = p.bgImg;
-        p.bgImg = vr.img; p._hdW = vr.w;
-        try { redraw() } catch (_) { }
-      }
-      return;
-    }
-    workerKur();
-    /* Kuyrukta tek iş tutulur: yakınlaştırma sırasında arka arkaya gelen
-       istekler birikmemeli, yalnız EN SON istenen çözünürlük anlamlıdır. */
-    sirada = { pid: p.id, pdfI: p.pdfI, w: ister };
-    pompala();
-  }
-
-  var zmn = null;
-  function tetikle() {
-    if (zmn) clearTimeout(zmn);
-    zmn = setTimeout(function () { zmn = null; try { kontrol() } catch (e) { log(e) } }, BEKLE);
-  }
-
-  /* ---------------------------------------------------------- PDF kaynağı */
-  function kaynakKur(ab, kayitId) {
-    kapat();
-    buf = ab || null; sonKaynakId = buf ? (kayitId || null) : null;
-    if (!buf) return;
-    workerKur(); tetikle();
-    if (kayitId && window.LIB && LIB.putBlob) {
-      try { LIB.putBlob(kayitId + ANAH, buf.slice(0)) } catch (_) { }
-    }
-  }
-  var sonKaynakId = null;
-  function kayittanYukle(id) {
-    /* İçe aktarmanın hemen ardından belge kütüphaneden açılıyor; kaynak zaten
-       elimizdeyse worker'ı boşuna yeniden kurmayalım. */
-    if (id && id === sonKaynakId && buf) { tetikle(); return Promise.resolve(true) }
-    if (!id || !window.LIB || !LIB.getBlob) { kapat(); buf = null; sonKaynakId = null; return Promise.resolve(false) }
-    return Promise.resolve(LIB.getBlob(id + ANAH)).then(function (d) {
-      kapat();
-      buf = d || null; sonKaynakId = buf ? id : null;
-      if (buf) { workerKur(); tetikle(); log('PDF kayıttan geri yüklendi') }
-      return !!buf;
-    }).catch(function () { kapat(); buf = null; sonKaynakId = null; return false });
-  }
-
-  /* DIŞA AKTARMA İÇİN HAZIRLA — belirli bir sayfayı istenen piksel
-     genişliğinde, VEKTÖR kaynağından tarayıp bgImg'e yerleştirir ve bitince
-     döner. PDF'e aktarırken kullanılır: aksi hâlde dışa aktarma, elindeki
-     küçük bitmap'i büyütmek zorunda kalıyordu (ölçüldü: 1600 px kaynaktan
-     1500 px / 181 DPI çıktı). Kaynak yoksa false döner, çağıran eldekiyle
-     devam eder. */
-  function hazirla(pid, px) {
-    return new Promise(function (coz) {
-      if (!buf) return coz(false);
-      var p = sayfaBul(pid);
-      if (!p || !p.pdfI) return coz(false);
-      px = Math.min(TAVAN, Math.max(1, Math.round(px)));
-      if ((p._hdW || 0) >= px) return coz(true);          // elde zaten yeterli
-      var vr = onbellekBul(p.id, px);
-      if (vr) { if (!p._bgDus) p._bgDus = p.bgImg; p.bgImg = vr.img; p._hdW = vr.w; return coz(true) }
-      workerKur();
-      var bitti = false;
-      var zamanAsimi = setTimeout(function () { if (!bitti) { bitti = true; coz(false) } }, 45000);
-      var sayac = 0;
-      (function bekle() {
-        if (bitti) return;
-        if ((p._hdW || 0) >= px) { bitti = true; clearTimeout(zamanAsimi); return coz(true) }
-        if (!calisiyor && !sirada) {
-          if (sayac++ > 2) { bitti = true; clearTimeout(zamanAsimi); return coz(false) }
-          sirada = { pid: p.id, pdfI: p.pdfI, w: px }; pompala();
+  /* Belgeyi açar; ilk işçi ölçüleri de getirir. Şifreliyse kullanıcıya sorar. */
+  function ac(blob, olculer, ilerle) {
+    kaynak = blob instanceof Blob ? blob : new Blob([blob], { type: 'application/pdf' });
+    acikSoz = new Promise(function (rs, rj) {
+      var k = isciKur({
+        hazir: rs, hata: rj, olcu: ilerle,
+        sifre: function (m) {
+          askText(m.yanlis ? 'Şifre yanlış — tekrar dene' : 'Bu PDF şifreli', 'Belgeyi açmak için PDF şifresini yaz.', '').then(function (s) {
+            if (s == null) { var h = new Error('şifre girilmedi'); h.vazgec = 1; rj(h); return }
+            sifre = String(s); k.ac(olculer);
+          });
         }
-        setTimeout(bekle, 120);
-      })();
+      });
+      k.ac(olculer);
     });
+    acikSoz.then(function (m) {
+      if (m.N > 1 && (navigator.hardwareConcurrency || 4) >= 4 && isci.length === 1) isciKur().ac(false);
+    }, function () { });
+    return acikSoz;
+  }
+
+  /* ----------------------------------------------------------------- kuyruk */
+  var kuyruk = [];                       // {i,w,dilim,onc,ad,rs,rj}
+  function iste(i, w, onc, ad, dilim) {
+    return new Promise(function (rs, rj) {
+      kuyruk.push({ i: i, w: w, onc: onc, ad: ad, dilim: dilim, rs: rs, rj: rj }); pompala();
+    });
+  }
+  function pompala() {
+    for (var a = 0; a < isci.length && kuyruk.length; a++) {
+      var k = isci[a]; if (!k.hazir || k.is) continue;
+      var en = 0; for (var q = 1; q < kuyruk.length; q++) if (kuyruk[q].onc < kuyruk[en].onc) en = q;
+      var j = kuyruk.splice(en, 1)[0], id = ++seq;
+      bekleyen[id] = j; k.is = id;
+      k.w.postMessage(j.metin ? { t: 'metin', id: id, i: j.i } : { t: 'page', id: id, i: j.i, w: Math.round(j.w), dilim: j.dilim });
+    }
+  }
+  /* Görünüm değişince artık anlamsız kalan bekleyen işler atılır. */
+  function ele(tut) {
+    kuyruk = kuyruk.filter(function (j) { if (!j.ad || tut[j.ad]) return true; j.rj(new Error('gereksiz')); return false });
+  }
+
+  /* ----------------------------------------------------------------- bellek */
+  function dusur(o) {
+    var p = o.p;
+    if (p.bgImg === o.bm) { p.bgImg = p._bgDus || null; p._hdW = 0 }
+    if (p._dilim) { try { p._dilim.bm.close() } catch (_) { } p._dilim = null }
+    try { o.bm.close() } catch (_) { }
+  }
+  function yerles(p, m) {
+    var bm = m.bm; bm.complete = true; bm.naturalWidth = m.w; bm.naturalHeight = m.h;
+    for (var i = canli.length - 1; i >= 0; i--) if (canli[i].p === p) {
+      if (canli[i].w > m.w * 1.02 && p.bgImg === canli[i].bm) { bm.close(); return }   // elde daha iyisi var
+      var es = canli.splice(i, 1)[0]; if (p.bgImg === es.bm) p.bgImg = null; es.bm.close();
+    }
+    if (p.bgImg && !p._bgDus && !sanal(p)) p._bgDus = p.bgImg;
+    p.bgImg = bm; p._hdW = m.w; p._edge = p._edge || null; p._pdfHata = 0;
+    canli.push({ p: p, bm: bm, w: m.w, b: m.w * m.h * 4, t: performance.now() });
+    var top = 0; canli.forEach(function (o) { top += o.b });
+    if (top > BUTCE) {
+      var g = gorunen(), sira = canli.slice().sort(function (a, b) { return a.t - b.t });
+      for (var s = 0; s < sira.length && top > BUTCE; s++) {
+        if (g.some(function (q) { return q.p === sira[s].p }) || sira[s].p === p || sira[s].p._pdfTut) continue;
+        top -= sira[s].b; canli.splice(canli.indexOf(sira[s]), 1); dusur(sira[s]);
+      }
+    }
+  }
+
+  /* --------------------------------------------------------- ne gerekiyor? */
+  function gorunen() {
+    var out = []; try {
+      if (typeof scratch !== 'undefined' && scratch) return out;
+      var L = layout(), r = stageRect || stage.getBoundingClientRect(), n = doc.pages.length;
+      for (var i = 0; i < n; i++) {
+        var p = doc.pages[i], y0 = L[i].y * view.s + view.y, y1 = y0 + p.h * view.s;
+        if (y1 < 0) continue; if (y0 > r.height) break;
+        out.push({ p: p, i: i, x0: L[i].x * view.s + view.x, y0: y0, r: r });
+      }
+    } catch (_) { } return out;
+  }
+  function kontrol() {
+    zmn = 0; if (!kaynak || !isci.length) return;
+    var G = gorunen(), fz = window.devicePixelRatio || 1, tut = {}, sakin = performance.now() - durdu > 170;
+    var orta = (stageRect || { height: 800 }).height / 2;
+    G.sort(function (a, b) { return Math.abs(a.y0 + a.p.h * view.s / 2 - orta) - Math.abs(b.y0 + b.p.h * view.s / 2 - orta) });
+    var isler = [];
+    G.forEach(function (g, s) {
+      var p = g.p, i = no(p); if (!i || p._pdfHata > 2) return;
+      canli.forEach(function (o) { if (o.p === p) o.t = performance.now() });
+      var don = ((p.bgRot || 0) % 180) !== 0, gen = don ? p.h : p.w, oran = don ? p.w / p.h : p.h / p.w;
+      var ekran = gen * view.s * fz, tam = gen * view.s * DPR;
+      var tavan = Math.min(TAVAN_W, Math.sqrt(ALAN / oran));
+      var var_ = p.bgImg ? (p._hdW || p.bgW || 1600) : 0;
+      if (!var_) isler.push({ p: p, i: i, w: Math.min(tavan, Math.max(700, Math.min(ekran, 1900))), onc: s, ad: 'a' + p.id });
+      else if (sakin) {
+        var hedef = Math.min(tavan, tam);
+        if (var_ < hedef * .97) isler.push({ p: p, i: i, w: hedef, onc: 10 + s, ad: 'h' + p.id });
+        /* Derin yakınlaştırma: tavanın üstünde yalnız GÖRÜNEN dilim taranır. */
+        else if (ekran > tavan * 1.05 && !p.bgRot) {
+          var pay = .12, vw = g.r.width / view.s, vh = g.r.height / view.s;
+          var x = Math.max(0, (-g.x0) / view.s - vw * pay), y = Math.max(0, (-g.y0) / view.s - vh * pay);
+          var x1 = Math.min(p.w, (-g.x0) / view.s + vw * (1 + pay)), y1 = Math.min(p.h, (-g.y0) / view.s + vh * (1 + pay));
+          var dz = p._dilim, gx0 = Math.max(0, -g.x0 / view.s), gy0 = Math.max(0, -g.y0 / view.s), gx1 = Math.min(p.w, gx0 + vw), gy1 = Math.min(p.h, -g.y0 / view.s + vh);
+          var tamam = dz && Math.abs(dz.s / view.s - 1) < .06 && dz.x <= gx0 + .5 && dz.y <= gy0 + .5 && dz.x + dz.w >= gx1 - .5 && dz.y + dz.h >= gy1 - .5;
+          if (!tamam && x1 > x && y1 > y) isler.push({ p: p, i: i, w: tam, onc: 5 + s, ad: 'd' + p.id, dilim: { x: x / p.w, y: y / p.w, w: (x1 - x) / p.w, h: (y1 - y) / p.w }, kutu: { x: x, y: y, w: x1 - x, h: y1 - y, s: view.s } });
+        }
+      }
+    });
+    if (sakin && G.length) {
+      var ix = G.map(function (g) { return g.i }), lo = Math.min.apply(0, ix), hi = Math.max.apply(0, ix);
+      for (var d = 1; d <= 3; d++) [hi + d, lo - d].forEach(function (q) {
+        var p = doc.pages[q]; if (p && no(p) && !p.bgImg && !(p._pdfHata > 2))
+          isler.push({ p: p, i: no(p), w: Math.min(TAVAN_W, Math.max(700, Math.min(p.w * view.s * fz, 1900))), onc: 30 + d, ad: 'a' + p.id });
+      });
+    }
+    isler.forEach(function (j) { tut[j.ad] = 1 });
+    ele(tut);
+    isler.forEach(function (j) {
+      if (j.p._pdfIs && j.p._pdfIs[j.ad]) return;
+      (j.p._pdfIs = j.p._pdfIs || {})[j.ad] = 1;
+      iste(j.i, j.w, j.onc, j.ad, j.dilim).then(function (m) {
+        delete j.p._pdfIs[j.ad];
+        if (j.dilim) { if (j.p._dilim) j.p._dilim.bm.close(); j.p._dilim = Object.assign({ bm: m.bm, taban: j.p.bgImg }, j.kutu) }
+        else yerles(j.p, m);
+        requestRedraw(); tetikle();
+      }, function (er) {
+        delete j.p._pdfIs[j.ad];
+        if (!/gereksiz|kapandı/.test(er.message)) { j.p._pdfHata = (j.p._pdfHata || 0) + 1; requestRedraw() }
+      });
+    });
+    if (!sakin) tetikle(180);
+  }
+  function tetikle(ms) { if (!kaynak || zmn) return; zmn = setTimeout(kontrol, ms == null ? 0 : ms) }
+
+  /* Görünüm izleyici: redraw her çizimde çağırır; ucuzdur. */
+  var iz = '';
+  function cizildi() {
+    if (!kaynak) return;
+    var a = view.s + '|' + (view.x | 0) + '|' + (view.y | 0) + '|' + DPR;
+    if (a !== iz) { iz = a; durdu = performance.now(); if (zmn) { clearTimeout(zmn); zmn = 0 } tetikle(0) }
+  }
+
+  /* ------------------------------------------------------- dışa açılanlar */
+  function kaynakKur(b, id) { kapat(); if (!b) return; kaynakId = id || null; return ac(b, false) }
+  async function kayittanYukle(id) {
+    if (id && id === kaynakId && kaynak) { tetikle(); return true }
+    kapat(); if (!id || !window.LIB || !LIB.getBlob) return false;
+    var b = await LIB.getBlob(id + ANAH); if (!b) return false;
+    kaynakId = id;
+    try { sifre = (await LIB.getBlob(id + ANAH + 'pw')) || '' } catch (_) { }
+    try { await ac(b, false) } catch (e) { log('açılamadı', e); return false }
+    tetikle(); return true;
+  }
+  /* Belirli bir sayfayı en az px genişliğinde hazır et (dışa aktarma) */
+  async function hazirla(pid, px) {
+    var p = doc.pages.find(function (q) { return q.id === pid }); if (!p || !no(p) || !kaynak) return false;
+    try { await acikSoz } catch (_) { return false }
+    px = Math.min(6000, Math.max(1, Math.round(px)));
+    if (p.bgImg && (p._hdW || 0) >= px) return true;
+    try { p._pdfTut = 1; yerles(p, await iste(no(p), px, 1)); return true } catch (e) { log(e); return false } finally { p._pdfTut = 0 }
+  }
+  async function kucuk(p, w) { await acikSoz; return (await iste(no(p), w, 20)).bm }
+  function metin(i) {
+    if (metinler[i]) return metinler[i];
+    return metinler[i] = Promise.resolve(acikSoz).then(function () {
+      return new Promise(function (rs, rj) { kuyruk.push({ i: i, metin: 1, onc: 25, rs: function (m) { rs(m.ps) }, rj: rj }); pompala() })
+    }).catch(function (e) { delete metinler[i]; throw e });
   }
 
   window.proPdfHD = {
-    kaynakKur: kaynakKur, kayittanYukle: kayittanYukle, tetikle: tetikle,
-    hazirla: hazirla, kapat: kapat,
+    sanal: sanal, no: no, ac: ac, kapat: kapat, kaynakKur: kaynakKur, kayittanYukle: kayittanYukle,
+    kimlik: function (id) { kaynakId = id }, sifre: function () { return sifre }, kaynak: function () { return kaynak },
+    tetikle: tetikle, cizildi: cizildi, hazirla: hazirla, kucuk: kucuk, metin: metin, var: function () { return !!kaynak },
     durum: function () {
       var p = null; try { p = doc.pages[cur] } catch (_) { }
-      return {
-        pdfVar: !!buf, hazir: hazir, calisiyor: calisiyor, onbellek: onbellek.length,
-        sayfaPdfI: p && p.pdfI || null, bgW: p && p.bgW || null, hdW: p && p._hdW || 0,
-        gereken: p ? gereken(p) : 0
-      };
+      return { pdfVar: !!kaynak, isci: isci.length, kuyruk: kuyruk.length, canli: canli.length, hdW: p && p._hdW || 0, bgW: p && p.bgW || 0, dilim: !!(p && p._dilim),
+        gereken: p ? Math.round(p.w * view.s * DPR) : 0, bellek: Math.round(canli.reduce(function (a, o) { return a + o.b }, 0) / 1e6) };
     }
   };
-
-  /* --------------------------------------------------------------- kancalar */
-  function kancala() {
-    ['setZoom', 'gotoPage', 'fit', 'ortalaYatay'].forEach(function (ad) {
-      var f = window[ad];
-      if (typeof f !== 'function' || f.__pdfhd) return;
-      var w = function () { var r = f.apply(this, arguments); tetikle(); return r };
-      w.__pdfhd = 1; w.__orig = f; window[ad] = w;
-    });
-  }
-  /* Tekerlek ve dokunmatik yakınlaştırma bu işlevlerden geçmeyebilir; ölçeği
-     doğrudan izleyen hafif bir nöbetçi her iki yolu da yakalar. */
-  var sonOlcek = 0, sonSayfa = -1;
-  setInterval(function () {
-    try {
-      if (!buf) return;
-      if (view.s !== sonOlcek || cur !== sonSayfa) { sonOlcek = view.s; sonSayfa = cur; tetikle() }
-    } catch (_) { }
-  }, 400);
-
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', kancala);
-  else kancala();
-  setTimeout(kancala, 1500);
 })();
