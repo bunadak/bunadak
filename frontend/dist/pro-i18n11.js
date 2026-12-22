@@ -2,6 +2,13 @@
 (function () {
   'use strict';
   const L = `
+Tuvale kısa sağ tıklayınca imlecin yanında renk ve kalınlık çubuğu açılır.|A short right-click on the canvas opens a colour and size bar next to the pointer.|Ein kurzer Rechtsklick auf die Zeichenfläche öffnet neben dem Zeiger eine Leiste für Farbe und Stärke.|Un bref clic droit sur la toile ouvre près du pointeur une barre de couleur et d'épaisseur.|Un clic derecho breve en el lienzo abre junto al puntero una barra de color y grosor.
+Klasör seçenekleri|Folder options|Ordneroptionen|Options du dossier|Opciones de carpeta
+Klasörü yeniden adlandır|Rename folder|Ordner umbenennen|Renommer le dossier|Cambiar nombre de carpeta
+Klasörü kaldır|Remove folder|Ordner entfernen|Retirer le dossier|Quitar carpeta
+Klasör kaldırıldı, içindeki çalışmalar duruyor|Folder removed, the work inside it is kept|Ordner entfernt, die Arbeiten darin bleiben erhalten|Dossier retiré, les travaux qu'il contenait sont conservés|Carpeta quitada, los trabajos que contenía se conservan
+Sayfa işlemi geri alındı|Page action undone|Seitenaktion rückgängig gemacht|Action de page annulée|Acción de página deshecha
+Yeni boş tahta hazır|New blank board ready|Neue leere Tafel bereit|Nouveau tableau vierge prêt|Nueva pizarra en blanco lista
 Kayıtlı kalemlerim (1-6)|My saved pens (1-6)|Gespeicherte Stifte (1-6)|Mes stylos enregistrés (1-6)|Mis lápices guardados (1-6)
 Kayıtlı kalemlerim|My saved pens|Gespeicherte Stifte|Mes stylos enregistrés|Mis lápices guardados
 Bu kalemi kaydet|Save this pen|Diesen Stift speichern|Enregistrer ce stylo|Guardar este lápiz

@@ -58,9 +58,10 @@
   function readWeb() { try { WEBON = document.body.classList.contains("pro-web"); } catch (_) { WEBON = false; } return WEBON; }
   function webOn() { return WEBON; }
   /* Tahtayı biz mi koyultuyoruz? (Zaten koyu olan tahta stilleri olduğu gibi kalır.) */
-  function lightBoard() {
-    try { var b = (typeof S !== "undefined" && S.board) || "classic";
-      return b === "classic" || b === "dotnote" || b === "linednote"; } catch (_) { return true; }
+  var HAM = null;                 // tahtanın kendi rengi (boardBg'nin sarmalanmamış hâli)
+  function lightBoard() {         // stil listesi değil, rengin parlaklığı karar verir: yeni tahta eklenince unutulmaz
+    try { var n = parseInt((HAM || window.boardBg)().slice(1), 16);
+      return ((n >> 16) * 299 + ((n >> 8) & 255) * 587 + (n & 255) * 114) / 1000 > 115; } catch (_) { return true; }
   }
 
   /* ----------------------------------------------------- PARLAKLIK EĞRİSİ */
@@ -127,7 +128,7 @@
     var orig = window.drawPageBg;
     if (typeof orig !== "function" || orig.__dark) return;
     var wrap = function (c, pg, w, h) {
-      if (!sharpOn() || !INFRAME || !onScreen(c)) return orig.apply(this, arguments);
+      if (!sharpOn() || !INFRAME || !onScreen(c) || pg.bgImg === PAPER) return orig.apply(this, arguments);   // gece kâğıdı zaten koyu: ikinci kez çevrilirse griye döner
       var f = c.filter;
       try { c.filter = filterChain(); return orig.apply(this, arguments); }
       finally { try { c.filter = f || "none"; } catch (_) {} }
@@ -325,7 +326,7 @@
     if (PAPER && PAPERK === k) return PAPER;
     var c = document.createElement("canvas"); c.width = c.height = 8;
     var g = c.getContext("2d");
-    g.fillStyle = rgb(prof().lo + 9); g.fillRect(0, 0, 8, 8);
+    g.fillStyle = rgb(prof().board); g.fillRect(0, 0, 8, 8);        // sayfanın dışıyla aynı ton: sınır görünmez
     c.complete = true; c.naturalWidth = 8; c.naturalHeight = 8;
     PAPER = c; PAPERK = k; return c;
   }
@@ -352,7 +353,7 @@
               nb = nightFor(im, i >= lo && i <= hi);
               if (nb) { sw.push([pg, im]); pg.bgImg = nb; }
             }
-          } else if (!im && !pg.bg && !pg._bgLoad) {
+          } else if (!im && !pg.bg && !pg._bgLoad && lightBoard()) {   // zaten koyu tahta kendi renginde kalır
             sw.push([pg, im === undefined ? undefined : null]);
             pg.bgImg = paperTile();            // boş sayfa → gece kâğıdı
           }
@@ -446,6 +447,7 @@
   function hookBoard() {
     var ob = window.boardBg;
     if (typeof ob === "function" && !ob.__dark) {
+      HAM = ob;
       var w1 = function () {
         var v = ob.apply(this, arguments);
         if (!INFRAME || !ACTIVE || !P.board || webOn() || !lightBoard()) return v;
@@ -474,7 +476,7 @@
         var st = "classic"; try { st = (typeof S !== "undefined" && S.board) || "classic"; } catch (_) {}
         if (!INFRAME || !ACTIVE || webOn() || !c || !lightBoard() || st === "classic") return os.apply(this, arguments);
         var f = c.filter;
-        try { c.filter = "invert(1)"; return os.apply(this, arguments); }
+        try { c.filter = "invert(1) hue-rotate(180deg) opacity(.7)"; return os.apply(this, arguments); }
         finally { try { c.filter = f || "none"; } catch (_) {} }
       };
       w3.__dark = true; window.drawBoardStyle = w3;
@@ -508,7 +510,9 @@
              Math.min(255, b * sc | 0) + ")";
     } catch (_) { return hex; }
   }
-  function inkOn() { return ACTIVE && P.ink && !webOn(); }
+  /* Zaten koyu olan tahtada kalem renkleri o zemine göre seçilmiştir: çevrilmez.
+     Görselli sayfada (PDF) kâğıt her durumda koyultulduğu için çevrilir. */
+  function inkOn() { return ACTIVE && P.ink && !webOn() && (lightBoard() || !!page().bg); }
   /* Mürekkep uyumu YALNIZ ekrana çizerken geçerlidir. Dışa aktarma, küçük resim
      ve sayfa önizlemeleri kendi tuvallerine çizer; oraya orijinal renk gider —
      kaydedilen ve paylaşılan çıktı hiçbir koşulda değişmez. */

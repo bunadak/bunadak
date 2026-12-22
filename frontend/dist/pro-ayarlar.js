@@ -53,7 +53,7 @@
         ['oPanels', 'Görünen paneller', 'F9 ile de değişir.'],
         ['sCompact', 'Sıkışık düzen', 'Paneller incelir, çizim alanı büyür.'],
         ['sLeft', 'Solak düzeni', 'Araç çubuğu sağa geçer.'],
-        ['sMini', 'Yüzen mini araç çubuğu', 'Seçimin yanında küçük bir çubuk açılır.'],
+        ['sMini', 'Yüzen mini araç çubuğu', 'Tuvale kısa sağ tıklayınca imlecin yanında renk ve kalınlık çubuğu açılır.'],
         ['sRing', 'Sağ tık halkası', 'Sağ tuşa basılı tutunca araçlar imlecin çevresinde açılır.'],
         ['oPalette', 'Hızlı renkler', 'Üst çubuktaki sekiz rengin karakteri.'],
         ['oCine', 'Geçiş animasyonları', ''], ['oGlass', 'Buzlu cam', 'Açılır pencerelerin arka bulanıklığı.']]],
@@ -149,7 +149,14 @@
     $i('yedekAl').addEventListener('click', () => window.proYedek && proYedek.al());
     $i('yedekYukle').addEventListener('click', () => window.proYedek && proYedek.sec());
     $i('sifirBtn').addEventListener('click', async () => {
-      if (await askConfirm({ title: 'Ayarlar sıfırlansın mı?', body: 'Kalem ayarların ve tercihlerin ilk hâline döner. Çalışmaların silinmez.', okText: 'Sıfırla', danger: true })) $i('setReset').click();
+      if (await askConfirm({ title: 'Ayarlar sıfırlansın mı?', body: 'Kalem ayarların ve tercihlerin ilk hâline döner. Çalışmaların silinmez.', okText: 'Sıfırla', danger: true })) {
+        /* İlk kurulumdaki hâl: kütüphane, dil ve klasörler dışında saklanan her tercih silinir */
+        try { await LIB.saveNow() } catch (_) { }
+        window.__sifirlaniyor = true; const tut = /^notis_lib_ek$|lang|_dil$/;
+        for (const k of Object.keys(localStorage)) if (/^notis/.test(k) && !tut.test(k)) localStorage.removeItem(k);
+        localStorage.setItem('notis_sess1', JSON.stringify({ id: LIB.currentId(), page: cur }));   // aynı çalışmayla geri dön
+        Storage.prototype.setItem = function () { }; location.reload();
+      }
     });
     /* --- bir kez: görünmez anahtar açık kalmasın --- */
     try {

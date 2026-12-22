@@ -42,6 +42,10 @@
     const sag = $i('tbRight'); if (!sag || $i('ekleBtn')) return;
     const ek = E('<button class="tbtn" id="ekleBtn" title="Yeni veya aç">' + IK.arti + '</button>'), kt = E('<button class="tbtn" id="kutBtn" title="Kütüphane (Ctrl+O)">' + IK.kitap + '</button>'), pr = E('<button class="tbtn" id="profBtn" title="Kayıtlı kalemlerim (1-6)">' + IK.kalemler + '</button>');
     sag.insertBefore(ek, $i('importBtn')); sag.insertBefore(kt, $i('importBtn'));
+    /* sığmayan araç seçenekleri: şerit kayar, kenarı solar, tekerlek yana kaydırır */
+    const sr = $i('tbTools'), sg = () => { sr.classList.toggle('solda', sr.scrollLeft > 2); sr.classList.toggle('sagda', sr.scrollLeft + sr.clientWidth < sr.scrollWidth - 2) };
+    sr.addEventListener('scroll', sg, { passive: true }); new ResizeObserver(sg).observe(sr); new MutationObserver(() => requestAnimationFrame(sg)).observe(sr, { childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'class'] });
+    sr.addEventListener('wheel', e => { if (sr.scrollWidth > sr.clientWidth && !e.ctrlKey) { sr.scrollLeft += e.deltaY || e.deltaX; e.preventDefault() } }, { passive: false }); sg();
     ['importBtn', 'homeBtn', 'slideBtn', 'webBtn'].forEach(k => { const b = $i(k); if (b) b.classList.add('gizli') });
     ek.addEventListener('click', () => menu(ek, [
       { t: 'Yeni tahta', ik: IK.tahta, fn: () => $i('homeBtn').click() },
@@ -63,7 +67,7 @@
   /* --------------------------------------- kütüphane: yıldız ve klasör */
   const EK = (() => { try { return JSON.parse(localStorage.getItem('notis_lib_ek') || '{}') } catch (_) { return {} } })();
   const ekK = () => { try { localStorage.setItem('notis_lib_ek', JSON.stringify(EK)) } catch (_) { } };
-  const klasorler = () => [...new Set(Object.values(EK).map(e => e.k).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'tr'));
+  const klasorler = () => [...new Set(sonIt.map(m => (EK[m.id] || {}).k).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'tr'));
   let kd = null, gor = 'hepsi', kls = null, qq = '', srl = 'date', sonIt = [];
   const AD = { pdf: 'PDF', image: 'Görsel', board: 'Tahta' }, tur = m => AD[m.kind] ? m.kind : 'board';
   const once = t => { const s = (Date.now() - t) / 1000; const f = new Intl.RelativeTimeFormat(window.proI18n ? proI18n.lang() : 'tr', { numeric: 'auto' }); return s < 60 ? T('az önce') : s < 3600 ? f.format(-Math.floor(s / 60), 'minute') : s < 86400 ? f.format(-Math.floor(s / 3600), 'hour') : s < 604800 ? f.format(-Math.floor(s / 86400), 'day') : new Date(t).toLocaleDateString(window.proI18n ? proI18n.lang() : 'tr', { day: 'numeric', month: 'short', year: 'numeric' }) };
@@ -83,6 +87,7 @@
     }
     openDlg(kd); await tazele();
   }
+  const sonA = m => Math.max(m.updatedAt || 0, (EK[m.id] || {}).a || 0);   // son açılma ya da son değişme
   async function tazele() { if (!kd) return; try { sonIt = await LIB.all() || [] } catch (_) { sonIt = [] } kart() }
   function suz(m) {
     const e = EK[m.id] || {};
@@ -93,10 +98,15 @@
     const say = f => sonIt.filter(f).length, sat = (id, t, ik, n, on, fn) => { const b = E('<button type="button">' + ik + '<span></span><i>' + n + '</i></button>'); b.querySelector('span').textContent = t; b.classList.toggle('on', on); b.addEventListener('click', fn); return b };
     nv.innerHTML = '';[['hepsi', 'Tümü', IK.kitap, sonIt.length], ['yildiz', 'Yıldızlı', IK.yildiz, say(m => (EK[m.id] || {}).f)], ['pdf', 'PDF', IK.kagit, say(m => tur(m) === 'pdf')], ['image', 'Görseller', IK.resim, say(m => tur(m) === 'image')], ['board', 'Tahtalar', IK.tahta, say(m => tur(m) === 'board')]].forEach(x => nv.appendChild(sat(x[0], x[1], x[2], x[3], gor === x[0], () => { gor = x[0]; kart() })));
     kl.innerHTML = '<h4>Klasörler</h4>'; const ks = klasorler(); if (gor === 'klasor' && !ks.includes(kls)) gor = 'hepsi';
-    ks.forEach(k => kl.appendChild(sat(k, k, IK.klasor, say(m => (EK[m.id] || {}).k === k), gor === 'klasor' && kls === k, () => { gor = 'klasor'; kls = k; kart() })));
+    ks.forEach(k => {
+      const w = E('<div class="kt-kls"></div>'), b = E('<button type="button" class="kt-km" title="Klasör seçenekleri">' + IK.nokta + '</button>'), tasi = y => { for (const i in EK) if (EK[i].k === k) { if (y) EK[i].k = y; else delete EK[i].k } ekK(); if (kls === k) kls = y || null; kart() };
+      const mn = v => { v.preventDefault(); v.stopPropagation(); menu(b, [{ t: 'Yeniden adlandır', ik: IK.kalemler, fn: async () => { const v2 = await askText('Klasörü yeniden adlandır', '', k); if (v2 && v2.trim()) tasi(v2.trim().slice(0, 40)) } }, { t: 'Klasörü kaldır', ik: IK.kutu, fn: () => { tasi(null); toast('Klasör kaldırıldı, içindeki çalışmalar duruyor') } }]) };
+      b.addEventListener('click', mn); w.addEventListener('contextmenu', mn);
+      w.append(sat(k, k, IK.klasor, say(m => (EK[m.id] || {}).k === k), gor === 'klasor' && kls === k, () => { gor = 'klasor'; kls = k; kart() }), b); kl.appendChild(w);
+    });
     if (!ks.length) kl.appendChild(E('<p>Bir çalışmayı menüsünden klasöre taşı.</p>'));
     kd.querySelectorAll('.kt-sir button').forEach(b => b.classList.toggle('on', b.dataset.s === srl));
-    const it = sonIt.filter(suz).sort((a, b) => srl === 'name' ? (a.title || '').localeCompare(b.title || '', 'tr') : srl === 'pages' ? (b.pages || 0) - (a.pages || 0) : b.updatedAt - a.updatedAt);
+    const it = sonIt.filter(suz).sort((a, b) => srl === 'name' ? (a.title || '').localeCompare(b.title || '', 'tr') : srl === 'pages' ? (b.pages || 0) - (a.pages || 0) : sonA(b) - sonA(a));
     ic.innerHTML = '';
     if (!it.length) {
       const b = E('<div class="bos-durum">' + IK.kitap + '<b></b><span></span></div>'); b.querySelector('b').textContent = sonIt.length ? 'Eşleşen çalışma yok' : 'Kütüphanen seni bekliyor';
@@ -106,7 +116,7 @@
     it.forEach(m => {
       const e = EK[m.id] || {}, k = E('<article class="kt-kart" tabindex="0"><div class="kt-kapak"></div><button type="button" class="kt-yz" title="Yıldızla">' + IK.yildiz + '</button><div class="kt-alt"><div><b></b><p><span class="kt-tur"></span><span class="kt-sf"></span><span class="kt-zm"></span></p></div><button type="button" class="kt-m" title="Seçenekler">' + IK.nokta + '</button></div></article>');
       const kp = k.querySelector('.kt-kapak'); if (m.thumb) { const im = new Image(); im.loading = 'lazy'; im.alt = ''; im.src = m.thumb; kp.appendChild(im) } else kp.innerHTML = IK[tur(m) === 'image' ? 'resim' : tur(m) === 'pdf' ? 'kagit' : 'tahta'];
-      k.querySelector('b').textContent = m.title || 'Adsız'; k.querySelector('.kt-tur').textContent = AD[tur(m)]; k.querySelector('.kt-sf').textContent = (m.pages || 1) + ' sayfa'; k.querySelector('.kt-zm').textContent = once(m.updatedAt);
+      k.querySelector('b').textContent = m.title || 'Adsız'; k.querySelector('.kt-tur').textContent = AD[tur(m)]; k.querySelector('.kt-sf').textContent = (m.pages || 1) + ' sayfa'; k.querySelector('.kt-zm').textContent = once(sonA(m));
       k.classList.toggle('acik', m.id === acik); k.classList.toggle('yildizli', !!e.f);
       const ac = async () => { if (m.id === LIB.currentId()) { kd.close(); return } k.classList.add('aciliyor'); await LIB.openWork(m.id); kd.close(); k.classList.remove('aciliyor') };
       k.addEventListener('click', ac); k.addEventListener('keydown', v => { if (v.key === 'Enter' && v.target === k) ac() });
@@ -238,5 +248,6 @@
     if (window.PAL_CMDS) { const e = window.PAL_CMDS; window.PAL_CMDS = function () { return [{ t: 'Kütüphane', k: 'CTRL+O', sec: 'Eylem', fn: kutuphane }, { t: 'Kâğıt ve şablonlar', k: 'CTRL+SHIFT+N', sec: 'Eylem', fn: () => proSablon.ac() }, { t: 'Kütüphane yedeği al', sec: 'Eylem', fn: yedekAl }, { t: 'PDF içinde ara', k: 'CTRL+F', sec: 'Gezinme', fn: () => window.proAra && proAra.ac() }].concat(e()) } }
   }
   kur();
+  const oac = LIB.openWork; LIB.openWork = async id => { const r = await oac(id); if (LIB.currentId() === id) { (EK[id] = EK[id] || {}).a = Date.now(); ekK() } return r };
   window.proArayuz = { kutuphane, resim, menu, kaydet, EK, tazele };
 })();

@@ -7,6 +7,7 @@ açık kaynak varlıkları içerir. Lisans başlıkları dosyaların içinde kor
 | --- | --- | --- |
 | pdf.js (`../pdf.js/3.11.174/`) | 3.11.174 | Apache-2.0 |
 | jsPDF (`../jspdf/2.5.1/`) | 2.5.1 | MIT |
+| pdf-lib (`pdf-lib.min.js`) | 1.17.1 | MIT |
 | Manrope (`fonts/files/manrope-*`) | — | SIL OFL 1.1 |
 | Sora (`fonts/files/sora-*`) | — | SIL OFL 1.1 |
 

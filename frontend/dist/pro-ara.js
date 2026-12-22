@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   const olc = document.createElement('canvas').getContext('2d'); olc.font = '20px Arial, sans-serif';   // harf genişliği eşit değil
-  let kut = null, kat = null, inp = null, son = [], ix = -1, no = 0, zm = 0;
+  let belge = null, kut = null, kat = null, inp = null, son = [], ix = -1, no = 0, zm = 0;
   const kv = s => String(s).toLocaleLowerCase('tr').replace(/ı/g, 'i').replace(/̇/g, '').replace(/[âàáä]/g, 'a').replace(/[ç]/g, 'c').replace(/[ğ]/g, 'g').replace(/[öôó]/g, 'o').replace(/[şś]/g, 's').replace(/[üûú]/g, 'u').replace(/[éèê]/g, 'e').replace(/[îí]/g, 'i');
   function kur() {
     kut = document.createElement('div'); kut.id = 'araKut';
@@ -25,7 +25,7 @@
     } return out;
   }
   async function ara() {
-    const q = kv(inp.value.trim()).replace(/\s+/g, ' '), n = ++no; son = []; ix = -1; yaz(); yerles(); if (q.length < 2) return;
+    const q = kv(inp.value.trim()).replace(/\s+/g, ' '), n = ++no; belge = doc; son = []; ix = -1; yaz(); yerles(); if (q.length < 2) return;
     kut.classList.add('mesgul'); const pg = doc.pages, bas = cur;
     for (let i = 0; i < pg.length; i++) {
       const p = pg[i]; const pno = window.proPdfHD && proPdfHD.var() ? proPdfHD.no(p) : 0;
@@ -43,11 +43,12 @@
     if (y < I.t + 60 || y > r.height - 120) view.y = I.t + (r.height - I.t) * .38 - (b.y + o.y) * view.s; if (x < I.l + 20 || x + b.w * view.s > r.width - I.r - 20) view.x = I.l + 60 - (b.x + o.x) * view.s; redraw(); yaz(); yerles();
   }
   function yerles() {
+    if (belge && belge !== doc) { kapat(); return }          // başka çalışma açıldı: eski sonuçlar geçersiz
     kat.innerHTML = ''; if (!kut.classList.contains('on') || !son.length) return; const L = boardMode() ? [{ x: 0, y: 0 }] : layout(), H = stage.clientHeight; let n = 0;
     for (let k = 0; k < son.length && n < 400; k++) { const s = son[k], i = doc.pages.indexOf(s.p); if (i < 0) continue; for (const b of s.r) { const y = (b.y + L[i].y) * view.s + view.y; if (y < -60 || y > H + 20) continue; const e = document.createElement('i'); if (k === ix) e.className = 'on'; e.style.cssText = 'left:' + ((b.x + L[i].x) * view.s + view.x) + 'px;top:' + y + 'px;width:' + b.w * view.s + 'px;height:' + b.h * view.s + 'px'; kat.appendChild(e); n++ } }
   }
   function ac() { if (!kut) kur(); kut.classList.add('on'); inp.focus(); inp.select(); if (inp.value) ara() }
-  function kapat() { no++; kut.classList.remove('on', 'mesgul'); son = []; ix = -1; kat.innerHTML = ''; inp.blur() }
-  addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'f' && !document.querySelector('dialog[open]')) { e.preventDefault(); e.stopPropagation(); ac() } }, true);
+  function kapat() { no++; belge = null; kut.classList.remove('on', 'mesgul'); son = []; ix = -1; kat.innerHTML = ''; inp.blur() }
+  addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'f' && !document.querySelector('dialog[open]')) { e.preventDefault(); e.stopPropagation(); ac() } else if (e.key === 'Escape' && kut && kut.classList.contains('on') && !document.querySelector('dialog[open]') && textEdit.style.display !== 'block') { e.preventDefault(); e.stopPropagation(); kapat() } }, true);
   window.proAra = { ac, kapat, ara, durum: () => ({ n: son.length, ix }), yaz: t => { inp.value = t; return ara() } };
 })();

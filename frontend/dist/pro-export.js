@@ -103,22 +103,78 @@
   }
 
   /* ------------------------------------------------------------ buildPDF
-     Orijinali tüm sayfaları basıyordu ve parametre almıyordu. Bu sürüm
-     seçili aralığı basar; tahta ve çözüm alanını da doğru ele alır. */
-  const PDF_JPEG_Q = .94;
+     PDF'ten gelen sayfa RESME ÇEVRİLMEZ: özgün sayfa vektör olarak gömülür
+     (yazı seçilebilir kalır, her yakınlaştırmada keskindir), kalem çizimleri
+     300 DPI'da saydam bir katman olarak üstüne konur. Diğer sayfalar kayıpsız
+     sıkıştırılır; yalnız fotoğraflı sayfada JPEG daha küçükse o kullanılır. */
+  const PDF_JPEG_Q = .94, MM = 72 / 25.4;
+  const ver = () => new Promise(r => setTimeout(r, 0));
+  async function sikistir(u8) {                       // zlib = PDF'in FlateDecode'u; tarayıcının kendi hızlı sıkıştırıcısı
+    const y = new Blob([u8]).stream().pipeThrough(new CompressionStream('deflate'));
+    return new Uint8Array(await new Response(y).arrayBuffer());
+  }
+  /* tuval → PDF resmi. saydam: alfa ayrı maske olur */
+  async function resimGom(out, c, saydam) {
+    const w = c.width, h = c.height, d = c.getContext('2d').getImageData(0, 0, w, h).data, n = w * h;
+    const rgb = new Uint8Array(n * 3), al = saydam ? new Uint8Array(n) : null; let r = 255, g = 255, b = 255;
+    for (let i = 0, j = 0, k = 0; i < n; i++, j += 4, k += 3) {
+      if (!saydam || d[j + 3]) { r = d[j]; g = d[j + 1]; b = d[j + 2] }   // görünmeyen piksel öncekini yineler: sıkışır
+      rgb[k] = r; rgb[k + 1] = g; rgb[k + 2] = b; if (al) al[i] = d[j + 3];
+    }
+    const x = out.context, ortak = { Type: 'XObject', Subtype: 'Image', Width: w, Height: h, BitsPerComponent: 8, Filter: 'FlateDecode' };
+    const veri = await sikistir(rgb);
+    if (!saydam && veri.length > 5e5) {
+      const jb = await new Promise(rs => c.toBlob(rs, 'image/jpeg', PDF_JPEG_Q));
+      if (jb && jb.size < veri.length * .8) { const e = await out.embedJpg(await jb.arrayBuffer()); return e.ref }
+    }
+    const ek = al ? { SMask: x.register(x.stream(await sikistir(al), Object.assign({ ColorSpace: 'DeviceGray' }, ortak))) } : {};
+    return x.register(x.stream(veri, Object.assign({ ColorSpace: 'DeviceRGB' }, ortak, ek)));
+  }
+  function resimCiz(L, sf, ref, x, y, w, h, carp) {
+    const ad = sf.node.newXObject('Cizim', ref), o = [L.pushGraphicsState()];
+    if (carp) o.push(L.setGraphicsState(sf.node.newExtGState('Carp', sf.doc.context.obj({ Type: 'ExtGState', BM: 'Multiply' }))));
+    o.push(L.concatTransformationMatrix(w, 0, 0, h, x, y), L.drawObject(ad), L.popGraphicsState()); sf.pushOperators(...o);
+  }
+  /* özgün PDF'i aç; gömülebilen sayfaları hazırla: sayfa → {e, don} */
+  async function ozgun(L, out, pages) {
+    const m = new Map(), b = window.proPdfHD && proPdfHD.kaynak && proPdfHD.kaynak();
+    const pg = b ? pages.filter(p => proPdfHD.no(p) && !p.infinite) : []; if (!pg.length || b.size > 3e8) return m;
+    try {
+      const src = await L.PDFDocument.load(await b.arrayBuffer(), { updateMetadata: false, parseSpeed: L.ParseSpeeds.Fast });   // şifreliyse hata verir → resim yolu
+      const al = [], kut = [], say = src.getPageCount();
+      for (const p of pg) {
+        const i = proPdfHD.no(p) - 1; if (i >= say) continue; const q = src.getPage(i), an = q.node.Annots();
+        let ozel = false; if (an) for (let k = 0; k < an.size(); k++) { const t = an.lookup(k), y = t && t.get && t.get(L.PDFName.of('Subtype')); if (y && !/^\/(Link|Popup)$/.test(String(y))) ozel = true }
+        if (ozel) continue;                            // form ya da damga içeren sayfa: görünen hâli resimle korunur
+        const don = ((q.getRotation().angle % 360) + 360) % 360, k = q.getCropBox(), md = q.getMediaBox();
+        const x0 = Math.max(k.x, md.x), y0 = Math.max(k.y, md.y), x1 = Math.min(k.x + k.width, md.x + md.width), y1 = Math.min(k.y + k.height, md.y + md.height);
+        if (!q.node.Contents()) { m.set(p, { bos: 1 }); continue }
+        m.set(p, { don: (don + (p.bgRot || 0) + 360) % 360, w: x1 - x0, h: y1 - y0, n: al.length }); al.push(q); kut.push({ left: x0, bottom: y0, right: x1, top: y1 });
+      }
+      if (al.length) { const e = await out.embedPages(al, kut); m.forEach(v => { if (!v.bos) v.e = e[v.n] }) }
+      return m;
+    } catch (e) { console.warn('[pdf] özgün sayfa gömülemedi, resimle devam:', e && e.message); return new Map() }
+  }
+  /* çizimleri saydam tuvale bas; iki kat: normal mürekkep ve çarpılan fosforlu */
+  function cizimKati(p, k, sec, desen) {
+    const b = icerikKutusu(p, true); let q = desen ? { x0: 0, y0: 0, x1: p.w, y1: p.h } : b; if (!q) return null;
+    const x0 = Math.max(0, Math.floor(q.x0 - 6)), y0 = Math.max(0, Math.floor(q.y0 - 6)), x1 = Math.min(p.w, Math.ceil(q.x1 + 6)), y1 = Math.min(p.h, Math.ceil(q.y1 + 6)); if (x1 <= x0 || y1 <= y0) return null;
+    const c = document.createElement('canvas'); c.width = Math.round((x1 - x0) * k); c.height = Math.round((y1 - y0) * k);
+    const g = c.getContext('2d'), oz = INK.z, oq = INK.q; INK.z = 1; INK.q = k; g.imageSmoothingQuality = 'high'; g.setTransform(k, 0, 0, k, -x0 * k, -y0 * k); let var_ = !!desen;
+    try {
+      if (desen) paperPattern(g, p.paper, 0, 0, p.w, p.h, p);
+      for (const l of p.layers) { if (!l.visible) continue; g.save(); g.globalAlpha = l.opacity; for (const o of cizimSirasi(l)) if (sec(o)) { drawObj(g, o); var_ = true } g.restore() }
+    } finally { INK.z = oz; INK.q = oq }
+    return var_ ? { c, x0, y0, w: x1 - x0, h: y1 - y0 } : null;
+  }
+  const carpar = o => o.type === 'stroke' && o.tool === 'hl' && (o.hb || hlKarisim()) === 'multiply';
+
   window.buildPDF = async function (list) {
-    const { jsPDF } = window.jspdf;
-    let pdf = null;
-    const add = (c, wMm, hMm) => {
-      const or = wMm > hMm ? 'l' : 'p';
-      if (!pdf) pdf = new jsPDF({ orientation: or, unit: 'mm', format: [wMm, hMm] });
-      else pdf.addPage([wMm, hMm], or);
-      /* Gömülü görsel kalitesi: .92'de metin kenarlarında görünür sıkıştırma
-         artığı kalıyordu (ölçüldü: kaynak PDF keskinliği 54.0, çıktı 41.3).
-         .97 bu farkı büyük ölçüde kapatır; dosya büyür ama bu dosya basılmak
-         ve paylaşılmak için üretiliyor. */
-      pdf.addImage(c.toDataURL('image/jpeg', PDF_JPEG_Q), 'JPEG', 0, 0, wMm, hMm);
-    };
+    if (!window.PDFLib) await loadScript('libs/pdf-lib.min.js');
+    const L = window.PDFLib, out = await L.PDFDocument.create();
+    out.setTitle(doc.title || 'Notis'); out.setProducer('Notis Pro'); out.setCreator('Notis Pro');
+    const add = async (c, wMm, hMm) => { const sf = out.addPage([wMm * MM, hMm * MM]); resimCiz(L, sf, await resimGom(out, c), 0, 0, wMm * MM, hMm * MM) };
+    const bitir = async () => 'data:application/pdf;base64,' + await blobB64(new Blob([await out.save()]));
 
     /* ÇÖZÜM ALANI: soru + çözüm tek sayfada */
     if (typeof scratch !== 'undefined' && scratch) {
@@ -128,53 +184,48 @@
       const k = Math.min(3, Math.max(1, 2400 / (box.x1 - box.x0)));
       const { W, H } = renderBoxTo(c, sp, box, k, false);
       const cm = W / (typeof pxPerCm === 'function' ? pxPerCm(sp) : 37.8);
-      add(c, +(cm * 10).toFixed(2), +(cm * 10 * H / W).toFixed(2));
-      return pdf.output('datauristring');
+      await add(c, cm * 10, cm * 10 * H / W);
+      return bitir();
     }
 
     const pages = list && list.length ? list : pagesForExport();
     if (!pages.length) throw new Error('Seçili aralıkta sayfa yok');
-    /* HEDEF DPI — sayfa sayısına göre. Baskı kalitesi 300 DPI'dır; ama 300
-       sayfalık bir belgeyi 300 DPI'da gömmek yüzlerce megabayt eder ve
-       tarayıcının belleğini tüketir. Kısa belgede baskı kalitesi, uzun
-       belgede okunur kalite. */
+    /* Çizim çözünürlüğü: baskı kalitesi 300 DPI; çok uzun belgede bellek için düşer. */
     const dpi = pages.length <= 50 ? 300 : pages.length <= 150 ? 240 : 190;
+    const oz = await ozgun(L, out, pages);
 
     for (const p of pages) {
-      /* SONSUZ TAHTA: sabit dikdörtgen değil, içeriğin tamamı */
-      if (p.infinite) {
+      if (p.infinite) {                                // sonsuz tahta: içeriğin tamamı
         const box = contentBox(p, 60);
-        if (!box) continue;                        // boş tahta → atla
+        if (!box) continue;                            // boş tahta → atla
         const c = document.createElement('canvas');
         const k = Math.min(3, Math.max(1, 2600 / Math.max(box.x1 - box.x0, box.y1 - box.y0)));
         const { W, H } = renderBoxTo(c, p, box, k, true);
         const cm = W / (typeof pxPerCm === 'function' ? pxPerCm(p) : 37.8);
-        add(c, +(cm * 10).toFixed(2), +(cm * 10 * H / W).toFixed(2));
+        await add(c, cm * 10, cm * 10 * H / W);
       } else {
-        /* ÇÖZÜNÜRLÜK — eskiden sabit k=1.5 idi, yani A4 sayfa 1500 px / 181 DPI
-           olarak gömülüyordu. İçe aktarılmış bir PDF'in sayfası 1600 px
-           saklandığı için dışa aktarma onu KÜÇÜLTÜYORDU: kullanıcı kendi
-           belgesini geri indirdiğinde kaynaktan daha düşük kaliteli bir PDF
-           alıyordu. Artık hedef DPI'dan hesaplanıyor ve PDF kökenli sayfa,
-           bitmap'i büyütmek yerine VEKTÖR kaynağından o çözünürlükte
-           yeniden taranıyor. */
-        const wCm = pageWidthCm(p), hCm = wCm * p.h / p.w;
-        const hedefPx = Math.round(wCm / 2.54 * dpi);
-        if (p.pdfI && window.proPdfHD && proPdfHD.hazirla) {
-          try { await proPdfHD.hazirla(p.id, hedefPx) } catch (_) { }
+        const wCm = pageWidthCm(p), hCm = wCm * p.h / p.w, hedefPx = Math.round(wCm / 2.54 * dpi), v = oz.get(p);
+        if (v) {
+          const W = wCm * 10 * MM, H = hCm * 10 * MM, sf = out.addPage([W, H]), k = Math.min(4, Math.max(1.5, hedefPx / p.w)), bir = W / p.w;
+          if (v.e) {
+            const yan = v.don % 180 !== 0;
+            sf.drawPage(v.e, { x: v.don === 180 || v.don === 270 ? W : 0, y: v.don === 90 || v.don === 180 ? H : 0, xScale: (yan ? H : W) / v.w, yScale: (yan ? W : H) / v.h, rotate: L.degrees(-v.don) });
+          }
+          const kat = [cizimKati(p, k, o => !carpar(o), p.paper && p.paper !== 'plain'), cizimKati(p, k, carpar)];
+          for (let i = 0; i < 2; i++) if (kat[i]) resimCiz(L, sf, await resimGom(out, kat[i].c, true), kat[i].x0 * bir, H - (kat[i].y0 + kat[i].h) * bir, kat[i].w * bir, kat[i].h * bir, i === 1);
+        } else {
+          if (p.pdfI || pdfSanal(p)) { try { await proPdfHD.hazirla(p.id, hedefPx) } catch (_) { } }
+          /* Elde ne varsa ondan aşağı inme: HD kopya, yoksa saklanan görsel. */
+          const k = Math.min(4, Math.max(1.5, hedefPx / p.w, (p._hdW || p.bgW || 0) / p.w)), c = document.createElement('canvas');
+          c.width = Math.round(p.w * k); c.height = Math.round(p.h * k);
+          renderPageTo(c, p, k);
+          await add(c, wCm * 10, hCm * 10);
         }
-        /* Elde ne varsa ondan aşağı inme: HD kopya, yoksa saklanan bitmap. */
-        const eldeki = (p._hdW || p.bgW || 0);
-        const k = Math.min(4, Math.max(1.5, hedefPx / p.w, eldeki / p.w));
-        const c = document.createElement('canvas');
-        c.width = Math.round(p.w * k); c.height = Math.round(p.h * k);
-        renderPageTo(c, p, k);
-        add(c, +(wCm * 10).toFixed(2), +(hCm * 10).toFixed(2));
       }
-      await new Promise(r => requestAnimationFrame(r));   // arayüz akıcı kalsın
+      await ver();                                     // arayüz akıcı kalsın
     }
-    if (!pdf) throw new Error('Dışa aktarılacak içerik yok');
-    return pdf.output('datauristring');
+    if (!out.getPageCount()) throw new Error('Dışa aktarılacak içerik yok');
+    return bitir();
   };
 
   /* =================================================== ARALIK DENETİMİ UI */

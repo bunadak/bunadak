@@ -103,7 +103,7 @@
   window.paperName = p => KISA[p] || TEMEL[p] || (S9[p] && S9[p][0]) || (_pn ? _pn(p) : p);
 
   /* SVG'ye de kâğıt deseni yazılır (eskiden desen dışa aktarımda kayboluyordu) */
-  window.kagitSVG = function (p) {
+  window.kagitSVG = function (p, K) {
     if (!p.paper || p.paper === 'plain') return '';
     const out = [], st = []; let d = '', op = { strokeStyle: '#000', fillStyle: '#000', lineWidth: 1, font: '', textAlign: 'left' };
     const n = v => Math.round(v * 100) / 100, renk = (r, ad) => { const m = /rgba\((\d+),(\d+),(\d+),([\d.]+)\)/.exec(r); return m ? ad + '="rgb(' + m[1] + ',' + m[2] + ',' + m[3] + ')" ' + ad + '-opacity="' + m[4] + '"' : ad + '="' + r + '"' };
@@ -119,8 +119,9 @@
       measureText(t) { return { width: String(t).length * 7.6 } }
     };
     ['strokeStyle', 'fillStyle', 'lineWidth', 'font', 'textAlign'].forEach(k => Object.defineProperty(g, k, { get: () => op[k], set: v => { op[k] = v } }));
-    try { window.paperPattern(g, p.paper, 0, 0, p.w, p.h, p) } catch (_) { return '' }
-    return '<g clip-path="url(#syf)"><clipPath id="syf"><rect width="' + p.w + '" height="' + p.h + '"/></clipPath>' + out.join('') + '</g>';
+    K = K || { x: 0, y: 0, w: p.w, h: p.h };
+    try { window.paperPattern(g, p.paper, K.x, K.y, K.x + K.w, K.y + K.h, p.infinite ? undefined : p) } catch (_) { return '' }
+    return '<g clip-path="url(#syf)"><clipPath id="syf"><rect x="' + K.x + '" y="' + K.y + '" width="' + K.w + '" height="' + K.h + '"/></clipPath>' + out.join('') + '</g>';
   };
 
   /* ============================================================== GALERİ */
@@ -154,7 +155,7 @@
     dlg.querySelector('.sb-n').textContent = adet;
   }
   function ekle() {
-    const t = boardMode(); if (t) doc.pages[0].infinite = false;
+    const t = boardMode(); pgSnapshot(t); if (t) tahtadanSayfaya(doc.pages[0]);
     const bos = t && !doc.pages[0].bg && doc.pages[0].layers.every(l => !l.objects.length);
     const yeni = []; for (let i = 0; i < adet; i++) yeni.push(yap());
     if (bos) { yeni.forEach((p, i) => { p.name = 'Sayfa ' + (i + 1) }); doc.pages.splice(0, 1, ...yeni) }
@@ -165,8 +166,8 @@
   }
   function uygula() {
     const p = page(), b = boyu(), bos = p.layers.every(l => !l.objects.length) && !p.bg, sn = p.infinite;
-    pgSnapshot(); p.paper = sec;
-    if (sn && S9[sec]) p.infinite = false;               // şablon bir sayfadır; sonsuz tahtada kenarı olmaz
+    pgSnapshot(sn); p.paper = sec;
+    if (sn && S9[sec]) tahtadanSayfaya(p);               // şablon bir sayfadır; sonsuz tahtada kenarı olmaz
     if (bos) { p.h = b[2]; p.paperCm = b[3] === 21 ? undefined : b[3] }
     invalidateLayout(); renderPages(); fit(); redraw(); dlg.close();
     toast.action('Kâğıt değişti', 'Geri al', () => { pgUndo(); fit() });
