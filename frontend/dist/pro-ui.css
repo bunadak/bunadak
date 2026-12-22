@@ -208,5 +208,5 @@ dialog::backdrop { background: rgba(6,9,20,.46) !important; backdrop-filter: non
 
 /* dar pencere: önce adlar, sonra saydamlık kaydırıcısı kısalır; hiçbir düğme kırpılmaz */
 @media (max-width: 1260px) { #topbar #toolName, #topbar #logo b { display: none } #topbar .ctrl input[type=range] { width: 62px !important } }
-@media (max-width: 1040px) { #topbar #opCtrl { display: none } }
-@media (max-width: 900px) { #topbar #sizeCtrl input[type=range] { display: none } #topbar #toolOpts { display: none } }
+@media (max-width: 1040px) { #topbar #opCtrl { display: none !important } }
+@media (max-width: 900px) { #topbar #sizeCtrl input[type=range] { display: none } #topbar #toolOpts { display: none !important } }

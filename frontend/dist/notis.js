@@ -6614,9 +6614,9 @@ const LIB=(()=>{
   /* Sayfa görselleri ayrı depoda: anahtar = kayıt id + sayfa id.
      Aynı görsel yalnız bir kez yazılır (yazıldığı işaretlenir). */
   const bgWritten=new Set();
-  async function putPageBgs(id){
+  async function putPageBgs(id,pages){
     const yaz=[];
-    for(const p of doc.pages){
+    for(const p of pages||doc.pages){
       if(!p.bg||p.bg==='@keep'||pdfSanal(p))continue;
       const k=id+'::'+p.id;
       if(bgWritten.has(k))continue;
@@ -6664,46 +6664,53 @@ const LIB=(()=>{
       for(const l of p.layers)if(l.visible)for(const o of l.objects){const b=bboxOf(o);x0=Math.min(x0,b.x0);y0=Math.min(y0,b.y0);x1=Math.max(x1,b.x1);y1=Math.max(y1,b.y1)}
       if(x1>x0){const pay=Math.max(30,(x1-x0)*.06);kx=x0-pay;ky=y0-pay;kw=Math.max(300,x1-x0+2*pay);kh=Math.max(kw*.62,Math.min(kw*1.4,y1-y0+2*pay))}}
     c.width=w;c.height=Math.max(120,Math.min(660,Math.round(w*kh/kw)));
+    c.getContext('2d').imageSmoothingQuality='high'; // kapaktaki PDF yazısı kırılmasın
     if(boardMode()){const oz=INK.z,oq=INK.q,k=w/kw,g=c.getContext('2d');INK.z=1;INK.q=k;g.setTransform(k,0,0,k,-kx*k,-ky*k);g.fillStyle=boardBg();g.fillRect(kx,ky,kw,c.height/k);
       if(p.bgImg&&p.bgImg.complete)drawPageBg(g,p,p.w,p.h);
       for(const l of p.layers){if(!l.visible)continue;g.save();g.globalAlpha=l.opacity;for(const o of cizimSirasi(l))drawObj(g,o);g.restore()}
       INK.z=oz;INK.q=oq}
     else{const oz=INK.z,oq=INK.q;renderPageTo(c,p,w/p.w);INK.z=oz;INK.q=oq}
     return c.toDataURL('image/jpeg',.8)}catch{return ''}}
-  async function saveNow(){
-    if(kind==='board'&&localStorage.getItem('notis_board_save')==='0')return; // varsayılan AÇIK: çizilen hiçbir şey kaybolmaz
-    if(!AS()||scratch||!hasContent())return;
+  /* KAYIT — anlık görüntü ilkesi
+     Kimlik, sayfalar ve metin İLK beklemeden önce alınır. Eskiden kimlik
+     yazma sırasında okunuyordu: kayıt sürerken yeni tahta ya da başka bir
+     çalışma açılırsa eski çizim yeni kimlikle yazılıyor, son değişiklik
+     eski çalışmaya hiç ulaşmıyordu. Yazmalar sıraya girer; ikinci çağrı
+     süren yazmanın BİTMESİNİ bekler, kapanış kaydı bu yüzden yarım kalmaz. */
+  let yazim=Promise.resolve();
+  function saveNow(){
+    if(kind==='board'&&localStorage.getItem('notis_board_save')==='0')return Promise.resolve(); // varsayılan AÇIK: çizilen hiçbir şey kaybolmaz
+    if(!AS()||scratch||!hasContent())return Promise.resolve();
+    let thin,meta,id=sessId,pages=doc.pages.slice();
     try{
-      const meta={id:sessId,title:doc.title||'Adsız Tahta',updatedAt:Date.now(),
-        pages:doc.pages.length,kind,thumb:thumb()};
-      if(meta.thumb===null){let e=null;try{e=await tx('meta','readonly',s=>s.get(sessId))}catch(_){}meta.thumb=e&&e.thumb||''}
-      if(SRV){
-        /* İNCE YAMA: değişmeyen sayfa görselleri '@keep' — 50MB yerine KB'lar gider */
-        const thin=JSON.stringify({title:doc.title,cur,
-          pages:doc.pages.map(p=>serializePage(p,true))},jsonSafe);
-        if(thin===lastJson)return;lastJson=thin;
-        const r=await fetch('/lib/patch',{method:'POST',headers:{'Content-Type':'application/json'},
-          body:JSON.stringify({meta,thinJson:thin})});
-        if(!r.ok)throw new Error('patch '+r.status);
-      }else{
-        /* İNCE YAMA — IndexedDB dalı (asıl kullanım)
-           Eskiden her otomatik kayıtta TÜM belge, sayfa görselleri dahil
-           serileştiriliyordu. 100 sayfalık bir PDF'te sayfa başına ~200-500 KB
-           base64 var; yani 1.2 saniyede bir ~40 MB'lık JSON.stringify +
-           IndexedDB yazımı. "İnce yama" optimizasyonu yazılmıştı ama yalnız
-           sunucu dalında çalışıyordu — exe'de asla devreye girmiyordu.
-           Artık sayfa görselleri AYRI bir depoda bir kez saklanır; belge
-           kaydında yalnız '@keep' işareti durur. Kayıt boyutu megabaytlardan
-           kilobaytlara iner, kalem gecikmesi kaybolur. */
-        const thin=JSON.stringify({title:doc.title,cur,
-          pages:doc.pages.map(p=>serializePage(p,true))},jsonSafe);
-        if(thin===lastJson)return;lastJson=thin;
-        await putPageBgs(sessId);                    // değişen görselleri ayrı depoya yaz
-        await tx('data','readwrite',s=>s.put({id:sessId,json:thin,thin:1}));
-        await tx('meta','readwrite',s=>s.put(meta))}
-      fillPane(); // depolama paneli açıksa sayıları tazele (sessiz)
-    }catch(e){console.warn('kütüphane kaydı:',e)}
+      /* İNCE YAMA: sayfa görselleri ayrı depoda bir kez saklanır, belgede
+         yalnız '@keep' durur; kayıt megabaytlardan kilobaytlara iner. */
+      thin=JSON.stringify({title:doc.title,cur,pages:pages.map(p=>serializePage(p,true))},jsonSafe);
+      if(thin===lastJson)return yazim;
+      lastJson=thin;
+      meta={id,title:doc.title||'Adsız Tahta',updatedAt:Date.now(),pages:pages.length,kind,thumb:thumb()};
+    }catch(e){console.warn('kütüphane kaydı:',e);return yazim}
+    return yazim=yazim.then(async()=>{
+      try{
+        if(meta.thumb===null){let e=null;try{e=await tx('meta','readonly',s=>s.get(id))}catch(_){}meta.thumb=e&&e.thumb||''}
+        if(SRV){
+          const r=await fetch('/lib/patch',{method:'POST',headers:{'Content-Type':'application/json'},
+            body:JSON.stringify({meta,thinJson:thin})});
+          if(!r.ok)throw new Error('patch '+r.status);
+        }else{
+          await putPageBgs(id,pages);                // değişen görselleri ayrı depoya yaz
+          await tx('data','readwrite',s=>s.put({id,json:thin,thin:1}));
+          await tx('meta','readwrite',s=>s.put(meta))}
+        fillPane(); // depolama paneli açıksa sayıları tazele (sessiz)
+      }catch(e){
+        if(lastJson===thin)lastJson='';              // yazılamadı: sonraki kayıt yeniden dener
+        console.warn('kütüphane kaydı:',e);kayitUyar(e)}
+    });
   }
+  let kayitUyT=0;
+  function kayitUyar(e){if(Date.now()-kayitUyT<60000)return;kayitUyT=Date.now();
+    toast.error(/quota/i.test((e&&e.name||'')+(e&&e.message||''))?'Disk dolu, çalışma kaydedilemedi. Yer açıp yeniden dene.':'Çalışma kaydedilemedi. Birazdan yeniden denenecek.');
+    setTimeout(()=>dirty(),5000)}
   let dirtyT0=0,sonKirli=0;
   function dirty(){if(!AS())return;sonKirli=Date.now();clearTimeout(tmr);
     if(!dirtyT0)dirtyT0=Date.now();
@@ -6818,8 +6825,7 @@ const LIB=(()=>{
   async function softDelete(id,title){
     if(!toastOn()){
       const ok=await askConfirm({title:'“'+esc(title)+'” silinsin mi?',
-        body:'Kayıt silinecek. Ekran bildirimleri kapalı olduğu için “Geri al” '+
-             'düğmesi görünmeyecek — bu yüzden onay isteniyor.',
+        body:'Çalışma kütüphaneden silinecek. Bu işlem geri alınamaz.',
         okText:'Sil',danger:true});
       if(!ok)return;
     }

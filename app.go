@@ -364,7 +364,7 @@ func (a *App) FlushComplete() {
 
 // beforeClose, pencere kapanmadan önce ön yüze son kayıt için haber verir ve
 // tamamlanmasını bekler. Böylece X ile kapatınca son dakikalar kaybolmaz.
-// Yanıt 2.5 saniyede gelmezse yine de kapanır — uygulama asla kilitlenmez.
+// Yanıt 8 saniyede gelmezse yine de kapanır — uygulama asla kilitlenmez.
 func (a *App) beforeClose(ctx context.Context) bool {
 	select {
 	case <-flushDone:
@@ -373,7 +373,7 @@ func (a *App) beforeClose(ctx context.Context) bool {
 	runtime.EventsEmit(ctx, "notis:flush")
 	select {
 	case <-flushDone:
-	case <-time.After(2500 * time.Millisecond):
+	case <-time.After(8 * time.Second):
 	}
 	return false // kapanmaya izin ver
 }
