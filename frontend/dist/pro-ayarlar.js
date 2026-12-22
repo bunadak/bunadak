@@ -20,9 +20,9 @@
       ['Çizgi', [
         ['sInkQSeg', 'Çizgi netliği', 'Kenarların ne kadar ince tarandığı. Net çoğu ekranda en iyisidir.'],
         ['sStabSeg', 'Titreme azaltma', 'Seçili kalem için. Her kalem kendi değerini hatırlar.'],
-        ['sSmoothSeg', 'Yumuşatma', 'Çizgi ne kadar akıcı otursun?'],
-        ['sPredict', 'Gecikme tahmini', 'Mürekkep kalem ucuna daha yakın durur.']]],
+        ['sPredict', 'Mürekkebi uca yapıştır', 'Son birkaç pikseli ekran kartı çizer, mürekkep kalemin hemen altında görünür. Uçta titreşim görürsen kapat.']]],
       ['Otomatik düzeltme', [
+        ['sTutSekil', 'Basılı tutunca şekle çevir', 'Çizgiyi bitirince kalemi kaldırmadan yarım saniye bekle: daire, kare ya da çizgi düzgün hâline gelir.'],
         ['sShape', 'Şekilleri düzelt', 'Elle çizdiğin kare, daire ve ok düzgün şekle dönüşür.'],
         ['sSnapHl', 'Fosforluyu düzleştir', 'Düze yakın çizilen vurgu tam düz olur.']]],
       ['Hizalama ve ölçü', [
@@ -34,7 +34,6 @@
       ['Gelişmiş çizgi motoru', [
         ['oSilk', 'Pürüzsüz çizgi', 'El titremesini ayıklar, harflerin köşesini korur.'],
         ['oSilkLv', 'Pürüzsüzlük düzeyi', 'Dengeli el yazısı içindir. Yüksek düzeyler büyük çizimler içindir.', 'oSilk'],
-        ['oSilkCorners', 'Keskin köşeleri koru', 'Ok ucu ve harf köşeleri yuvarlanmaz.', 'oSilk'],
         ['oPerfect', 'En yüksek incelik', 'En ince tarama ve en yumuşak eğri. Eski bilgisayarları yorabilir.']]]
     ],
     look: [
@@ -86,7 +85,7 @@
     ]
   };
   /* Kaldırılanlar: aynı işi yapan ikinci anahtarlar ve yalnız motoru ölçenler */
-  const KALDIR = ['silkMeter', 'sGrain', 'oOled', 'oDarkWarm'];
+  const KALDIR = ['sSmoothSeg', 'silkMeter', 'sGrain', 'oOled', 'oDarkWarm'];
   const BASLIK = {
     pens: ['Kalemler', 'Her kalemin ucu, kalınlığı ve basıncı.'], draw: ['Çizim', 'Çizgi, düzeltme ve hizalama.'],
     look: ['Görünüm', 'Tema, tahta zemini, karanlık mod ve düzen.'], point: ['İmleç ve sunum', 'İmleç, lazer ve spot ışığı.'],
@@ -127,6 +126,10 @@
     const dlg = $i('setDlg'), nav = dlg && dlg.querySelector('.set-tabs'), pl = dlg && dlg.querySelector('.set-panels');
     if (kuruldu || !nav || !$i('oCurSmart') || !$i('oDark') || !$i('stKodRow') || !$i('oScale') || !$i('oNotify') || !$i('oSilkLv')) return kuruldu;
     kuruldu = true;
+    if (!$i('sTutSekil')) {
+      const r = E('<div class="set-row"><div><div class="t"></div><div class="d"></div></div><label class="sw-toggle"><input type="checkbox" id="sTutSekil"><i></i></label></div>');
+      $i('sShape').closest('.set-row').after(r); const i = $i('sTutSekil'); i.checked = !!S.tutSekil; i.addEventListener('change', () => { S.tutSekil = i.checked; saveOpts() });
+    }
     /* --- yeni sekmeler --- */
     for (const s of ['look', 'point']) {
       const b = E('<button class="set-tab" data-s="' + s + '"><svg viewBox="0 0 32 32" fill="none">' + IK[s] + '</svg><span class="tw"><span class="tt"></span></span></button>');

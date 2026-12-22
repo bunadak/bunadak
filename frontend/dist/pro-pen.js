@@ -107,11 +107,6 @@
     const base = pkBase(id);
     const sz = factory ? facSize(id) : pkSizeOf(id);
 
-    /* 1 — SABİTLEYİCİ (gerçek motorda pointermove sırasında çalışır) */
-    const stabV = (typeof PK_STABV !== 'undefined' ? PK_STABV[cfg.stab ?? 2] : 0) ?? 0;
-    let pts = stabilize(raw, stabV);
-    if (pts.length < 3) pts = raw.map(q => ({ ...q }));
-
     /* 2 — STROK NESNESİ: pointerdown'daki alanların birebir aynısı */
     const op = cfg.op ?? 1, flow = (cfg.flow ?? 100) / 100;
     const col = factory ? pkColorOf(id) : (penColOf(id) || pkColorOf(id));
@@ -122,19 +117,16 @@
       opacity: (base === 'hl' ? Math.min(op, .6) : op) * flow,
       pk: (cfg.press ?? 80) / 100,
       nib: cfg.nib ?? 1,
-      points: pts.map(q => ({ ...q })),
+      points: raw.map(q => ({ ...q })), __zz: 1,
+      __sb: (typeof PK_STABV !== 'undefined' ? PK_STABV[cfg.stab ?? 2] : 0) ?? 0,
     };
-    /* 3 — commitStroke: yumuşatma geçişleri (GLOBAL S.smooth'tan, motorla aynı) */
-    const passes = Math.round((typeof S !== 'undefined' ? S.smooth : .45) * 2) + (base === 'smart' ? 1 : 0);
-    for (let n = 0; n < passes; n++) o.points = chaikin(o.points);
-    /* 4 — kaleme özel mürekkep dinamiği */
+    /* 3 — tuvaldeki motorun kendisi (pro-silk): önizleme ile çizgi aynı koddan çıkar */
     let oo = o;
     try {
       if (base === 'hl' && S.snapHl) oo = snapStraighten(o);
-      else if (typeof PEN_MODEL !== 'undefined' && PEN_MODEL[base]) {
-        const t = o.tool; o.tool = base; oo = penInk(o); oo.tool = t;
-      }
+      else if (window.proSilk) { o.points = proSilk.iz(o, true); if (typeof izUcu === 'function') o.points = izUcu(o, o.points) }
     } catch (_) { oo = o }
+    for (const k of ['__iz', '__zz', '__sb']) delete oo[k];
     return oo;
   }
   /* demo çizgisi: hız değişimli, basınçlı, EL TİTREMELİ (sabit tohumlu) */
@@ -150,8 +142,8 @@
          oysa gerçek elde titreme yavaştır ve sabitleyicinin bastırdığı da
          tam olarak yüksek frekanstır. Uzun korelasyon + düşük genlik, gerçek
          el yazısına çok daha yakın ve önizleme artık dürüst biçimde temiz. */
-      jx = jx * .88 + (rnd() * 2 - 1) * .38;
-      jy = jy * .88 + (rnd() * 2 - 1) * .38;
+      jx = jx * .88 + (rnd() * 2 - 1) * .16;
+      jy = jy * .88 + (rnd() * 2 - 1) * .16;
       pts.push({
         x: w * .10 + t * w * .80 + jx,
         y: h * .54 - Math.sin(t * Math.PI * 1.9 + .3) * h * .30 * (1 - t * .18) + jy,

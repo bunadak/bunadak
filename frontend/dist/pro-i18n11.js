@@ -2,6 +2,66 @@
 (function () {
   'use strict';
   const L = `
+Kapat|Close|Schließen|Fermer|Cerrar
+Boya Kovası|Paint bucket|Farbeimer|Pot de peinture|Cubo de pintura
+Boya kovası|Paint bucket|Farbeimer|Pot de peinture|Cubo de pintura
+Renk Damlalığı|Eyedropper|Pipette|Pipette|Cuentagotas
+Renk damlalığı|Eyedropper|Pipette|Pipette|Cuentagotas
+Yaslanan Cetvel|Edge ruler|Anlegelineal|Règle guide|Regla guía
+Yaslanan cetvel|Edge ruler|Anlegelineal|Règle guide|Regla guía
+Simetri|Symmetry|Symmetrie|Symétrie|Simetría
+Çalışma Bandı|Study tape|Lernband|Ruban de révision|Cinta de estudio
+Çalışma bandı|Study tape|Lernband|Ruban de révision|Cinta de estudio
+Çizimi Oynat|Replay drawing|Zeichnung abspielen|Rejouer le dessin|Reproducir dibujo
+Çizimi oynat|Replay drawing|Zeichnung abspielen|Rejouer le dessin|Reproducir dibujo
+Stüdyo|Studio|Studio|Studio|Estudio
+Stüdyo araçları|Studio tools|Studio-Werkzeuge|Outils du studio|Herramientas de estudio
+Özel kalemler|Special pens|Spezialstifte|Stylos spéciaux|Lápices especiales
+Çizgi biçimi|Line style|Linienart|Style de ligne|Estilo de línea
+Kapalı alanı tek dokunuşla boyar, küçük boşlukları kendisi kapatır.|Fills a closed area with one tap and closes small gaps by itself.|Füllt eine geschlossene Fläche mit einem Tipp und schließt kleine Lücken selbst.|Remplit une zone fermée d'un geste et comble les petits trous.|Rellena un área cerrada con un toque y cierra los huecos pequeños.
+Fotoğraftan veya çizimden renk alır.|Picks a colour from a photo or drawing.|Nimmt eine Farbe aus Foto oder Zeichnung auf.|Prélève une couleur sur une photo ou un dessin.|Toma un color de una foto o un dibujo.
+Kenarına yaslanan her kalem dümdüz çizer.|Every pen draws perfectly straight along its edge.|Jeder Stift zeichnet an der Kante ganz gerade.|Tout stylo trace bien droit le long du bord.|Cualquier lápiz traza recto junto al borde.
+Bir çiz, aynada ya da 12 dilimde çoğalsın.|Draw once and it repeats in a mirror or in 12 slices.|Einmal zeichnen, gespiegelt oder in 12 Segmenten wiederholt.|Dessinez une fois, répété en miroir ou en 12 parts.|Dibuja una vez y se repite en espejo o en 12 partes.
+Cevabın üstünü ört, dokununca açılsın.|Cover the answer, tap to reveal it.|Antwort abdecken, zum Aufdecken antippen.|Cachez la réponse, touchez pour la révéler.|Tapa la respuesta y toca para verla.
+Çizimin baştan oynar, video olarak kaydedilir.|Plays your drawing from the start and saves it as a video.|Spielt die Zeichnung von Anfang an ab und speichert sie als Video.|Rejoue votre dessin depuis le début et l'enregistre en vidéo.|Reproduce tu dibujo desde el inicio y lo guarda como vídeo.
+Keçeli|Felt tip|Filzstift|Feutre|Rotulador
+Teknik|Technical|Technisch|Technique|Técnico
+Kaligrafi|Calligraphy|Kalligrafie|Calligraphie|Caligrafía
+Fırça|Brush|Pinsel|Pinceau|Pincel
+Püskürtme|Airbrush|Airbrush|Aérographe|Aerógrafo
+Dolgun ve eşit|Full and even|Satt und gleichmäßig|Plein et régulier|Lleno y uniforme
+İnce, sabit çizgi|Thin, constant line|Feine, gleiche Linie|Ligne fine et constante|Línea fina y constante
+Keski uç|Chisel tip|Keilspitze|Pointe biseautée|Punta biselada
+Kıl dokusu|Bristle texture|Borstenstruktur|Texture de poils|Textura de cerdas
+Yumuşak püskürtme|Soft spray|Weicher Sprühnebel|Pulvérisation douce|Rociado suave
+Düz çizgi|Solid line|Durchgezogen|Ligne pleine|Línea continua
+Kesik çizgi|Dashed line|Gestrichelt|Ligne tiretée|Línea discontinua
+Noktalı çizgi|Dotted line|Gepunktet|Ligne pointillée|Línea de puntos
+Taralı|Hatched|Schraffiert|Hachuré|Rayado
+Çapraz|Crosshatch|Kreuzschraffur|Croisé|Cruzado
+Ayna|Mirror|Spiegel|Miroir|Espejo
+Dörtlü|Four-way|Vierfach|Quadruple|Cuádruple
+6 dilim|6 slices|6 Segmente|6 parts|6 partes
+8 dilim|8 slices|8 Segmente|8 parts|8 partes
+12 dilim|12 slices|12 Segmente|12 parts|12 partes
+Merkezi seç|Set centre|Mitte wählen|Choisir le centre|Elegir centro
+Simetriyi kapat|Turn off symmetry|Symmetrie ausschalten|Désactiver la symétrie|Desactivar simetría
+Simetri merkezinin olacağı yere tıkla|Click where the centre of symmetry should be|Klicke auf die gewünschte Symmetriemitte|Cliquez à l'endroit du centre de symétrie|Haz clic donde irá el centro de simetría
+Bant genişliği|Tape width|Bandbreite|Largeur du ruban|Ancho de la cinta
+Hepsini aç|Reveal all|Alle aufdecken|Tout révéler|Mostrar todo
+Hepsini kapat|Cover all|Alle abdecken|Tout cacher|Tapar todo
+Oynat|Play|Abspielen|Lire|Reproducir
+Duraklat|Pause|Pause|Pause|Pausar
+Video olarak kaydet|Save as video|Als Video speichern|Enregistrer en vidéo|Guardar como vídeo
+Kaydediliyor…|Recording…|Aufnahme läuft…|Enregistrement…|Grabando…
+Bu bilgisayarda video kaydı desteklenmiyor|Video recording is not supported on this computer|Videoaufnahme wird auf diesem Computer nicht unterstützt|L'enregistrement vidéo n'est pas pris en charge sur cet ordinateur|La grabación de vídeo no es compatible con este equipo
+Oynatılacak çizim yok. Önce bir şey çiz.|Nothing to replay yet. Draw something first.|Noch nichts zum Abspielen. Zeichne zuerst etwas.|Rien à rejouer. Dessinez d'abord quelque chose.|Aún no hay nada que reproducir. Dibuja algo primero.
+Burada kapalı bir alan yok. Önce çevresini çiz.|There is no closed area here. Draw its outline first.|Hier ist keine geschlossene Fläche. Zeichne zuerst den Umriss.|Pas de zone fermée ici. Tracez d'abord son contour.|Aquí no hay un área cerrada. Dibuja antes su contorno.
+Kapalı bir alan bulunamadı. Çizgideki boşluğu kapatıp yeniden dene.|No closed area found. Close the gap in the line and try again.|Keine geschlossene Fläche gefunden. Schließe die Lücke und versuche es erneut.|Aucune zone fermée trouvée. Fermez le trou et réessayez.|No se encontró un área cerrada. Cierra el hueco e inténtalo de nuevo.
+Mürekkebi uca yapıştır|Keep ink at the tip|Tinte an der Spitze halten|Coller l'encre à la pointe|Pegar la tinta a la punta
+Son birkaç pikseli ekran kartı çizer, mürekkep kalemin hemen altında görünür. Uçta titreşim görürsen kapat.|The graphics card draws the last few pixels, so ink appears right under the pen. Turn it off if the tip flickers.|Die Grafikkarte zeichnet die letzten Pixel, die Tinte erscheint direkt unter dem Stift. Schalte es aus, wenn die Spitze flackert.|La carte graphique dessine les derniers pixels, l'encre apparaît juste sous le stylo. Désactivez si la pointe scintille.|La tarjeta gráfica dibuja los últimos píxeles y la tinta aparece justo bajo el lápiz. Desactívalo si la punta parpadea.
+Basılı tutunca şekle çevir|Hold to make a shape|Halten für Form|Maintenir pour créer une forme|Mantener para crear una forma
+Çizgiyi bitirince kalemi kaldırmadan yarım saniye bekle: daire, kare ya da çizgi düzgün hâline gelir.|Finish the line and hold for half a second without lifting: a circle, square or line becomes perfect.|Linie beenden und eine halbe Sekunde halten, ohne abzusetzen: Kreis, Quadrat oder Linie wird perfekt.|Terminez le trait et maintenez une demi-seconde sans lever : cercle, carré ou ligne devient parfait.|Termina el trazo y mantén medio segundo sin levantar: el círculo, cuadrado o línea queda perfecto.
 Tuvale kısa sağ tıklayınca imlecin yanında renk ve kalınlık çubuğu açılır.|A short right-click on the canvas opens a colour and size bar next to the pointer.|Ein kurzer Rechtsklick auf die Zeichenfläche öffnet neben dem Zeiger eine Leiste für Farbe und Stärke.|Un bref clic droit sur la toile ouvre près du pointeur une barre de couleur et d'épaisseur.|Un clic derecho breve en el lienzo abre junto al puntero una barra de color y grosor.
 Klasör seçenekleri|Folder options|Ordneroptionen|Options du dossier|Opciones de carpeta
 Klasörü yeniden adlandır|Rename folder|Ordner umbenennen|Renommer le dossier|Cambiar nombre de carpeta
@@ -384,6 +444,7 @@ Sorumlu|Owner|Zuständig|Responsable|Responsable
     try { api.apply && api.apply() } catch (_) { }
   }
   const KURAL = [
+    [/^Renk alındı: (.+)$/, ['Colour picked: $1', 'Farbe aufgenommen: $1', 'Couleur prélevée : $1', 'Color tomado: $1']],
     [/^(\d+) sayfa$/, ['$1 pages', '$1 Seiten', '$1 pages', '$1 páginas']],
     [/^(\d+) kayıt$/, ['$1 saved', '$1 gespeichert', '$1 enregistrés', '$1 guardados']],
     [/^Katman (\d+)$/, ['Layer $1', 'Ebene $1', 'Calque $1', 'Capa $1']],

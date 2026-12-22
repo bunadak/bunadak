@@ -40,7 +40,8 @@
   /* --------------------------------------------------------- üst çubuk */
   function ustCubuk() {
     const sag = $i('tbRight'); if (!sag || $i('ekleBtn')) return;
-    const ek = E('<button class="tbtn" id="ekleBtn" title="Yeni veya aç">' + IK.arti + '</button>'), kt = E('<button class="tbtn" id="kutBtn" title="Kütüphane (Ctrl+O)">' + IK.kitap + '</button>'), pr = E('<button class="tbtn" id="profBtn" title="Kayıtlı kalemlerim (1-6)">' + IK.kalemler + '</button>');
+    const cu = $i('topbar'), ust = () => document.documentElement.style.setProperty('--ust', (cu.offsetHeight ? cu.offsetTop + cu.offsetHeight + 4 : 0) + 'px'); ust(); new ResizeObserver(ust).observe(cu);
+    const ek = E('<button class="tbtn" id="ekleBtn" title="Yeni veya aç">' + $i('homeBtn').innerHTML + '</button>'), kt = E('<button class="tbtn" id="kutBtn" title="Kütüphane (Ctrl+O)">' + IK.kitap + '</button>'), pr = E('<button class="tbtn" id="profBtn" title="Kayıtlı kalemlerim (1-6)">' + IK.kalemler + '</button>');
     sag.insertBefore(ek, $i('importBtn')); sag.insertBefore(kt, $i('importBtn'));
     /* sığmayan araç seçenekleri: şerit kayar, kenarı solar, tekerlek yana kaydırır */
     const sr = $i('tbTools'), sg = () => { sr.classList.toggle('solda', sr.scrollLeft > 2); sr.classList.toggle('sagda', sr.scrollLeft + sr.clientWidth < sr.scrollWidth - 2) };

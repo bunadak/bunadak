@@ -23,7 +23,7 @@
 
   const GRUPLAR = [
     ['Araçlar', ['select', 'pan', 'smart', 'ball', 'fountain', 'pencil', 'hl', 'rgb', 'eraser',
-      'text', 'line', 'compass', 'prot', 'shapes', 'laser', 'spot', 'solve']],
+      'text', 'line', 'compass', 'prot', 'shapes', 'kova', 'damla', 'kenar', 'simetri', 'bant', 'oynat', 'laser', 'spot', 'solve']],
     ['Görünüm', ['fit', 'zoom100', 'darkMode', 'panelCycle', 'sidePanel', 'boardSwap']],
     ['Çizim ve Sayfa', ['randColor', 'blackPen', 'rgbCycle', 'wipe']],
   ];

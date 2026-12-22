@@ -54,156 +54,69 @@
   var TIP = { x: 3.5, y: 28.5 };
   function G(inner) { return '<g transform="translate(3.5 28.5) rotate(45)">' + inner + "</g>"; }
 
-  /* premium yüzeyler: metal, ahşap ve gövde parlaması */
-  function defs(ink) {
-    return "<defs>" +
-      '<linearGradient id="mt" x1="0" y1="0" x2="1" y2="0">' +
-        '<stop offset="0" stop-color="#7C8496"/><stop offset=".45" stop-color="#E8ECF5"/>' +
-        '<stop offset="1" stop-color="#8B93A5"/></linearGradient>' +
-      '<linearGradient id="gd" x1="0" y1="0" x2="1" y2="0">' +
-        '<stop offset="0" stop-color="#A97C1B"/><stop offset=".45" stop-color="#F7DC8A"/>' +
-        '<stop offset="1" stop-color="#B8890F"/></linearGradient>' +
-      '<linearGradient id="wd" x1="0" y1="0" x2="1" y2="0">' +
-        '<stop offset="0" stop-color="#8A5A32"/><stop offset=".45" stop-color="#C89060"/>' +
-        '<stop offset="1" stop-color="#8A5A32"/></linearGradient>' +
-      '<linearGradient id="bd" x1="0" y1="0" x2="1" y2="0">' +
-        '<stop offset="0" stop-color="' + ink + '" stop-opacity=".72"/>' +
-        '<stop offset=".42" stop-color="' + ink + '"/>' +
-        '<stop offset="1" stop-color="' + ink + '" stop-opacity=".62"/></linearGradient>' +
-      "</defs>";
+  /* TEK TASARIM AİLESİ. Her figür parçalardan kurulur; dış çizgi parçaların
+     TOPLAM silüetine bir kez çizilir. Eskiden her parçanın kendi beyaz
+     konturu vardı ve küçük boyda figür beyaz çizgilere bölünüyordu.
+     Gövdeler silindir gibi ışıklanır: solda parlama, sağda gölge. */
+  var MAT = { grafit: "#2C323E", inci: "#EEF0F5", altin: "#D8B26A", celik: "#B4BCCB", ceviz: "#8B5E3C", gece: "#171B24" };
+  var _no = 0;
+  function karis(a, b, t) {
+    function k(h) { h = h.replace("#", ""); if (h.length === 3) h = h.replace(/./g, "$&$&"); return [0, 2, 4].map(function (i) { return parseInt(h.substr(i, 2), 16) || 0; }); }
+    var x = k(a), y = k(b);
+    return "#" + x.map(function (v, i) { return Math.round(v + (y[i] - v) * t).toString(16).padStart(2, "0"); }).join("");
   }
-
-  function body(fig, ink, edge) {
-    /* paint-order="stroke": kontur DOLGUNUN ALTINA çizilir — hale yalnız dışarıda
-       kalır, iç sınırlara beyaz taşmaz. Figür temiz ve keskin görünür. */
-    var O = 'stroke="' + edge + '" stroke-width="1.8" stroke-linejoin="round" ' +
-      'stroke-linecap="round" paint-order="stroke"';
-    var d = defs(ink), g;
+  function sg(y0, w0, y1, w1) { return "M" + -w0 + " " + y0 + "H" + w0 + "L" + w1 + " " + y1 + "H" + -w1 + "Z"; }
+  function bas(y0, w, y1, r) {                         // üstü yuvarlak gövde
+    r = r == null ? w : r;
+    return "M" + -w + " " + y0 + "H" + w + "V" + (y1 + r) + "Q" + w + " " + y1 + " " + (w - r) + " " + y1 + "H" + (r - w) + "Q" + -w + " " + y1 + " " + -w + " " + (y1 + r) + "Z";
+  }
+  /* her figür: { p: [[yol, malzeme, düz mü]], u: üstüne çizilen ince ayrıntılar } */
+  function parcalar(fig, ink) {
+    var M = MAT, K = "#0D1017";
+    function cz(d, c, w, o) { return '<path d="' + d + '" stroke="' + c + '" stroke-width="' + w + '" fill="none" stroke-linecap="round" opacity="' + (o || 1) + '"/>'; }
     switch (fig) {
-      case "pen":        // TÜKENMEZ — konik metal uç, kavrama bandı, ince gövde
-        g = '<path d="M-2.6 -8 H2.6 V-27 a2.6 2.6 0 0 0 -5.2 0 Z" fill="url(#bd)" ' + O + '/>' +
-            '<path d="M-2.6 -8 H2.6 V-11.5 H-2.6 Z" fill="#39415A" ' + O + '/>' +
-            '<path d="M-2.2 -8 L2.2 -8 L0.9 -1.6 L-0.9 -1.6 Z" fill="url(#mt)" ' + O + '/>' +
-            '<path d="M-0.9 -1.6 L0.9 -1.6 L0 0 Z" fill="' + ink + '" ' + O + '/>' +
-            '<circle cx="0" cy="-0.5" r="0.85" fill="' + ink + '" stroke="' + edge + '" stroke-width=".8"/>';
-        break;
-      case "fountain":   // DOLMA — yarıklı altın uç, nefes deliği, bilezik
-        g = '<path d="M-2.8 -10 H2.8 V-28 a2.8 2.8 0 0 0 -5.6 0 Z" fill="url(#bd)" ' + O + '/>' +
-            '<path d="M-2.9 -10 H2.9 V-13 H-2.9 Z" fill="url(#gd)" ' + O + '/>' +
-            '<path d="M-2.4 -10 Q-2.4 -4 0 0 Q2.4 -4 2.4 -10 Z" fill="url(#gd)" ' + O + '/>' +
-            '<path d="M0 -8.6 V-1.4" stroke="' + edge + '" stroke-width="1"/>' +
-            '<circle cx="0" cy="-8.4" r="1.05" fill="' + edge + '" opacity=".9"/>';
-        break;
-      case "brush":      // FIRÇA — ahşap sap, bilezikli halka, yumuşak kıl demeti
-        g = '<path d="M-2.9 -13 H2.9 V-29 a2.9 2.9 0 0 0 -5.8 0 Z" fill="url(#wd)" ' + O + '/>' +
-            '<path d="M-3.1 -13 H3.1 V-18 H-3.1 Z" fill="url(#mt)" ' + O + '/>' +
-            '<path d="M-3.1 -15.6 H3.1" stroke="' + edge + '" stroke-width=".8" opacity=".85"/>' +
-            '<path d="M-2.9 -13 Q-3.4 -6 0 0 Q3.4 -6 2.9 -13 Z" fill="url(#bd)" ' + O + '/>' +
-            '<path d="M-1.3 -11.4 Q-1.6 -5 0 -1.2 M1.3 -11.4 Q1.6 -5 0 -1.2" stroke="' + edge +
-            '" stroke-width=".7" fill="none" opacity=".55"/>';
-        break;
-      case "pencil":     // KURŞUN — altıgen gövde, ahşap koni, grafit uç, silgili başlık
-        g = '<path d="M-3 -9 H3 V-25 H-3 Z" fill="#EFB33C" ' + O + '/>' +
-            '<path d="M-1 -9 V-25 M1 -9 V-25" stroke="' + edge + '" stroke-width=".7" opacity=".5"/>' +
-            '<path d="M-3 -25 H3 V-27.5 H-3 Z" fill="url(#mt)" ' + O + '/>' +
-            '<path d="M-2.8 -27.5 H2.8 a2.8 2.8 0 0 0 -5.6 0 Z" fill="#F19AA0" ' + O + '/>' +
-            '<path d="M-3 -9 L3 -9 L1.15 -2.6 L-1.15 -2.6 Z" fill="#F3E2C4" ' + O + '/>' +
-            '<path d="M-1.15 -2.6 L1.15 -2.6 L0 0 Z" fill="' + ink + '" ' + O + '/>';
-        break;
-      case "marker":     // MARKER — dolgun gövde, kapak halkası, keski uç
-        g = '<path d="M-4 -9 H4 V-27 a4 4 0 0 0 -8 0 Z" fill="url(#bd)" ' + O + '/>' +
-            '<path d="M-4.2 -9 H4.2 V-12.5 H-4.2 Z" fill="#2E3549" ' + O + '/>' +
-            '<path d="M-3.2 -9 H3.2 L2.2 -1.2 L-1.1 0 Z" fill="' + ink + '" ' + O + '/>' +
-            '<path d="M-1.1 0 L2.2 -1.2" stroke="' + edge + '" stroke-width=".9"/>';
-        break;
-      case "fine":       // İNCE UÇ — teknik kalem, iğne uç, tırtıklı kavrama
-        g = '<path d="M-2.2 -12 H2.2 V-28 a2.2 2.2 0 0 0 -4.4 0 Z" fill="url(#bd)" ' + O + '/>' +
-            '<path d="M-2.4 -12 H2.4 V-17 H-2.4 Z" fill="#39415A" ' + O + '/>' +
-            '<path d="M-2.4 -15.6 H2.4 M-2.4 -14 H2.4" stroke="' + edge + '" stroke-width=".6" opacity=".7"/>' +
-            '<path d="M-2 -12 L2 -12 L0.55 -3.4 L-0.55 -3.4 Z" fill="url(#mt)" ' + O + '/>' +
-            '<path d="M-0.55 -3.4 H0.55 V0 H-0.55 Z" fill="' + ink + '" ' + O + '/>';
-        break;
-      case "chalk":      // TEBEŞİR — kısa, mat, köşeleri aşınmış çubuk
-        g = '<path d="M-3.4 -3 H3.4 V-19 a3.4 3.4 0 0 0 -6.8 0 Z" fill="#F6F3EC" ' + O + '/>' +
-            '<path d="M-3.4 -3 Q0 -1.4 3.4 -3 Q3 0.4 0 0.4 Q-3 0.4 -3.4 -3 Z" fill="' + ink + '" ' + O + '/>' +
-            '<path d="M-1.6 -17 V-6 M1.6 -16 V-7" stroke="' + edge + '" stroke-width=".8" opacity=".45"/>';
-        break;
-      case "stylus":     // STYLUS — dijital kalem: mat gövde, yumuşak uç
-        g = '<path d="M-2.4 -7 H2.4 V-29 a2.4 2.4 0 0 0 -4.8 0 Z" fill="#F2F4FA" ' + O + '/>' +
-            '<path d="M-2.4 -20 H2.4 V-22 H-2.4 Z" fill="#C6CCDA" ' + O + '/>' +
-            '<path d="M-2.4 -7 L2.4 -7 L0.75 -1.4 L-0.75 -1.4 Z" fill="#5A6478" ' + O + '/>' +
-            '<path d="M-0.75 -1.4 L0.75 -1.4 L0 0 Z" fill="' + ink + '" ' + O + '/>';
-        break;
-      case "eraser":     // SİLGİ — araca duyarlı modda otomatik
-        g = '<path d="M-3.6 -8 H3.6 V-24 a3.6 3.6 0 0 0 -7.2 0 Z" fill="#DDE3F0" ' + O + '/>' +
-            '<path d="M-3.6 -8 H3.6 V0 a1.6 1.6 0 0 1 -1.6 1.6 H-2 A1.6 1.6 0 0 1 -3.6 0 Z" fill="#F2A0A0" ' + O + '/>' +
-            '<path d="M-3.6 -8 H3.6" stroke="' + edge + '" stroke-width=".9"/>';
-        break;
-      case "calig":      // KALİGRAFİ — 45° keski uç, geniş-dar kontrast
-        g = '<path d="M-2.7 -11 H2.7 V-28 a2.7 2.7 0 0 0 -5.4 0 Z" fill="url(#bd)" ' + O + '/>' +
-            '<path d="M-2.9 -11 H2.9 V-14.5 H-2.9 Z" fill="url(#gd)" ' + O + '/>' +
-            '<path d="M-2.5 -11 L2.5 -11 L3.1 -3.2 L-1.4 0 Z" fill="url(#mt)" ' + O + '/>' +
-            '<path d="M-1.4 0 L3.1 -3.2" stroke="' + ink + '" stroke-width="1.8" stroke-linecap="round"/>' +
-            '<path d="M0 -10 V-4.2" stroke="' + edge + '" stroke-width=".8" opacity=".6"/>';
-        break;
-      case "felt":       // KEÇELİ — dolgun gövde, kubbeli keçe uç
-        g = '<path d="M-3.6 -10 H3.6 V-27 a3.6 3.6 0 0 0 -7.2 0 Z" fill="url(#bd)" ' + O + '/>' +
-            '<path d="M-3.8 -10 H3.8 V-13.4 H-3.8 Z" fill="#2E3549" ' + O + '/>' +
-            '<path d="M-2.8 -10 H2.8 Q2.4 -2.6 0 0 Q-2.4 -2.6 -2.8 -10 Z" fill="' + ink + '" ' + O + '/>' +
-            '<path d="M-1.2 -8.6 Q-1 -3.4 0 -1.4" stroke="' + edge + '" stroke-width=".7" fill="none" opacity=".45"/>';
-        break;
-      case "water":      // SULU BOYA — şişkin karınlı yuvarlak fırça, ıslak uç
-        g = '<path d="M-2.5 -15 H2.5 V-29 a2.5 2.5 0 0 0 -5 0 Z" fill="url(#wd)" ' + O + '/>' +
-            '<path d="M-2.9 -15 H2.9 V-19.5 H-2.9 Z" fill="url(#mt)" ' + O + '/>' +
-            '<path d="M-2.7 -15 Q-4.6 -8.5 -1.5 -2.4 Q-0.6 -0.6 0 0 Q0.6 -0.6 1.5 -2.4 Q4.6 -8.5 2.7 -15 Z" fill="url(#bd)" ' + O + '/>' +
-            '<path d="M-1.5 -13 Q-2.6 -7.6 -0.5 -2.6 M1.5 -13 Q2.6 -7.6 0.5 -2.6" stroke="' + edge + '" stroke-width=".65" fill="none" opacity=".5"/>';
-        break;
-      case "charcoal":   // KÖMÜR — düzensiz, mat, köşeli çubuk
-        g = '<path d="M-3.2 -2.6 L-2.4 -17.4 L-0.4 -20.2 L2.6 -19 L3.4 -4.6 L1.4 -0.6 L-1.8 0 Z" fill="#2B2B30" ' + O + '/>' +
-            '<path d="M-1.9 -16.6 L-1.2 -4.2 M1.1 -17.2 L1.9 -3.4" stroke="#55555E" stroke-width="1" opacity=".75"/>' +
-            '<path d="M-1.8 0 L1.4 -0.6 L0.6 -2.6 L-1 -2.4 Z" fill="' + ink + '" ' + O + '/>';
-        break;
-      case "pastel":     // PASTEL — kâğıt bandajlı yumuşak boya çubuğu
-        g = '<path d="M-3.3 -5 H3.3 V-24 a3.3 3.3 0 0 0 -6.6 0 Z" fill="url(#bd)" ' + O + '/>' +
-            '<path d="M-3.5 -11 H3.5 V-19 H-3.5 Z" fill="#F0E6D2" ' + O + '/>' +
-            '<path d="M-3.5 -16.6 H3.5 M-3.5 -13.6 H3.5" stroke="#B9AC92" stroke-width=".7" opacity=".8"/>' +
-            '<path d="M-3.3 -5 Q0 -1 3.3 -5 Q2.6 0.6 0 0.6 Q-2.6 0.6 -3.3 -5 Z" fill="' + ink + '" ' + O + '/>';
-        break;
-      case "tech":       // TEKNİK — tırtıklı kavrama, ince uç kılıfı, versatil
-        g = '<path d="M-2 -14 H2 V-29 a2 2 0 0 0 -4 0 Z" fill="#3A4258" ' + O + '/>' +
-            '<path d="M-2.3 -14 H2.3 V-21 H-2.3 Z" fill="url(#mt)" ' + O + '/>' +
-            '<path d="M-2.3 -19.6 H2.3 M-2.3 -18 H2.3 M-2.3 -16.4 H2.3" stroke="' + edge + '" stroke-width=".55" opacity=".75"/>' +
-            '<path d="M-1.7 -14 L1.7 -14 L0.42 -4.6 L-0.42 -4.6 Z" fill="#596277" ' + O + '/>' +
-            '<path d="M-0.3 -4.6 H0.3 V0 H-0.3 Z" fill="' + ink + '" ' + O + '/>';
-        break;
-      case "airbrush":   // AIRBRUSH — püskürtme ucu ve dağılan zerreler
-        g = '<path d="M-2.6 -13 H2.6 V-28 a2.6 2.6 0 0 0 -5.2 0 Z" fill="url(#bd)" ' + O + '/>' +
-            '<path d="M-3.4 -13 H3.4 V-16.6 H-3.4 Z" fill="url(#mt)" ' + O + '/>' +
-            '<path d="M-1.8 -13 L1.8 -13 L1 -8.4 L-1 -8.4 Z" fill="#39415A" ' + O + '/>' +
-            '<circle cx="0" cy="-6.4" r="1.05" fill="' + ink + '" ' + O + '/>' +
-            '<circle cx="-2.2" cy="-3.4" r=".75" fill="' + ink + '" opacity=".8"/>' +
-            '<circle cx="2.3" cy="-3" r=".65" fill="' + ink + '" opacity=".7"/>' +
-            '<circle cx="-0.9" cy="-0.8" r=".55" fill="' + ink + '" opacity=".6"/>' +
-            '<circle cx="1.5" cy="-0.4" r=".5" fill="' + ink + '" opacity=".5"/>';
-        break;
-      case "dot":        // NOKTA — en az dikkat dağıtan hassas imleç
-        g = '<circle cx="0" cy="0" r="2.5" fill="none" stroke="' + edge + '" stroke-width="2.6"/>' +
-            '<circle cx="0" cy="0" r="2.5" fill="none" stroke="' + ink + '" stroke-width="1.3"/>' +
-            '<circle cx="0" cy="0" r=".75" fill="' + ink + '" stroke="' + edge + '" stroke-width=".7"/>';
-        break;
-      case "cross":      // NİŞANGÂH — hassas hizalama (dönmez, merkezde)
-        return d +
-          '<path d="M16 3.5 V12 M16 20 V28.5 M3.5 16 H12 M20 16 H28.5" stroke="' + edge +
-          '" stroke-width="3" stroke-linecap="round"/>' +
-          '<path d="M16 3.5 V12 M16 20 V28.5 M3.5 16 H12 M20 16 H28.5" stroke="' + ink +
-          '" stroke-width="1.3" stroke-linecap="round"/>' +
-          '<circle cx="16" cy="16" r="4.6" fill="none" stroke="' + edge + '" stroke-width="2.4" opacity=".75"/>' +
-          '<circle cx="16" cy="16" r="4.6" fill="none" stroke="' + ink + '" stroke-width="1" opacity=".9"/>' +
-          '<circle cx="16" cy="16" r="1.5" fill="' + ink + '" stroke="' + edge + '" stroke-width=".9"/>';
-      default:
-        return "";
+      case "pen": return { p: [[bas(-29, 1.3, -32.4, .8), M.celik], [bas(-12.5, 2.7, -30, 1.6), M.grafit], [sg(-12.5, 2.7, -10.6, 2.7), ink], [sg(-10.6, 2.6, -2, .85), M.celik], [sg(-2, .8, 0, .25), ink, 1]], u: cz("M2.7 -27.5V-20", M.altin, 1.1) };
+      case "fountain": return { p: [[bas(-13.4, 3, -32, 2.4), M.gece], [sg(-13.4, 3, -11.8, 2.8), M.altin], ["M-2.5 -11.800H2.500Q2.700 -5.600 0 0Q-2.700 -5.600 -2.500 -11.800Z", M.altin]], u: cz("M0 -8V-1.6", K, .7, .75) + '<circle cx="0" cy="-8.4" r=".85" fill="' + K + '" opacity=".75"/>' + cz("M-3 -24.500H3", M.altin, .9) + '<path d="M-.9 -2.300Q0 -1.700 .9 -2.300L0 0Z" fill="' + ink + '"/>' };
+      case "calig": return { p: [[bas(-13.6, 2.7, -32, 1.2), M.grafit], [sg(-13.6, 2.9, -11.9, 2.9), M.altin], ["M-2.300 -11.900H2.300L3.300 -3.300L-1.500 0Z", M.celik]], u: cz("M.3 -10V-4.500", K, .7, .55) + cz("M-1.4 -.3L3.100 -3.400", ink, 1.7) };
+      case "brush": return { p: [["M-2.400 -17.500H2.400Q2.700 -25 .9 -33.200Q0 -34 -.9 -33.200Q-2.700 -25 -2.400 -17.500Z", M.ceviz], [sg(-17.5, 2.4, -11.8, 2.9), M.altin], ["M-2.900 -11.800H2.900Q3.700 -5.500 0 0Q-3.700 -5.500 -2.900 -11.800Z", ink]], u: cz("M-2.700 -15.600H2.700M-2.800 -13.700H2.800", K, .5, .4) };
+      case "water": return { p: [[bas(-15.6, 2.9, -32, 2.2), "#BFE3F2"], [sg(-15.6, 2.9, -12.6, 2.4), M.grafit], ["M-2.200 -12.600H2.200Q3.600 -7 1.100 -2.200Q.5 -.8 0 0Q-.5 -.8 -1.100 -2.200Q-3.600 -7 -2.200 -12.600Z", ink]], u: '<rect x="-1.900" y="-26" width="3.800" height="9.400" rx="1.500" fill="' + ink + '" opacity=".45"/>' };
+      case "pencil": return { p: [[bas(-28.4, 2.5, -31.6, 1.2), ink], [sg(-28.4, 2.7, -26, 2.7), M.altin], [sg(-26, 2.7, -9, 2.7), M.grafit], [sg(-9, 2.7, -3, .95), "#E9CFA4"], [sg(-3, .95, 0, .15), ink, 1]], u: cz("M-.95 -25.500V-9.600M.95 -25.500V-9.600", K, .5, .55) };
+      case "tech": return { p: [[bas(-30, 1.2, -32.8, .6), M.celik], [bas(-19.5, 2.3, -30.4, .8), M.grafit], [sg(-19.5, 2.6, -11.6, 2.6), M.celik], [sg(-11.6, 2.3, -5.4, .7), M.altin], [sg(-5.4, .5, 0, .4), ink, 1]], u: cz("M-2.500 -17.900H2.500M-2.500 -16.300H2.500M-2.500 -14.700H2.500M-2.500 -13.100H2.500", K, .6, .5) };
+      case "marker": return { p: [[bas(-14, 3.9, -31, 1.6), M.inci], [sg(-14, 3.9, -10.4, 3.9), ink], [sg(-10.4, 3.4, -7.4, 2.5), M.grafit], ["M-2 -7.400H2.300V-1.900L-1.200 0H-2Z", ink]], u: cz("M-3.900 -25.500H3.900", ink, 1.3) };
+      case "felt": return { p: [[bas(-13, 3.5, -31.4, 3.2), ink], [sg(-13, 3.5, -10, 3), M.gece], ["M-2.400 -10H2.400Q2.500 -3 0 0Q-2.500 -3 -2.400 -10Z", ink]], u: cz("M-3.500 -23H3.500", M.inci, 1.2, .9) };
+      case "fine": return { p: [[bas(-18.5, 2.3, -32, 1.8), M.grafit], [sg(-18.5, 2.3, -17, 2.3), ink], [sg(-17, 2.3, -11, 2.3), M.grafit], [sg(-11, 2.2, -4, .75), M.celik], [sg(-4, .5, 0, .4), ink, 1]], u: cz("M-2.200 -15.400H2.200M-2.200 -13.900H2.200M-2.200 -12.400H2.200", K, .55, .6) };
+      case "stylus": return { p: [[bas(-8.6, 2.5, -32.6, 2.3), "#F6F7FA"], [sg(-8.6, 2.5, -1.9, .9), "#E4E7EE"], [sg(-1.9, .9, 0, .3), ink, 1]], u: cz("M-2.500 -26.600H2.500", M.celik, .8) + cz("M-2.400 -8.600H2.400", "#9AA3B5", .5) };
+      case "chalk": return { p: [["M-3.200 -2.600L-2.900 -23.400Q0 -25.200 2.900 -23.400L3.200 -3.200Q1.500 .3 0 0Q-2 .2 -3.200 -2.600Z", "#F4F1E8"]], u: '<path d="M-3.200 -2.600Q0 -4.400 3.200 -3.200Q1.500 .3 0 0Q-2 .2 -3.200 -2.600Z" fill="' + ink + '"/>' + cz("M-1 -20V-14M1 -11V-7.500", "#B9B3A2", .6, .7) };
+      case "pastel": return { p: [["M-3 -4.200V-26.500Q0 -28.200 3 -26.500V-4.200Q1.600 0 0 0Q-1.600 0 -3 -4.200Z", ink], [sg(-22.5, 3.2, -9.5, 3.2), "#EFE7D6"]], u: cz("M-3.100 -20.400H3.100M-3.100 -11.600H3.100", M.altin, .8) };
+      case "charcoal": return { p: [["M-2.700 -2.800L-3 -24.800L-.6 -27.600L2.500 -26L2.900 -4.200L1.100 -.7L0 0Z", "#26272C"]], u: cz("M-1.500 -23L-1.300 -7M1.100 -22L1.400 -13", "#6C6E78", .7, .8) + '<path d="M-2.700 -2.800L2.900 -4.200L1.100 -.7L0 0Z" fill="' + ink + '"/>' };
+      case "airbrush": return { p: [[bas(-26, 1.7, -33, 1.2), M.celik], [sg(-26, 2.6, -13.6, 2.6), M.grafit], ["M2.600 -21.500H4.200L6.400 -24.800H7.200V-18.300H6.400L4.200 -19.200H2.600Z", M.altin], [sg(-13.6, 2.4, -7.4, .8), M.celik]], u: [[0, -4.8, .75, 1], [-1.6, -2.7, .65, .8], [1.5, -2.5, .6, .8], [0, 0, .7, 1], [-2.6, -.3, .5, .55], [2.5, 0, .5, .55]].map(function (q) { return '<circle cx="' + q[0] + '" cy="' + q[1] + '" r="' + q[2] + '" fill="' + ink + '" opacity="' + q[3] + '"/>'; }).join("") };
+      case "eraser": return { p: [[bas(-9.5, 3.7, -27, 1.5), M.inci], [sg(-15, 3.7, -9.5, 3.7), M.grafit], ["M-3.700 -9.500H3.700V-1.200Q3.700 .4 2.200 .4H-2.200Q-3.700 .4 -3.700 -1.200Z", "#FF9C94"]], u: "" };
     }
-    return d + G(g);
+    return null;
+  }
+  function body(fig, ink, edge, kart) {
+    var n = "i" + (++_no) + "_", W = "#FFFFFF", B = "#05070C";
+    if (fig === "dot") return '<g transform="translate(' + (kart ? "16 16) scale(2.6)" : TIP.x + " " + TIP.y + ")") + '">' +
+      '<circle r="2.500" fill="none" stroke="' + edge + '" stroke-width="2.600"/><circle r="2.500" fill="none" stroke="' + ink + '" stroke-width="1.200"/>' +
+      '<circle r=".9" fill="' + ink + '" stroke="' + edge + '" stroke-width=".5"/></g>';
+    if (fig === "cross") {
+      var y = "M16 4V11.500M16 20.500V28M4 16H11.500M20.500 16H28";
+      return '<path d="' + y + '" stroke="' + edge + '" stroke-width="3.200" stroke-linecap="round"/><circle cx="16" cy="16" r="7.200" fill="none" stroke="' + edge + '" stroke-width="2.600"/>' +
+        '<path d="' + y + '" stroke="' + ink + '" stroke-width="1.500" stroke-linecap="round"/><circle cx="16" cy="16" r="7.200" fill="none" stroke="' + ink + '" stroke-width="1"/>' +
+        '<circle cx="16" cy="16" r="1.500" fill="' + ink + '" stroke="' + edge + '" stroke-width=".9"/>';
+    }
+    var F = parcalar(fig, ink); if (!F) return "";
+    var d = "", ic = "", hep = "";
+    F.p.forEach(function (q, i) {
+      hep += q[0];
+      if (q[2]) { ic += '<path d="' + q[0] + '" fill="' + q[1] + '"/>'; return; }
+      var c = q[1];
+      d += '<linearGradient id="' + n + i + '"><stop offset="0" stop-color="' + karis(c, B, .22) + '"/><stop offset=".2" stop-color="' + karis(c, W, .16) + '"/><stop offset=".33" stop-color="' + karis(c, W, .52) +
+        '"/><stop offset=".46" stop-color="' + karis(c, W, .08) + '"/><stop offset=".72" stop-color="' + c + '"/><stop offset="1" stop-color="' + karis(c, B, .42) + '"/></linearGradient>';
+      ic += '<path d="' + q[0] + '" fill="url(#' + n + i + ')"/>';
+    });
+    var g = kart ? "" : '<path d="' + hep + '" fill="none" stroke="' + B + '" stroke-width="3" stroke-linejoin="round" opacity=".20"/>';
+    return "<defs>" + d + "</defs>" + G(g + '<path d="' + hep + '" fill="' + edge + '" stroke="' + edge + '" stroke-width="' + (kart ? 1.1 : 1.9) + '" stroke-linejoin="round"/>' + ic + F.u);
   }
 
   /* Uç halkası: kalemin gerçek kalınlığı — temas noktası şüpheye yer bırakmaz */
@@ -221,24 +134,17 @@
     } catch (_) { return ""; }
   }
 
+  /* Halka çizginin GERÇEK çapını gösterir. İnce kalemde uç zaten yeterince
+     belirgindir; oraya halka koymak yalnız ucu kapatıyordu. */
+  function halka(fig) {
+    if (!P.ring || fig === "cross" || fig === "dot") return 0;
+    try { var r = (penSize || 3) * .6 * (view && view.s || 1); return r < 3.2 ? 0 : Math.min(26, r); } catch (_) { return 0; }
+  }
   function ringSVG(fig, edge, ink) {
-    if (!P.ring) return "";
-    var t = (fig === "cross") ? { x: 16, y: 16 } : TIP;
-    var r = 2.6;
-    try {
-      var px = (typeof penSize !== "undefined" ? penSize : 3) *
-               (typeof view !== "undefined" && view ? view.s : 1);
-      r = Math.max(2, Math.min(11, px / 2 + 1.6));      // 32'lik kutuda uç yarıçapı
-    } catch (_) {}
-    var g = glowColor(), halo = "";
-    if (g) halo = '<circle cx="' + t.x + '" cy="' + t.y + '" r="' + (r + 2.4).toFixed(1) +
-      '" fill="none" stroke="' + g + '" stroke-width="3.4" opacity=".34"/>' +
-      '<circle cx="' + t.x + '" cy="' + t.y + '" r="' + (r + 1.1).toFixed(1) +
-      '" fill="none" stroke="' + g + '" stroke-width="1.6" opacity=".6"/>';
-    return halo + '<circle cx="' + t.x + '" cy="' + t.y + '" r="' + r.toFixed(1) + '" fill="none" stroke="' +
-      edge + '" stroke-width="2.2" opacity=".9"/>' +
-      '<circle cx="' + t.x + '" cy="' + t.y + '" r="' + r.toFixed(1) + '" fill="none" stroke="' +
-      ink + '" stroke-width="1.1" opacity=".95"/>';
+    var g = glowColor(), k = 32 / Math.max(18, Math.min(64, P.size | 0)), r = halka(fig) * k;
+    var c = function (y, renk, w, o) { return '<circle cx="' + TIP.x + '" cy="' + TIP.y + '" r="' + y.toFixed(2) + '" fill="none" stroke="' + renk + '" stroke-width="' + (w * k).toFixed(2) + '" opacity="' + o + '"/>'; };
+    var h = g && P.ring && fig !== "cross" ? c(Math.max(r, 1.6 * k) + 1.6 * k, g, 1.6, .5) : "";
+    return r ? h + c(r, edge, 2.2, .9) + c(r, ink, 1, .95) : h;
   }
 
   function inkColor() {
@@ -253,10 +159,12 @@
     var size = Math.max(18, Math.min(64, P.size | 0));
     var ink = inkColor();
     var edge = P.outline ? "#FFFFFF" : "rgba(0,0,0,.55)";
-    var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + size + '" height="' + size +
-      '" viewBox="0 0 32 32">' + body(fig, ink, edge) + ringSVG(fig, edge, ink) + "</svg>";
-    var t = (fig === "cross") ? { x: 16, y: 16 } : TIP;
-    var hx = Math.round(t.x / 32 * size), hy = Math.round(t.y / 32 * size);
+    var t = (fig === "cross") ? { x: 16, y: 16 } : TIP, k = size / 32;
+    /* kalın kalemin halkası kesilmesin: kutu, halka kadar genişler */
+    var pay = Math.ceil(Math.max(0, halka(fig) + 2 - TIP.x * k)), T = size + pay * 2;
+    var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + T + '" height="' + T + '" viewBox="' + (-pay / k) + " " + (-pay / k) + " " + T / k + " " + T / k + '">' +
+      ringSVG(fig, edge, ink) + body(fig, ink, edge) + "</svg>";
+    var hx = Math.round(t.x * k + pay), hy = Math.round(t.y * k + pay);
     var url = "data:image/svg+xml;base64," + btoa(unescape(encodeURIComponent(svg)));
     return 'url("' + url + '") ' + hx + " " + hy + ", crosshair";
   }
@@ -372,131 +280,13 @@
     ["dot", "Nokta"], ["cross", "Nişangâh"]
   ];
 
-  /* ===================================================================
-     KART GÖRSELLERİ — panelde her figür KENDİ MALZEMESİYLE görünür
-     -------------------------------------------------------------------
-     Kartlar daha önce gerçek imleç çizimini küçültüp gösteriyordu. İmleç
-     bilinçli olarak tek renk ve ince kontürlüdür (tuvali kapatmasın diye),
-     bu yüzden panelde on yedi kart neredeyse birbirinin aynısı görünüyordu:
-     hangi kalemi seçtiğini ancak altındaki yazıdan anlıyordun.
-     Bu bölüm YALNIZ panel içindir. Gerçek imlecin çizimine (body/ringSVG)
-     hiç dokunulmaz — davranış ve hotspot birebir aynı kalır.
-     Her görsel 32×32 kutuda, hafif eğik duruşla ve gerçek malzeme
-     renkleriyle çizilir: ahşap, metal bilezik, kıl demeti, mürekkep.
-     =================================================================== */
-  function kartSVG(ic) {
-    return '<svg width="46" height="46" viewBox="0 0 32 32">' +
-      '<defs>' +
-      '<linearGradient id="kMt" x1="0" y1="0" x2="1" y2="0">' +
-      '<stop offset="0" stop-color="#E8ECF5"/><stop offset=".45" stop-color="#AEB7CC"/>' +
-      '<stop offset=".75" stop-color="#F2F5FA"/><stop offset="1" stop-color="#8E98B0"/></linearGradient>' +
-      '<linearGradient id="kWd" x1="0" y1="0" x2="1" y2="0">' +
-      '<stop offset="0" stop-color="#D9A15E"/><stop offset=".5" stop-color="#B5793C"/>' +
-      '<stop offset="1" stop-color="#8C5A2B"/></linearGradient>' +
-      '<linearGradient id="kGd" x1="0" y1="0" x2="1" y2="0">' +
-      '<stop offset="0" stop-color="#FBE08A"/><stop offset=".5" stop-color="#E0B355"/>' +
-      '<stop offset="1" stop-color="#A97C27"/></linearGradient>' +
-      '</defs>' +
-      '<g transform="translate(16 17) rotate(14) translate(-16 -17)">' + ic + '</g></svg>';
-  }
-  /* gövde yardımcıları — hepsi aynı eksende (x≈16), uç aşağıda */
-  function kGovde(renk, y0, y1, w, r) {
-    return '<rect x="' + (16 - w / 2) + '" y="' + y0 + '" width="' + w + '" height="' + (y1 - y0) +
-      '" rx="' + (r == null ? w * 0.42 : r) + '" fill="' + renk + '"/>';
-  }
-  function kBilezik(y, h) { return '<rect x="11.6" y="' + y + '" width="8.8" height="' + h + '" rx="1.1" fill="url(#kMt)"/>' }
-  function kUc(renk, tepe, dip, gen) {
-    return '<path d="M16 ' + dip + ' L' + (16 - gen) + ' ' + tepe + ' L' + (16 + gen) + ' ' + tepe + ' Z" fill="' + renk + '"/>';
-  }
-  function kParlak(y0, y1, w) {
-    return '<rect x="' + (16 - w / 2 + 0.7) + '" y="' + y0 + '" width="1.5" height="' + (y1 - y0) +
-      '" rx=".7" fill="#FFFFFF" opacity=".30"/>';
-  }
-  var KART_IC = {
-    /* --- TEMEL --- */
-    pen: kGovde('#2F6FE4', 4, 21, 7) + kParlak(5, 20, 7) + kBilezik(20.4, 2.4) + kUc('#C8D2E6', 22.6, 27.6, 1.9) + kUc('#30405C', 25.6, 27.6, .9),
-    fountain: kGovde('#1E2A4A', 4, 19.5, 7.2) + kParlak(5, 18.5, 7.2) + kBilezik(19, 2.2) +
-      '<path d="M16 27.8 L13.4 21.4 L18.6 21.4 Z" fill="url(#kGd)"/>' +
-      '<path d="M16 21.8 L16 26.4" stroke="#8A6A1E" stroke-width=".7"/>' +
-      '<circle cx="21.4" cy="26.4" r="1.7" fill="#3E86F5" opacity=".92"/>',
-    pencil: '<path d="M12.6 4 h6.8 v17.2 h-6.8 Z" fill="#F2C94C"/>' + kParlak(4, 21, 6.8) +
-      '<path d="M12.6 4 h6.8 v2.6 h-6.8 Z" fill="#E8A33D"/>' +
-      '<rect x="12.6" y="2.2" width="6.8" height="2" rx=".7" fill="#F08C8C"/>' +
-      '<rect x="12.6" y="4.1" width="6.8" height=".9" fill="#C9CEDB"/>' +
-      kUc('#E6CFA3', 21.2, 27.6, 3.4) + kUc('#3A3A42', 25.4, 27.6, 1.15),
-    marker: kGovde('#43B35F', 3.6, 20, 8.4, 2.2) + kParlak(4.6, 19, 8.4) + kBilezik(20, 2.6) +
-      '<path d="M12.8 22.6 h6.4 l-1.5 5 h-3.4 Z" fill="#2E7D46"/>' +
-      '<path d="M13.3 26 h5.4 l-.6 1.7 h-4.2 Z" fill="#1F5B32"/>',
-    fine: kGovde('#2B3245', 3.8, 20.6, 7) + kParlak(4.8, 19.6, 7) + kBilezik(20.6, 2.2) +
-      kUc('#AEB7CC', 22.8, 27.8, 1.5) +
-      '<path d="M16 25.4 L16 27.8" stroke="#E0B355" stroke-width="1.1" stroke-linecap="round"/>',
-    stylus: kGovde('#3E6FA8', 3.6, 20.4, 6.6) + kParlak(4.6, 19.4, 6.6) +
-      '<rect x="12.7" y="20.4" width="6.6" height="1.8" rx=".6" fill="url(#kMt)"/>' +
-      kUc('#D7DEEA', 22.2, 27.6, 2.1) + '<circle cx="16" cy="26.6" r="1.25" fill="#9AA6BC"/>',
-    /* --- SANAT KALEMLERİ --- */
-    calig: kGovde('#20242E', 3.8, 19.4, 7) + kParlak(4.8, 18.6, 7) + kBilezik(19.4, 2.3) +
-      '<path d="M12.4 22 L19.6 22 L18.1 27.6 L13.9 27.6 Z" fill="url(#kGd)"/>' +
-      '<path d="M13.9 27.6 L18.1 27.6" stroke="#6E5214" stroke-width=".9"/>',
-    brush: '<rect x="13.2" y="3.4" width="5.6" height="13.6" rx="2.6" fill="url(#kWd)"/>' + kParlak(4.2, 16.4, 5.6) +
-      kBilezik(17, 3.2) +
-      '<path d="M12.7 20.4 C12.7 25.2 14.2 27.8 16 27.8 C17.8 27.8 19.3 25.2 19.3 20.4 Z" fill="#D9453C"/>' +
-      '<path d="M14.6 21 C14.6 24.6 15.2 26.6 16 26.6 C16.8 26.6 17.4 24.6 17.4 21 Z" fill="#F07A6E" opacity=".8"/>',
-    water: '<rect x="13.2" y="3.4" width="5.6" height="13.6" rx="2.6" fill="url(#kWd)"/>' + kParlak(4.2, 16.4, 5.6) +
-      kBilezik(17, 3.2) +
-      '<path d="M12.6 20.4 C12.6 25.4 14.2 27.9 16 27.9 C17.8 27.9 19.4 25.4 19.4 20.4 Z" fill="#9FB6CF"/>' +
-      '<circle cx="21.6" cy="22.4" r="2" fill="#39BFD6" opacity=".85"/>' +
-      '<circle cx="10.6" cy="24.6" r="1.5" fill="#E05A9B" opacity=".85"/>' +
-      '<circle cx="21" cy="26.8" r="1.1" fill="#F2C94C" opacity=".85"/>',
-    charcoal: '<path d="M13.1 4.4 L18.9 3.4 L19.6 23.4 L16 27.9 L12.4 23.4 Z" fill="#2A2A2E"/>' +
-      '<path d="M13.1 4.4 L15.3 4 L15.9 27.1 L12.4 23.4 Z" fill="#45454C"/>' +
-      '<circle cx="21" cy="25" r="1" fill="#6B6B74" opacity=".75"/>' +
-      '<circle cx="10.8" cy="21.6" r=".8" fill="#6B6B74" opacity=".6"/>',
-    pastel: '<rect x="12.5" y="3.6" width="7" height="24.2" rx="3.2" fill="#F08BB4"/>' +
-      '<rect x="12.5" y="3.6" width="3" height="24.2" rx="1.5" fill="#F7B7D1" opacity=".75"/>' +
-      '<rect x="12.5" y="11.2" width="7" height="4.4" fill="#F4F0E6"/>' +
-      '<rect x="12.5" y="11.2" width="7" height="1.1" fill="#D9D3C4"/>' +
-      '<path d="M12.5 24.4 h7 v1.2 a3.2 3.2 0 0 1 -3.5 2.2 a3.2 3.2 0 0 1 -3.5 -2.2 Z" fill="#E0699C"/>',
-    chalk: '<rect x="12.9" y="3.6" width="6.2" height="24.2" rx="1.6" fill="#F4F2EA"/>' +
-      '<rect x="12.9" y="3.6" width="2.4" height="24.2" rx="1.2" fill="#FFFFFF" opacity=".75"/>' +
-      '<rect x="12.9" y="24.8" width="6.2" height="3" rx="1.1" fill="#DCD8CC"/>',
-    airbrush: kGovde('#8E98B0', 4.2, 18.6, 7.4, 2) + kParlak(5, 18, 7.4) +
-      '<rect x="18.6" y="7.4" width="4.4" height="3" rx="1.2" fill="#5E6779"/>' +
-      kBilezik(18.6, 2.4) + kUc('#C8D2E6', 21, 25.4, 1.7) +
-      '<circle cx="16" cy="27" r=".85" fill="#39BFD6"/>' +
-      '<circle cx="12.9" cy="26.2" r=".6" fill="#39BFD6" opacity=".6"/>' +
-      '<circle cx="19.1" cy="26.2" r=".6" fill="#39BFD6" opacity=".6"/>',
-    /* --- DOKULAR & ARAÇLAR --- */
-    tech: kGovde('#2E7F8E', 3.6, 17.6, 6.4) + kParlak(4.4, 17, 6.4) +
-      '<path d="M12.8 17.6 h6.4 l-1.3 5.2 h-3.8 Z" fill="#3FB6C9"/>' +
-      '<rect x="15.45" y="22.6" width="1.1" height="5.2" rx=".45" fill="#CBD4E2"/>',
-    felt: kGovde('#E0529B', 3.6, 19.8, 8) + kParlak(4.6, 19, 8) + kBilezik(19.8, 2.4) +
-      '<path d="M13 22.4 h6 l-1.3 5.4 h-3.4 Z" fill="#B23A79"/>' +
-      '<path d="M13.6 25.8 h4.8 l-.5 2 h-3.8 Z" fill="#8E2A5E"/>',
-    dot: '<circle cx="16" cy="16" r="9.4" fill="none" stroke="#39BFD6" stroke-width="1.5" opacity=".55"/>' +
-      '<circle cx="16" cy="16" r="5" fill="none" stroke="#39BFD6" stroke-width="1.6"/>' +
-      '<circle cx="16" cy="16" r="2.1" fill="#39BFD6"/>',
-    cross: '<circle cx="16" cy="16" r="6.6" fill="none" stroke="#39BFD6" stroke-width="1.5"/>' +
-      '<path d="M16 3.6 V10 M16 22 V28.4 M3.6 16 H10 M22 16 H28.4" stroke="#39BFD6" stroke-width="1.7" stroke-linecap="round"/>' +
-      '<circle cx="16" cy="16" r="1.7" fill="#E0B355"/>'
-  };
-
+  /* Kartta görünen, tuvalde göreceğin imlecin KENDİSİDİR: aynı çizim, büyük boy. */
   function figThumb(f) {
     if (f === "off") return '<svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
       'stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' +
-      '<path d="M5.5 2.8 5.5 16.4 9.1 13.2 16.6 13.2 Z" opacity=".9"/>' +
-      '<path d="M3.2 3.2 20.8 20.8" opacity=".6"/></svg>';
-    /* Kartta figürün KENDİ malzeme renkleri kullanılır (bkz. kartSVG).
-       Elde görseli olmayan bir figür olursa eski yol yedek olarak çalışır,
-       yani panel hiçbir koşulda boş kart göstermez. */
-    if (KART_IC[f]) return kartSVG(KART_IC[f]);
-    var ink = inkColor(), edge = P.outline ? "#FFFFFF" : "rgba(0,0,0,.55)";
-    var inner = body(f, ink, edge);
-    var i = inner.indexOf("</defs>");
-    var d = i >= 0 ? inner.slice(0, i + 7) : "";
-    var gpart = i >= 0 ? inner.slice(i + 7) : inner;
-    gpart = gpart.replace('transform="translate(3.5 28.5) rotate(45)"',
-                          'transform="translate(13.6 30.2) rotate(14) scale(1.02)"');
-    return '<svg width="46" height="46" viewBox="0 0 32 32">' + d + gpart + "</svg>";
+      '<path d="M5.5 2.8 5.5 16.4 9.1 13.2 16.6 13.2 Z" opacity=".9"/><path d="M3.2 3.2 20.8 20.8" opacity=".6"/></svg>';
+    var r = getComputedStyle(document.documentElement).getPropertyValue("--acc").trim();
+    return '<svg width="54" height="54" viewBox="0 0 32 32">' + body(f, /^#[0-9a-f]{6}$/i.test(r) ? r : "#FFB34D", "rgba(255,255,255,.55)", 1) + "</svg>";
   }
   /* KATEGORİLER — on yedi kart tek yığın hâlinde göz yoruyordu.
      Üç grup, kalemlerin gerçek kullanım alanına göre ayrılır. "Tümü" her
@@ -559,8 +349,8 @@
     var size = Math.max(18, Math.min(64, P.size | 0));
     var ink = inkColor(), edge = P.outline ? "#FFFFFF" : "rgba(0,0,0,.55)";
     var mk = function (f) {
-      return '<svg width="' + size + '" height="' + size + '" viewBox="0 0 32 32" style="filter:drop-shadow(0 2px 6px rgba(0,0,0,.35))">' +
-        body(f, ink, edge) + ringSVG(f, edge, ink) + "</svg>";
+      return '<svg width="' + size + '" height="' + size + '" viewBox="0 0 32 32" style="overflow:visible;filter:drop-shadow(0 2px 6px rgba(0,0,0,.35))">' +
+        ringSVG(f, edge, ink) + body(f, ink, edge) + "</svg>";
     };
     /* Önizleme artık yalnız figürü değil, o figürle ATILMIŞ BİR ÇİZGİYİ de
        gösterir: imleç çizginin ucunda durur. Kullanıcı seçtiği kalemin

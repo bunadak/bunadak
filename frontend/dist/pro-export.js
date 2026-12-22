@@ -163,11 +163,12 @@
     const g = c.getContext('2d'), oz = INK.z, oq = INK.q; INK.z = 1; INK.q = k; g.imageSmoothingQuality = 'high'; g.setTransform(k, 0, 0, k, -x0 * k, -y0 * k); let var_ = !!desen;
     try {
       if (desen) paperPattern(g, p.paper, 0, 0, p.w, p.h, p);
-      for (const l of p.layers) { if (!l.visible) continue; g.save(); g.globalAlpha = l.opacity; for (const o of cizimSirasi(l)) if (sec(o)) { drawObj(g, o); var_ = true } g.restore() }
+      for (const l of p.layers) { if (!l.visible) continue; g.save(); g.globalAlpha = l.opacity; for (const o of cizimSirasi(l)) { const s = sec(o); if (!s) continue; if (s !== true) o._yal = s; try { drawObj(g, o) } finally { delete o._yal } var_ = true } g.restore() }
     } finally { INK.z = oz; INK.q = oq }
     return var_ ? { c, x0, y0, w: x1 - x0, h: y1 - y0 } : null;
   }
-  const carpar = o => o.type === 'stroke' && o.tool === 'hl' && (o.hb || hlKarisim()) === 'multiply';
+/* Vurgu kâğıtta çarpılır, koyu fotoğrafın üstünde aydınlatır: iki kata paylaştırılır. */
+  const kat01 = c => o => { if (o.type !== 'stroke' || o.tool !== 'hl') return !c; const z = hlBolge(o); if (z.r.length) return c ? 'multiply' : 'diger'; return (z.t === 'multiply') === c };
 
   window.buildPDF = async function (list) {
     if (!window.PDFLib) await loadScript('libs/pdf-lib.min.js');
@@ -211,7 +212,7 @@
             const yan = v.don % 180 !== 0;
             sf.drawPage(v.e, { x: v.don === 180 || v.don === 270 ? W : 0, y: v.don === 90 || v.don === 180 ? H : 0, xScale: (yan ? H : W) / v.w, yScale: (yan ? W : H) / v.h, rotate: L.degrees(-v.don) });
           }
-          const kat = [cizimKati(p, k, o => !carpar(o), p.paper && p.paper !== 'plain'), cizimKati(p, k, carpar)];
+          const kat = [cizimKati(p, k, kat01(false), p.paper && p.paper !== 'plain'), cizimKati(p, k, kat01(true))];
           for (let i = 0; i < 2; i++) if (kat[i]) resimCiz(L, sf, await resimGom(out, kat[i].c, true), kat[i].x0 * bir, H - (kat[i].y0 + kat[i].h) * bir, kat[i].w * bir, kat[i].h * bir, i === 1);
         } else {
           if (p.pdfI || pdfSanal(p)) { try { await proPdfHD.hazirla(p.id, hedefPx) } catch (_) { } }
