@@ -615,6 +615,8 @@ katman|layers|Ebenen|calques|capas
     try { api.apply && api.apply() } catch (_) { }
   }
   const KURAL = [
+    [/^%(\d+) — dışarısı hafifçe görünür \(fabrika: %88\)$/, ["$1% — the rest stays faintly visible (default: 88%)", "$1 % — der Rest bleibt leicht sichtbar (Standard: 88 %)", "$1 % — le reste reste légèrement visible (défaut : 88 %)", "$1 % — el resto se ve levemente (predeterminado: 88 %)"]],
+    [/^%100 — dışarısı tamamen kapalı$/, ["100% — the rest is fully hidden", "100 % — der Rest ist ganz verdeckt", "100 % — le reste est entièrement masqué", "100 % — el resto queda oculto"]],
     [/^Dosya okunamadı: (.+)$/, ["File not readable: $1", "Datei nicht lesbar: $1", "Fichier illisible : $1", "No se puede leer el archivo: $1"]],
     [/^\.notis dosyası açılamadı: (.+)$/, [".notis file didn't open: $1", ".notis-Datei nicht geöffnet: $1", "Fichier .notis non ouvert : $1", "No se abrió el archivo .notis: $1"]],
     [/^Bu dosya türü sürükleyerek açılamıyor: (.+)$/, ["This file type can't be opened by dragging: $1", "Dieser Dateityp lässt sich nicht hineinziehen: $1", "Ce type de fichier ne s'ouvre pas par glisser : $1", "Este tipo de archivo no se abre arrastrando: $1"]],

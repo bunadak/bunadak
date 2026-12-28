@@ -31,9 +31,10 @@
       b.querySelector('span').textContent = o.t; if (o.sec) b.classList.add('on'); b.addEventListener('click', e => { e.stopPropagation(); menuKapat(); o.fn() }); m.appendChild(b);
     });
     (a.closest('dialog') || document.body).appendChild(m);
-    const r = a.getBoundingClientRect(), w = m.offsetWidth, h = m.offsetHeight;
+    m.style.left = m.style.top = '0'; const r = a.getBoundingClientRect(), w = Math.ceil(m.getBoundingClientRect().width), h = m.offsetHeight;
     m.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.right - w < 8 ? r.left : Math.min(r.left, innerWidth - w - 8))) + 'px';
     m.style.top = (r.bottom + h + 10 > innerHeight ? Math.max(8, r.top - h - 6) : r.bottom + 6) + 'px';
+    if (r.right > innerWidth / 2 && !(r.right - w < 8 && r.left + w < innerWidth - 8)) { const L = parseFloat(m.style.left); if (L + w >= innerWidth - 16) { m.style.left = 'auto'; m.style.right = '8px' } }   // sağ kenara yaslanan menü sağdan tutulur: yazı tipi sonradan genişlese de taşmaz
     /* klavye: odak menüye geçer, oklar gezer, Tab kapatır */
     m.tabIndex = -1; m.focus({ preventScroll: true });
     m.addEventListener('keydown', e => {

@@ -10,6 +10,8 @@ func printData(name, data string) (string, error) {
 
 func cleanTemp() {}
 
+func fatalBox(msg string) { println(msg) }
+
 func revealPath(path string) error {
 	return errors.New("klasör açma yalnız Windows sürümünde kullanılabilir")
 }

@@ -257,3 +257,6 @@ body.solak #rail { grid-column: 3; margin: var(--fl-gap) var(--fl-gap) var(--fl-
 /* sığmayan rayda düğmeler kalan yeri eşit paylaşır: ne boşluk kalır ne üst üste biner */
 #rail.sik { gap: 0 !important; padding-block: 4px !important } #rail.sik .rail-sep { margin-block: 2px !important } #rail.sik .rtool { flex: 1 0 28px !important; height: auto !important; min-height: 0 !important; max-height: 44px } #rail.sik .rtool svg { max-width: 24px; max-height: 24px }
 @media (max-width: 1240px) { #toolOpts .oz-bic { display: none } }
+
+/* Dokunmatikte iki parmak panelleri büyütmez, kaydırma sürer */
+html { touch-action: pan-x pan-y }

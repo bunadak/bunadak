@@ -1,0 +1,36 @@
+// Avuç engelleme, iki parmak, silgi ucu. node avuc.js [port]
+const {chromium}=require('playwright');(async()=>{const port=process.argv[2]||8931;const b=await chromium.launch({args:['--no-sandbox']});const p=await(await b.newContext({viewport:{width:1300,height:800},hasTouch:true})).newPage();const H=[];p.on('pageerror',e=>H.push(e.message));
+await p.goto(`http://127.0.0.1:${port}/index.html`);await p.waitForTimeout(6300);let ok=0,bad=0;const T=(a,c,x='')=>{c?ok++:bad++;console.log((c?'  ✓ ':'  ✗ ')+a+(x!==''?'  '+x:''))};
+await p.evaluate(()=>{window.w=ms=>new Promise(r=>setTimeout(r,ms));
+ window.f=(t,id,pt,x,y,o={})=>{const el=t==='pointerdown'?document.elementFromPoint(x,y):(window['_t'+id]||stage);if(t==='pointerdown')window['_t'+id]=el;
+  el.dispatchEvent(new PointerEvent(t,{bubbles:true,cancelable:true,pointerId:id,pointerType:pt,clientX:x,clientY:y,pressure:.4,buttons:/up|cancel/.test(t)?0:(o.buttons||1),button:t==='pointermove'?-1:(o.button||0),isPrimary:true}))};
+ window.ciz=async(id,pt,x,y,n,o={})=>{f('pointerdown',id,pt,x,y,o);for(let i=1;i<=n;i++){f('pointermove',id,pt,x+i*8,y+Math.sin(i/3)*10,o);if(o.ara&&o.ara[i])o.ara[i]();await w(8)}f('pointerup',id,pt,x+n*8,y,o)};
+ window.hal=()=>{const O=page().layers.flatMap(l=>l.objects);const s=O.filter(o=>o.type==='stroke');const L=s.at(-1);const X=L?L.points.map(q=>q.x*view.s):[0];return{n:O.length,en:Math.round(Math.max(...X)-Math.min(...X)),s:+view.s.toFixed(3),x:Math.round(view.x),y:Math.round(view.y),bos:!live&&!drag&&!pinch&&!panning&&!pointers.size&&!lineDraft&&!compassDraft,u:page()._undo.length}};
+ window.temiz=async t=>{await w(620);for(const l of page().layers)l.objects=[];page()._undo.length=0;page()._redo.length=0;selection=[];view.s=1;redraw();setTool(t||'ball')}});
+const E=(fn,a)=>p.evaluate(fn,a);let r;
+for(const t of['ball','smart','fountain','pencil','hl','rgb']){r=await E(async t=>{await temiz(t);const a=hal();await ciz(21,'pen',300,300,40,{ara:{10:()=>f('pointerdown',22,'touch',600,600),15:()=>f('pointermove',22,'touch',620,610),18:()=>f('pointerdown',23,'touch',700,640),25:()=>f('pointercancel',23,'touch',700,640),30:()=>f('pointerup',22,'touch',620,610)}});await w(60);return[a,hal()]},t);
+ T(t+': yazarken avuç değince çizgi bütün, sayfa yerinde',r[1].n===1&&r[1].en>300&&r[1].s===r[0].s&&r[1].x===r[0].x&&r[1].bos,JSON.stringify(r[1]))}
+r=await E(async()=>{await temiz('ball');const a=hal();f('pointerdown',22,'touch',600,600);for(let i=0;i<12;i++){f('pointermove',22,'touch',600+i*3,600);await w(10)}await ciz(21,'pen',300,300,40,{ara:{6:()=>f('pointercancel',22,'touch',640,600)}});await w(60);return[a,hal()]});
+T('önce avuç, sonra kalem: yalnız kalemin çizgisi kalır',r[1].n===1&&r[1].en>300&&r[1].u===1&&r[1].bos,JSON.stringify(r[1]));
+r=await E(async()=>{await temiz('ball');const a=hal();f('pointerdown',22,'touch',600,600);f('pointerdown',23,'touch',700,650);for(let i=0;i<8;i++){f('pointermove',23,'touch',700+i*9,650);await w(10)}const o=hal();await ciz(21,'pen',300,300,40);f('pointerup',22,'touch',600,600);f('pointerup',23,'touch',760,650);await w(60);return[a,hal(),o]});
+T('iki temaslı avuç sonra kalem: yakınlaştırma geri sarılır',r[2].s!==1&&r[1].n===1&&r[1].s===r[0].s&&r[1].x===r[0].x&&r[1].bos,JSON.stringify(r[1]));
+r=await E(async()=>{await temiz('ball');await ciz(21,'pen',300,300,30);await w(100);await ciz(22,'touch',500,500,20);await w(20);const a=hal();await w(600);await ciz(24,'touch',500,500,20);await w(40);return[a,hal()]});
+T('kalem kalkar kalkmaz değen avuç çizmez',r[0].n===1,r[0].n);T('yarım saniye sonra parmak yine çizer',r[1].n===2,r[1].n);
+r=await E(async()=>{await temiz('ball');f('pointerdown',22,'touch',600,600);await ciz(21,'pen',300,300,30);await w(50);await ciz(25,'pen',300,400,30);f('pointerup',22,'touch',600,600);await w(40);return hal()});
+T('avuç hiç kalkmadan iki satır',r.n===2&&r.bos,JSON.stringify(r));
+r=await E(async()=>{await temiz('ball');f('pointerdown',31,'touch',500,400);await w(20);f('pointerdown',32,'touch',600,400);for(let i=0;i<20;i++){f('pointermove',31,'touch',500-i*4,400);f('pointermove',32,'touch',600+i*4,400);await w(8)}const o=hal();f('pointerdown',33,'touch',700,500);f('pointermove',33,'touch',760,520);f('pointerup',33,'touch',760,520);f('pointerup',31,'touch',424,400);for(let i=0;i<8;i++){f('pointermove',32,'touch',680+i*6,400);await w(8)}f('pointerup',32,'touch',720,400);await w(50);return[o,hal()]});
+T('iki parmak yakınlaştırır, üçüncü parmak ve bırakış çizgi bırakmaz',r[0].s>1.5&&r[1].n===0&&r[1].s===r[0].s&&r[1].bos,JSON.stringify(r[1]));
+r=await E(async()=>{await temiz('ball');await ciz(31,'touch',300,300,50,{ara:{40:()=>f('pointerdown',32,'touch',700,500),45:()=>f('pointerup',32,'touch',700,500)}});await w(50);return hal()});
+T('parmakla uzun çizgi, ikinci dokunuş silemez',r.n===1&&r.en>350&&r.bos&&r.s===1,JSON.stringify(r));
+for(const [t,split] of[['eraser',0],['eraser',1],['select',0],['kova',0],['bant',0],['line',0],['compass',0]]){
+ r=await E(async([t,split])=>{await temiz('ball');await ciz(31,'touch',300,300,40);await ciz(31,'touch',300,340,40);const once=JSON.stringify(page().layers.map(l=>l.objects),(k,v)=>k[0]==='_'?undefined:v);const u=page()._undo.length;S.eraseSplit=!!split;setTool(t);if(t==='select')selection=page().layers.flatMap(l=>l.objects);
+  f('pointerdown',41,'touch',420,300);await w(10);f('pointermove',41,'touch',424,304);await w(20);f('pointerdown',42,'touch',560,420);for(let i=0;i<10;i++){f('pointermove',42,'touch',560+i*6,420+i*4);await w(8)}f('pointerup',41,'touch',424,304);f('pointerup',42,'touch',614,456);await w(80);S.eraseSplit=false;return{ayni:once===JSON.stringify(page().layers.map(l=>l.objects),(k,v)=>k[0]==='_'?undefined:v),...hal(),u:page()._undo.length-u}},[t,split]);
+ T(t+(split?' (kısmi)':'')+': iki parmakla yakınlaştırma belgeyi değiştirmez',r.ayni&&r.u===0&&r.bos&&r.s>1.05,JSON.stringify({ayni:r.ayni,u:r.u,s:r.s,bos:r.bos}))}
+r=await E(async()=>{await temiz('ball');await ciz(21,'pen',300,300,40);await w(30);const n=hal().n;await ciz(21,'pen',300,300,40,{buttons:32,button:5});await w(60);return[n,hal(),tool]});
+T('kalemin silgi ucu siler, araç değişmez',r[0]===1&&r[1].n===0&&r[2]==='ball'&&r[1].bos,JSON.stringify(r[1]));
+r=await E(async()=>{await temiz('ball');await ciz(1,'mouse',300,300,40,{ara:{20:()=>f('pointerdown',22,'touch',600,600),26:()=>f('pointerup',22,'touch',600,600)}});await w(50);return hal()});
+T('fareyle çizerken ekrana dokunmak çizgiyi bozmaz',r.n===1&&r.en>300&&r.s===1,JSON.stringify(r));
+const d=await p.context().newCDPSession(p),G=(type,P)=>d.send('Input.dispatchTouchEvent',{type,touchPoints:P});await E(()=>temiz('ball'));
+await G('touchStart',[{x:400,y:300,id:1}]);for(let i=1;i<14;i++)await G('touchMove',[{x:400+i*12,y:300+i*4,id:1}]);await G('touchEnd',[]);await p.waitForTimeout(150);r=await E(()=>hal());T('gerçek dokunma: tek parmak çizer',r.n===1,r.n);
+await G('touchStart',[{x:500,y:400,id:1},{x:600,y:400,id:2}]);for(let i=1;i<12;i++)await G('touchMove',[{x:500-i*8,y:400,id:1},{x:600+i*8,y:400,id:2}]);await G('touchEnd',[]);await p.waitForTimeout(200);r=await E(()=>hal());T('gerçek dokunma: iki parmak yakınlaştırır',r.n===1&&r.s>1.5&&r.bos,JSON.stringify(r));
+T('hata yok',!H.length,H.join('|'));console.log(`\n  ${ok} geçti, ${bad} kaldı`);await b.close();process.exit(bad?1:0)})();

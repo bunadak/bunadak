@@ -19,6 +19,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -36,7 +37,11 @@ func runHidden(env []string, name string, args ...string) error {
 	cmd.Env = append(os.Environ(), env...)
 	cmd.WaitDelay = 5 * time.Second
 	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
-	return cmd.Run()
+	err := cmd.Run()
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	return err
 }
 
 func soffice() string {
@@ -63,7 +68,38 @@ func pdfDataURL(b []byte) string {
 // değişkeniyle geçer: adında $, ters tırnak ya da çift tırnak olan dosyalar da açılır ve
 // dosya adı hiçbir koşulda komut olarak yorumlanamaz.
 func runPS(script, in, out string) {
-	_ = runHidden([]string{"NOTIS_IN=" + in, "NOTIS_OUT=" + out}, "powershell", "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", script)
+	pidFile := out + ".pid"
+	err := runHidden([]string{"NOTIS_IN=" + in, "NOTIS_OUT=" + out, "NOTIS_PID=" + pidFile}, "powershell", "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", script)
+	if !errors.Is(err, context.DeadlineExceeded) {
+		return
+	}
+	// Süre aşımında yalnız PowerShell kapanır; bizim açtığımız görünmez Office
+	// arkada kalmasın. Kullanıcının kendi açtığı Office'e dokunulmaz.
+	b, err := os.ReadFile(pidFile)
+	if err != nil {
+		return
+	}
+	pid, err := strconv.Atoi(strings.TrimSpace(string(b)))
+	if err != nil || pid <= 0 {
+		return
+	}
+	if p, err := os.FindProcess(pid); err == nil {
+		_ = p.Kill()
+	}
+}
+
+// newOffice COM uygulamasını başlatan satırları üretir ve YENİ açılan sürecin
+// numarasını yazar. Uygulama zaten açıksa ya da hangisi olduğu belirsizse
+// hiçbir şey yazılmaz.
+func newOffice(progID, proc string) string {
+	return `$ErrorActionPreference='Stop'
+$once0 = @(Get-Process ` + proc + ` -ErrorAction SilentlyContinue | ForEach-Object { $_.Id })
+$app = New-Object -ComObject ` + progID + `
+try {
+  $yeni = @(Get-Process ` + proc + ` -ErrorAction SilentlyContinue | Where-Object { $once0 -notcontains $_.Id })
+  if ($yeni.Count -eq 1) { [IO.File]::WriteAllText($env:NOTIS_PID, [string]$yeni[0].Id) }
+} catch {}
+`
 }
 
 // officeScript belge türüne uygun COM betiğini üretir ("" = uygun COM yok).
@@ -72,18 +108,14 @@ func officeScript(ext string) string {
 	case ".pptx", ".ppt", ".pptm", ".odp", ".pps", ".ppsx":
 		// PowerPoint tek örnek çalışır: kullanıcının açık sunusu varsa New-Object
 		// O pencereye bağlanır. Quit yalnız başka sunu açık değilken çağrılır.
-		return `$ErrorActionPreference='Stop'
-$app = New-Object -ComObject PowerPoint.Application
-$once = $app.Presentations.Count
+		return newOffice("PowerPoint.Application", "POWERPNT") + `$once = $app.Presentations.Count
 try {
   $app.DisplayAlerts = 1
   $pres = $app.Presentations.Open($env:NOTIS_IN, -1, 0, 0)
   try { $pres.SaveAs($env:NOTIS_OUT, 32) } finally { $pres.Close() }
 } finally { if ($once -eq 0 -and $app.Presentations.Count -eq 0) { $app.Quit() } }`
 	case ".docx", ".doc", ".docm", ".odt", ".rtf", ".txt":
-		return `$ErrorActionPreference='Stop'
-$app = New-Object -ComObject Word.Application
-$app.Visible = $false
+		return newOffice("Word.Application", "WINWORD") + `$app.Visible = $false
 $app.DisplayAlerts = 0
 $app.AutomationSecurity = 3
 try {
@@ -92,9 +124,7 @@ try {
   $doc.Close([ref]$false)
 } finally { $app.Quit() }`
 	case ".xlsx", ".xls", ".xlsm", ".ods", ".csv":
-		return `$ErrorActionPreference='Stop'
-$app = New-Object -ComObject Excel.Application
-$app.Visible = $false
+		return newOffice("Excel.Application", "EXCEL") + `$app.Visible = $false
 $app.DisplayAlerts = $false
 $app.AutomationSecurity = 3
 try {

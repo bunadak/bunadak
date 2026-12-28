@@ -78,6 +78,7 @@ func main() {
 		// ekrana sığmamasına, alt kısmın görev çubuğunun altında kalmasına yol
 		// açıyordu.
 		MinHeight:        520,
+		WindowStartState: options.Maximised,
 		AssetServer:      &assetserver.Options{Assets: assets},
 		BackgroundColour: &options.RGBA{R: 15, G: 18, B: 22, A: 1},
 		OnStartup:        app.startup,
@@ -86,7 +87,7 @@ func main() {
 		// pencere kapanışında bunların çalışacağı garanti değil ve saveNow()
 		// asenkron olduğu için tamamlanmadan süreç ölebiliyordu. Son birkaç
 		// dakikalık çalışma sessizce gidiyordu. Artık ön yüze "flush" olayı
-		// gönderilip tamamlandı yanıtı beklenir (en çok 2.5 sn).
+		// gönderilip tamamlandı yanıtı beklenir (en çok 8 sn).
 		OnBeforeClose: app.beforeClose,
 		// TEK ÖRNEK KİLİDİ
 		// Kilit yoktu: kullanıcı ikonu iki kez tıklarsa iki pencere açılıyor ve
@@ -104,9 +105,22 @@ func main() {
 			WebviewUserDataPath:               webviewDataDir(),
 			WebviewBrowserPath:                "",
 			DisableFramelessWindowDecorations: false,
+			Messages: &windows.Messages{
+				InstallationRequired: "Notis Pro için Microsoft WebView2 gerekiyor. İndirip kurmak için Tamam'a bas. Kurulum arka planda sürer, lütfen bekle.",
+				UpdateRequired:       "Microsoft WebView2 güncellenmeli. İndirip kurmak için Tamam'a bas. Kurulum arka planda sürer, lütfen bekle.",
+				MissingRequirements:  "Eksik bileşen",
+				Webview2NotInstalled: "WebView2 kurulu değil",
+				Error:                "Hata",
+				FailedToInstall:      "Kurulum tamamlanamadı. Lütfen yeniden dene.",
+				DownloadPage:         "Notis Pro için Microsoft WebView2 gerekiyor. İndirme sayfasını açmak için Tamam'a bas. En düşük sürüm: ",
+				PressOKToInstall:     "Kurmak için Tamam'a bas.",
+				ContactAdmin:         "Notis Pro için Microsoft WebView2 gerekiyor. Lütfen sistem yöneticine başvur.",
+				InvalidFixedWebview2: "Belirtilen WebView2 geçerli değil. Sürümünü ve yolunu denetle.",
+				WebView2ProcessCrash: "Görüntü bileşeni (WebView2) beklenmedik biçimde kapandı. Notis Pro'yu yeniden başlat.",
+			},
 		},
 	})
 	if err != nil {
-		println("Notis Pro başlatılamadı:", err.Error())
+		fatalBox("Notis Pro başlatılamadı.\n\n" + err.Error())
 	}
 }

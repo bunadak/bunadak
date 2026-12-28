@@ -1,0 +1,26 @@
+/* ÇİZERKEN GÖRÜNEN = BIRAKINCA KALAN — ekran görüntüsüyle, kalem kalkmadan hemen önce ve sonra.
+   Ayrıca tek çizgilik hızlı basım = tam çizim. node birebir.js [port] [grup 0|1|2] */
+const {chromium}=require('playwright');const zlib=require('zlib');
+(async()=>{const P=process.argv[2]||8931,G=process.argv[3];let ok=0,bad=0;const chk=(a,c,x)=>{c?ok++:bad++;console.log((c?'  ✓ ':'  ✗ ')+a+(x?'  '+x:''))};
+const b=await chromium.launch({args:['--no-sandbox']});const p=await b.newPage({viewport:{width:1200,height:760},deviceScaleFactor:1.25});const H=[];p.on('pageerror',e=>H.push(e.message));
+await p.goto('http://127.0.0.1:'+P+'/index.html');await p.waitForTimeout(6200);
+const fark=async(a,c)=>p.evaluate(async([a,c])=>{const y=async s=>{const i=new Image();i.src='data:image/png;base64,'+s;await i.decode();const k=document.createElement('canvas');k.width=i.width;k.height=i.height;const g=k.getContext('2d');g.drawImage(i,0,0);return g.getImageData(0,0,k.width,k.height).data};
+ const A=await y(a),B=await y(c);let m=0,n=0;for(let i=0;i<A.length;i+=4){const d=Math.max(Math.abs(A[i]-B[i]),Math.abs(A[i+1]-B[i+1]),Math.abs(A[i+2]-B[i+2]));if(d>m)m=d;if(d>10)n++}return[m,n]},[a.toString('base64'),c.toString('base64')]);
+const foto=(ren)=>p.evaluate(async ren=>{const c=document.createElement('canvas');c.width=300;c.height=220;const g=c.getContext('2d');g.fillStyle=ren;g.fillRect(0,0,300,220);g.fillStyle='#3355aa';g.fillRect(60,40,60,60);const im=new Image();im.src=c.toDataURL();await im.decode();layer().objects.push({type:'image',id:'f'+Math.random(),x:180,y:130,w:300,h:220,rot:.12,src:im.src,_img:im,opacity:1});redraw()},ren);
+const ciz=async(ad,hazirla,cp)=>{await p.evaluate(hazirla);await p.waitForTimeout(120);
+ await p.evaluate(async cp=>{if(cp!=null){setTool('smart');curCP=CPENS[cp];penSize=curCP.width;penOp=curCP.op}
+  const st=stage;let t=performance.now()-900;window.__e=(ty,x,y)=>{const e=new PointerEvent(ty,{pointerId:7,pointerType:'mouse',button:ty==='pointermove'?-1:0,buttons:ty==='pointerup'?0:1,clientX:x,clientY:y,pressure:ty==='pointerup'?0:.5,bubbles:true,cancelable:true});Object.defineProperty(e,'timeStamp',{value:t+=6});e.getCoalescedEvents=()=>[e];st.dispatchEvent(e)};
+  const yol=i=>[160+i*4.6,330+Math.sin(i/9)*90+Math.sin(i/3)*8];window.__s=yol(110);__e('pointerdown',...yol(0));for(let i=1;i<=110;i++){__e('pointermove',...yol(i));if(i%9===0)await new Promise(r=>requestAnimationFrame(r))}
+  await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))},cp??null);
+ const kl={x:90,y:200,width:640,height:300};const a=await p.screenshot({clip:kl});
+ const esit=await p.evaluate(async()=>{const say=()=>{const d=cv.getContext('2d').getImageData(0,0,cv.width,cv.height).data;return d.slice()};__e('pointerup',...__s);const A=say();redraw();const B=say();let m=0;for(let i=0;i<A.length;i++)m=Math.max(m,Math.abs(A[i]-B[i]));await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));return m});
+ const c=await p.screenshot({clip:kl});const f=await fark(a,c);const koyu=ad.includes('altta')&&ad.includes('#181C28');chk(ad,f[0]<=(koyu?32:24)&&f[1]<=(koyu?3200:ad.includes('altta')?700:60)&&esit<=2,'görünen fark en çok '+f[0]+' ('+f[1]+' px) · tek basım/tam çizim '+esit)};
+const temiz="layer().objects.length=0;miniBar.classList.remove('on');";
+if(!G||G==='0')for(const k of['smart','ball','fountain','pencil','rgb','hl'])for(const z of[1,2.2])await ciz(k+' · %'+z*100,`${temiz}view.s=${z};view.x=0;view.y=0;setTool('${k}');redraw()`);
+if(!G||G==='1'){const N=await p.evaluate(()=>CPENS.map(c=>c.name||c.n||c.id));for(let i=0;i<N.length;i++)await ciz('çark: '+N[i],`${temiz}view.s=1;view.x=0;view.y=0;redraw()`,i)}
+if(!G||G==='2'){const yazi="for(let i=0;i<9;i++)layer().objects.push({type:'stroke',tool:'ball',color:['#2563EB','#D92D20','#101828'][i%3],size:5,opacity:1,points:[{x:200+i*50,y:230,p:.6},{x:215+i*50,y:300,p:.6},{x:190+i*50,y:400,p:.6}]});";
+ for(const u of[true,false])for(const r of['#181C28','#F4F1E8',null]){await p.evaluate(temiz+'view.s=1;view.x=0;view.y=0;'+(r?'':yazi)+'S.hlUnder='+u+';redraw()');if(r)await foto(r);if(r)await p.evaluate(yazi+'redraw()');await ciz('fosforlu '+(u?'altta':'üstte')+' · '+(r?'fotoğraf '+r:'yalnız yazı'),"setTool('hl');redraw()")
+  if(r){const v=await p.evaluate(()=>{const o=layer().objects.at(-1),g=cv.getContext('2d'),px=(x,y)=>[...g.getImageData(Math.round(x*DPR),Math.round(y*DPR),1,1).data].slice(0,3);const P=o.points,s=P[8],m=P[P.length>>1|0];const q=layer().objects.pop();redraw();const A=px(s.x,s.y),B=[...[.35,.45,.5,.55].map(k=>P[P.length*k|0])].map(k=>[k,px(k.x,k.y)]);layer().objects.push(q);redraw();const f=(a,b)=>Math.max(...a.map((v,i)=>Math.abs(v-b[i])));return[f(px(s.x,s.y),A),Math.max(...B.map(([k,z])=>f(px(k.x,k.y),z)))]});chk('   fotoğrafın dışında da içinde de görünüyor',v[0]>40&&v[1]>40,v.join(' / '))}
+  if(r==='#181C28'&&u)await p.screenshot({path:'son/hl-foto.png'})}
+ await p.evaluate(()=>{S.hlUnder=true;window.proDark&&proDark.set&&proDark.set(true)});await p.waitForTimeout(900);for(const k of['smart','ball','hl'])await ciz('karanlık · '+k,`${temiz}setTool('${k}');redraw()`)}
+chk('sayfa hatası yok',!H.length,H.slice(0,2).join('|'));console.log('\n  '+ok+' geçti, '+bad+' kaldı');await b.close();process.exit(bad?1:0)})();

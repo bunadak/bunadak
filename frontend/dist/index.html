@@ -2,6 +2,7 @@
 <html lang="tr" data-theme="ink">
 <head>
 <meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="script-src-attr 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
 <title>Notis — Not Al, Çiz, Planla</title>
 <link rel="stylesheet" href="libs/fonts/fonts.css">
@@ -241,7 +242,7 @@
         <div class="set-actions">
           <button class="ghost" id="setReset">↺ Sıfırla</button>
           <button class="cta" id="setSave">✓ Kaydet</button>
-          <button class="tbtn" onclick="setDlg.close()">✕</button>
+          <button class="tbtn" data-kapat="setDlg">✕</button>
         </div>
       </div>
       <div class="set-panels">
@@ -388,7 +389,7 @@
 
 <!-- DIŞA AKTAR -->
 <dialog id="expDlg">
-  <div class="dlg-head"><h3>Dışa Aktar</h3><button class="tbtn" onclick="expDlg.close()">✕</button></div>
+  <div class="dlg-head"><h3>Dışa Aktar</h3><button class="tbtn" data-kapat="expDlg">✕</button></div>
   <div class="dlg-body">
     <div class="fld"><label>BİÇİM</label>
       <select id="expFmt">
@@ -400,12 +401,12 @@
       </select>
     </div>
   </div>
-  <div class="dlg-foot"><button class="ghost" onclick="expDlg.close()">Vazgeç</button><button class="cta" id="expGo">Aktar</button></div>
+  <div class="dlg-foot"><button class="ghost" data-kapat="expDlg">Vazgeç</button><button class="cta" id="expGo">Aktar</button></div>
 </dialog>
 
 <!-- SAYFA ÖZELLİKLERİ -->
 <dialog id="pageDlg">
-  <div class="dlg-head"><h3>Sayfa Özellikleri</h3><button class="tbtn" onclick="pageDlg.close()">✕</button></div>
+  <div class="dlg-head"><h3>Sayfa Özellikleri</h3><button class="tbtn" data-kapat="pageDlg">✕</button></div>
   <div class="dlg-body">
     <div class="fld"><label>Sayfa adı</label><input id="pgName"></div>
     <div class="fld"><label>KÂĞIT TÜRÜ</label>
@@ -421,7 +422,7 @@
     <div class="set-row"><div><div class="t">Sayfayı döndür</div></div><button class="ghost" id="pgRot">90° Döndür</button></div>
     <div class="set-row"><div><div class="t">Sayfayı sil</div></div><button class="ghost" id="pgDel" style="color:var(--dgr);border-color:var(--dgr)">Sil</button></div>
   </div>
-  <div class="dlg-foot"><button class="cta" onclick="pageDlg.close()">Tamam</button></div>
+  <div class="dlg-foot"><button class="cta" data-kapat="pageDlg">Tamam</button></div>
 </dialog>
 
 <script src="notis.js"></script>

@@ -136,3 +136,12 @@ func revealPath(path string) error {
 	}
 	return shellRun("open", filepath.Dir(path))
 }
+
+// fatalBox açılışta oluşan hatayı görünür bir pencerede söyler: pencereli
+// uygulamanın konsolu olmadığından println kimseye ulaşmıyordu.
+func fatalBox(msg string) {
+	t, _ := syscall.UTF16PtrFromString(msg)
+	c, _ := syscall.UTF16PtrFromString("Notis Pro")
+	const iconError = 0x10
+	_, _, _ = syscall.NewLazyDLL("user32.dll").NewProc("MessageBoxW").Call(0, uintptr(unsafe.Pointer(t)), uintptr(unsafe.Pointer(c)), iconError)
+}

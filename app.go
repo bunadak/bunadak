@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -25,6 +26,8 @@ type App struct {
 	dir string
 	// savePath is the last path picked in SaveDialog (see AppendFile).
 	savePath string
+	// picked holds the files chosen in our own dialogs: only these can be read.
+	picked sync.Map
 	// closing: last save finished, the window may go. closeAsked: a close is in progress.
 	closing    atomic.Bool
 	closeAsked atomic.Bool
@@ -295,11 +298,28 @@ const imgPattern = "*.png;*.jpg;*.jpeg;*.webp;*.gif;*.bmp;*.svg"
 // notisPattern covers the app's own files: a single work and a library backup.
 const notisPattern = "*.notis;*.notisyedek"
 
+// pick opens the dialog and remembers the chosen file as readable.
+func (a *App) pick(ctx context.Context, o runtime.OpenDialogOptions) (string, error) {
+	path, err := runtime.OpenFileDialog(ctx, o)
+	if err == nil && path != "" {
+		a.picked.Store(path, true)
+	}
+	return path, err
+}
+
+// allowed reports whether the user picked this path in one of our dialogs.
+func (a *App) allowed(path string) error {
+	if _, ok := a.picked.Load(path); !ok {
+		return errors.New("bu dosya uygulamanın penceresinden seçilmedi")
+	}
+	return nil
+}
+
 // PickSlideFile opens a native file dialog for presentation files and returns
 // the chosen path (empty when cancelled). The "all files" entry is included so
 // nothing is ever hidden from the user by an over-strict filter.
 func (a *App) PickSlideFile() (string, error) {
-	return runtime.OpenFileDialog(a.ctx, runtime.OpenDialogOptions{
+	return a.pick(a.ctx, runtime.OpenDialogOptions{
 		Title: "Slayt Sunusu Aç",
 		Filters: []runtime.FileFilter{
 			{DisplayName: "Sunum ve belgeler", Pattern: docPattern},
@@ -313,7 +333,7 @@ func (a *App) PickSlideFile() (string, error) {
 // PickDocFile opens a native file dialog covering every importable type
 // (documents, spreadsheets, presentations, PDFs and images).
 func (a *App) PickDocFile() (string, error) {
-	return runtime.OpenFileDialog(a.ctx, runtime.OpenDialogOptions{
+	return a.pick(a.ctx, runtime.OpenDialogOptions{
 		Title: "Dosya İçe Aktar",
 		Filters: []runtime.FileFilter{
 			{DisplayName: "Belgeler ve görseller", Pattern: docPattern + ";" + imgPattern + ";" + notisPattern},
@@ -331,12 +351,18 @@ func (a *App) PickDocFile() (string, error) {
 // SlidesToPDF converts any supported document to PDF (Office COM or
 // LibreOffice) and returns it as a data URL, ready for the PDF import pipeline.
 func (a *App) SlidesToPDF(path string) (string, error) {
+	if err := a.allowed(path); err != nil {
+		return "", err
+	}
 	return convertToPDF(path)
 }
 
 // ReadFileAsDataURL returns a picked file as a data URL — used for images,
 // which the frontend places directly without conversion.
 func (a *App) ReadFileAsDataURL(path string) (string, error) {
+	if err := a.allowed(path); err != nil {
+		return "", err
+	}
 	b, err := os.ReadFile(path)
 	if err != nil {
 		return "", err
@@ -450,7 +476,10 @@ func (a *App) onSecondInstance(data options.SecondInstanceData) {
 	if a.ctx == nil {
 		return
 	}
-	runtime.WindowUnminimise(a.ctx)
+	// Koşulsuz çağrılırsa büyütülmüş pencereyi eski boyuna indiriyor.
+	if runtime.WindowIsMinimised(a.ctx) {
+		runtime.WindowUnminimise(a.ctx)
+	}
 	runtime.Show(a.ctx)
 	runtime.EventsEmit(a.ctx, "notis:second-instance", data.Args)
 }
@@ -472,5 +501,5 @@ func (a *App) RevealFile(path string) error {
 // StoragePath, kayıtların gerçekte nerede durduğunu döndürür — Ayarlar
 // ekranındaki bilgi metni artık uydurma bir yol yerine bunu gösterir.
 func (a *App) StoragePath() string {
-	return a.dir
+	return webviewDataDir()
 }
