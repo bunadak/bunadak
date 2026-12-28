@@ -85,6 +85,12 @@ func writeTemp(name, data string) (string, error) {
 		}
 		return r
 	}, name)
+	// Her baskı kendi klasöründe durur: aynı adlı belge arka arkaya
+	// yazdırılırsa ikincisi, hâlâ okunan ilk dosyanın üstüne yazmaz.
+	dir, err = os.MkdirTemp(dir, "baski-")
+	if err != nil {
+		return "", err
+	}
 	p := filepath.Join(dir, safe)
 	if err := os.WriteFile(p, raw, 0o644); err != nil {
 		return "", err
@@ -104,9 +110,24 @@ func printData(name, data string) (string, error) {
 			return "", err
 		}
 	}
-	// geçici dosya yazdırma kuyruğuna alınana kadar dursun
-	go func() { time.Sleep(90 * time.Second); _ = os.Remove(p) }()
+	// Dosya burada silinmez: yazdırma penceresi dakikalarca açık kalabilir.
+	// Bir günden eski olanları bir sonraki açılışta cleanTemp temizler.
 	return p, nil
+}
+
+// cleanTemp, önceki oturumlardan kalan yazdırma dosyalarını siler. Yalnız
+// uygulamanın kendi geçici klasöründe ve bir günden eski olanlara dokunur.
+func cleanTemp() {
+	dir := filepath.Join(os.TempDir(), "NotisPro")
+	list, err := os.ReadDir(dir)
+	if err != nil {
+		return
+	}
+	for _, e := range list {
+		if info, err := e.Info(); err == nil && time.Since(info.ModTime()) > 24*time.Hour {
+			_ = os.RemoveAll(filepath.Join(dir, e.Name()))
+		}
+	}
 }
 
 func revealPath(path string) error {

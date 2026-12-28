@@ -2,6 +2,9 @@ package main
 
 import (
 	"embed"
+	"os"
+	"path/filepath"
+	"strings"
 
 	"github.com/wailsapp/wails/v2"
 	"github.com/wailsapp/wails/v2/pkg/options"
@@ -18,6 +21,49 @@ var assets embed.FS
 
 //go:embed build/windows/icon.ico
 var icon []byte
+
+// webviewDataDir, kütüphanenin durduğu WebView2 klasörünü verir.
+//
+// Boş bırakılınca go-webview2 klasörü EXE'NİN ADINDAN türetir
+// (%APPDATA%\<exe adı>): dosya "Notis Pro (1).exe" olarak indirilirse uygulama
+// boş kütüphaneyle açılır. Yol artık bir kez seçilir ve hatırlanır. Var olan
+// klasör aynen kullanılır, hiçbir veri taşınmaz.
+func webviewDataDir() string {
+	base := os.Getenv("AppData")
+	if base == "" {
+		return ""
+	}
+	exe := ""
+	if p, err := os.Executable(); err == nil {
+		exe = filepath.Base(p)
+	}
+	return pickDataDir(base, exe)
+}
+
+func pickDataDir(base, exe string) string {
+	const fixed = "Notis Pro.exe"
+	isDir := func(name string) bool {
+		if name == "" || name != filepath.Base(name) {
+			return false
+		}
+		st, err := os.Stat(filepath.Join(base, name))
+		return err == nil && st.IsDir()
+	}
+	note := filepath.Join(base, "NotisPro", "veri-klasoru.txt")
+	if b, err := os.ReadFile(note); err == nil {
+		if name := strings.TrimSpace(string(b)); isDir(name) {
+			return filepath.Join(base, name)
+		}
+	}
+	name := fixed
+	if isDir(exe) { // bu exe daha önce çalışmış: kütüphanesi orada
+		name = exe
+	}
+	if err := os.MkdirAll(filepath.Dir(note), 0o755); err == nil {
+		_ = os.WriteFile(note, []byte(name), 0o644)
+	}
+	return filepath.Join(base, name)
+}
 
 func main() {
 	app := NewApp()
@@ -55,7 +101,7 @@ func main() {
 			WebviewIsTransparent:              false,
 			WindowIsTranslucent:               false,
 			DisableWindowIcon:                 false,
-			WebviewUserDataPath:               "",
+			WebviewUserDataPath:               webviewDataDir(),
 			WebviewBrowserPath:                "",
 			DisableFramelessWindowDecorations: false,
 		},

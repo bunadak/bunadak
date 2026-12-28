@@ -16,6 +16,7 @@ import (
 	"errors"
 	"image"
 	"image/png"
+	"runtime"
 	"syscall"
 	"unsafe"
 )
@@ -54,6 +55,9 @@ func captureScreenRegion(x, y, w, h int) (string, error) {
 	if w <= 0 || h <= 0 || w > 8192 || h > 8192 {
 		return "", errors.New("geçersiz yakalama bölgesi")
 	}
+	// GDI nesneleri iş parçacığına bağlıdır: DC alındığı parçacıkta bırakılmalı.
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
 	screen, _, _ := capGetDC.Call(0)
 	if screen == 0 {
 		return "", errors.New("ekran DC alınamadı")

@@ -435,6 +435,177 @@ Disk dolu, çalışma kaydedilemedi. Yer açıp yeniden dene.|Disk full, work no
 Mürekkep Yoğunluğu|Ink density|Tintendichte|Densité de l'encre|Densidad de tinta
 Sorumlu|Owner|Zuständig|Responsable|Responsable
 İpuçları ve sorular|Cues and questions|Stichworte und Fragen|Indices et questions|Pistas y preguntas
+Sunum Modu — tam ekran sunum|Presentation mode, full screen|Präsentationsmodus, Vollbild|Mode présentation, plein écran|Modo presentación, pantalla completa
+Sunum modu (tam ekran sunum)|Presentation mode (full screen)|Präsentationsmodus (Vollbild)|Mode présentation (plein écran)|Modo presentación (pantalla completa)
+Dışa aktar — PNG · PDF · .notis|Export: PNG · PDF · .notis|Exportieren: PNG · PDF · .notis|Exporter : PNG · PDF · .notis|Exportar: PNG · PDF · .notis
+Panel gizle döngüsü|Cycle hidden panels|Bedienfelder durchschalten|Masquer les panneaux tour à tour|Alternar paneles ocultos
+Karanlık mod — tüm uygulama|Dark mode, whole app|Dunkelmodus, gesamte App|Mode sombre, toute l'application|Modo oscuro, toda la aplicación
+Çözüm modu — soruyu taşı|Solve mode, move the question|Lösungsmodus, Aufgabe übernehmen|Mode résolution, déplacer la question|Modo solución, mover la pregunta
+Sayfa işlemini geri al (sil / döndür)|Undo page action (delete / rotate)|Seitenaktion rückgängig (löschen / drehen)|Annuler l'action de page (supprimer / pivoter)|Deshacer acción de página (eliminar / girar)
+Sonraki yer imi|Next bookmark|Nächstes Lesezeichen|Signet suivant|Marcador siguiente
+Önceki yer imi|Previous bookmark|Vorheriges Lesezeichen|Signet précédent|Marcador anterior
+Sayfaya git…|Go to page…|Gehe zu Seite…|Aller à la page…|Ir a la página…
+En öne getir|Bring to front|Ganz nach vorn|Mettre au premier plan|Traer al frente
+En arkaya gönder|Send to back|Ganz nach hinten|Mettre à l'arrière-plan|Enviar al fondo
+Bir öne al|Bring forward|Eine Ebene nach vorn|Avancer d'un plan|Traer adelante
+Bir arkaya al|Send backward|Eine Ebene nach hinten|Reculer d'un plan|Enviar atrás
+Kurtarma — takılı durumları sıfırla|Recovery: reset stuck states|Wiederherstellung: Hänger zurücksetzen|Récupération : débloquer l'application|Recuperación: restablecer bloqueos
+Paneli aç/kapat — Sayfalar · Katmanlar|Toggle panel: Pages · Layers|Bedienfeld ein/aus: Seiten · Ebenen|Afficher le panneau : Pages · Calques|Mostrar panel: Páginas · Capas
+Önceki kaleme dön|Back to previous pen|Zurück zum vorherigen Stift|Revenir au stylo précédent|Volver al lápiz anterior
+Klavye kısayolları|Keyboard shortcuts|Tastenkürzel|Raccourcis clavier|Atajos de teclado
+Şekiller & Semboller|Shapes & symbols|Formen & Symbole|Formes et symboles|Formas y símbolos
+Akıllı silgi|Smart eraser|Intelligenter Radierer|Gomme intelligente|Borrador inteligente
+Dijital pergel|Digital compass|Digitaler Zirkel|Compas numérique|Compás digital
+Tema: Notis|Theme: Notis|Design: Notis|Thème : Notis|Tema: Notis
+Tema: Aydınlık|Theme: Light|Design: Hell|Thème : Clair|Tema: Claro
+Tema: Kızıl Gece|Theme: Crimson Night|Design: Karminnacht|Thème : Nuit écarlate|Tema: Noche carmesí
+Tema: Gece Mavisi|Theme: Midnight Blue|Design: Nachtblau|Thème : Bleu nuit|Tema: Azul noche
+Tema: Buz Mavisi|Theme: Ice Blue|Design: Eisblau|Thème : Bleu glacier|Tema: Azul hielo
+Tema: Bordo|Theme: Burgundy|Design: Bordeaux|Thème : Bordeaux|Tema: Burdeos
+Tema: Saf Beyaz|Theme: Pure White|Design: Reinweiß|Thème : Blanc pur|Tema: Blanco puro
+Kayıtlı kaleme geç|Switch to a saved pen|Zu gespeichertem Stift wechseln|Passer à un stylo enregistré|Cambiar a un lápiz guardado
+Sonuç bulunamadı|No results|Keine Ergebnisse|Aucun résultat|Sin resultados
+Titreme Azaltma|Stabiliser|Glättung|Stabilisation|Estabilizador
+Kontrast|Contrast|Kontrast|Contraste|Contraste
+Kement|Lasso|Lasso|Lasso|Lazo
+Azalt|Decrease|Verringern|Diminuer|Reducir
+Artır|Increase|Erhöhen|Augmenter|Aumentar
+FABRİKA|FACTORY|WERK|USINE|FÁBRICA
+ŞİMDİ|NOW|JETZT|ACTUEL|AHORA
+kısayol|shortcuts|Kürzel|raccourcis|atajos
+Kare|Square|Quadrat|Carré|Cuadrado
+Dikdörtgen|Rectangle|Rechteck|Rectangle|Rectángulo
+Üçgen|Triangle|Dreieck|Triangle|Triángulo
+Dik Üçgen|Right triangle|Rechtwinkliges Dreieck|Triangle rectangle|Triángulo rectángulo
+Beşgen|Pentagon|Fünfeck|Pentagone|Pentágono
+Yedigen|Heptagon|Siebeneck|Heptagone|Heptágono
+Sekizgen|Octagon|Achteck|Octogone|Octágono
+Ongen|Decagon|Zehneck|Décagone|Decágono
+Eşkenar Dörtgen|Rhombus|Raute|Losange|Rombo
+Yamuk|Trapezoid|Trapez|Trapèze|Trapecio
+Paralelkenar|Parallelogram|Parallelogramm|Parallélogramme|Paralelogramo
+Daire|Circle|Kreis|Cercle|Círculo
+Elips|Ellipse|Ellipse|Ellipse|Elipse
+Yarım Daire|Semicircle|Halbkreis|Demi-cercle|Semicírculo
+Daire Dilimi|Sector|Kreissektor|Secteur|Sector circular
+Çember + r|Circle + r|Kreis + r|Cercle + r|Circunferencia + r
+Yay|Arc|Bogen|Arc|Arco
+Kiriş|Chord|Sehne|Corde|Cuerda
+Teğet|Tangent|Tangente|Tangente|Tangente
+Merkez Açı|Central angle|Mittelpunktswinkel|Angle au centre|Ángulo central
+Venn|Venn|Venn|Venn|Venn
+Açı|Angle|Winkel|Angle|Ángulo
+Dik Açı|Right angle|Rechter Winkel|Angle droit|Ángulo recto
+Doğru Parçası|Line segment|Strecke|Segment|Segmento
+Işın|Ray|Strahl|Demi-droite|Semirrecta
+Ok|Arrow|Pfeil|Flèche|Flecha
+Çift Ok|Double arrow|Doppelpfeil|Double flèche|Flecha doble
+Kesişen Doğrular|Intersecting lines|Schnittgeraden|Droites sécantes|Rectas secantes
+Sayı Doğrusu|Number line|Zahlenstrahl|Droite numérique|Recta numérica
+Yıldız|Star|Stern|Étoile|Estrella
+Altı Köşeli Yıldız|Six-pointed star|Sechszackiger Stern|Étoile à six branches|Estrella de seis puntas
+Kalp|Heart|Herz|Cœur|Corazón
+Küp|Cube|Würfel|Cube|Cubo
+Dikdörtgen Prizma|Rectangular prism|Quader|Pavé droit|Prisma rectangular
+Silindir|Cylinder|Zylinder|Cylindre|Cilindro
+Koni|Cone|Kegel|Cône|Cono
+Piramit|Pyramid|Pyramide|Pyramide|Pirámide
+Küre|Sphere|Kugel|Sphère|Esfera
+Parabol|Parabola|Parabel|Parabole|Parábola
+Hiperbol|Hyperbola|Hyperbel|Hyperbole|Hipérbola
+Sinüs|Sine|Sinus|Sinus|Seno
+Kosinüs|Cosine|Kosinus|Cosinus|Coseno
+Mutlak Değer|Absolute value|Betrag|Valeur absolue|Valor absoluto
+Üstel Eğri|Exponential curve|Exponentialkurve|Courbe exponentielle|Curva exponencial
+Logaritma|Logarithm|Logarithmus|Logarithme|Logaritmo
+Tablo|Table|Tabelle|Tableau|Tabla
+Pasta Grafiği|Pie chart|Kreisdiagramm|Diagramme circulaire|Gráfico circular
+Sütun Grafiği|Column chart|Säulendiagramm|Histogramme|Gráfico de columnas
+Çizgi Grafiği|Line chart|Liniendiagramm|Graphique en courbes|Gráfico de líneas
+⚠ Ayarlar diske yazılamıyor — tekrar deneniyor|⚠ Settings can't be written to disk, retrying|⚠ Einstellungen nicht speicherbar, neuer Versuch|⚠ Réglages non enregistrés, nouvel essai|⚠ No se pueden guardar los ajustes, reintentando
+⚠ Disk yazımı BAŞARISIZ — Ayarlar → Depolama'ya bak|⚠ Writing to disk failed. See Settings, Saving and backup|⚠ Schreiben fehlgeschlagen. Siehe Einstellungen, Speichern|⚠ Échec d'écriture. Voir Réglages, Enregistrement|⚠ Error al escribir en disco. Consulta Ajustes, Guardado
+Depolama doluydu — geçmiş veriler temizlendi, ayarların kaydedildi|Storage was full. Old data was cleared and your settings were saved|Speicher war voll. Alte Daten gelöscht, Einstellungen gespeichert|Stockage plein : anciennes données effacées, réglages enregistrés|Almacenamiento lleno: se borraron datos antiguos y se guardaron los ajustes
+⚠ Ayarlar kaydedilemiyor: tarayıcı deposu dolu. Ayarlar › Depolama'dan yer aç.|⚠ Settings can't be saved: storage is full. Free some space in Settings.|⚠ Einstellungen nicht speicherbar: Speicher voll. Bitte Platz schaffen.|⚠ Réglages non enregistrés : stockage plein. Libérez de l'espace.|⚠ No se guardan los ajustes: almacenamiento lleno. Libera espacio.
+Bu katman kilitli 🔒 — çizmek için katman panelinden kilidi aç.|This layer is locked 🔒 Unlock it in the layers panel to draw.|Diese Ebene ist gesperrt 🔒 Zum Zeichnen im Ebenenbereich entsperren.|Ce calque est verrouillé 🔒 Déverrouillez-le dans le panneau des calques.|Esta capa está bloqueada 🔒 Desbloquéala en el panel de capas.
+Bu katman gizli — çizmek için katman panelinden göz simgesine bas.|This layer is hidden. Click the eye icon in the layers panel to draw.|Diese Ebene ist ausgeblendet. Zum Zeichnen das Auge im Ebenenbereich anklicken.|Ce calque est masqué. Cliquez sur l'œil dans le panneau des calques.|Esta capa está oculta. Pulsa el ojo en el panel de capas.
+Hiç yer imi yok — Ctrl+B ile ekle|No bookmarks yet. Add one with Ctrl+B|Keine Lesezeichen. Mit Strg+B hinzufügen|Aucun signet. Ajoutez-en avec Ctrl+B|No hay marcadores. Añade uno con Ctrl+B
+Bu belgede yer imi yok — Ctrl+B ile ekle|No bookmarks in this document. Add one with Ctrl+B|Keine Lesezeichen im Dokument. Mit Strg+B hinzufügen|Aucun signet dans ce document. Ctrl+B pour en ajouter|No hay marcadores en este documento. Añade con Ctrl+B
+Önce bir nesne seç|Select an object first|Zuerst ein Objekt auswählen|Sélectionnez d'abord un objet|Selecciona primero un objeto
+Seçimde çözülecek grup yok|No group in the selection|Keine Gruppe in der Auswahl|Aucun groupe dans la sélection|No hay grupo en la selección
+Nesneler gruplandı|Objects grouped|Objekte gruppiert|Objets groupés|Objetos agrupados
+Hizalama sayfa modunda çalışır|Alignment works in page mode|Ausrichten geht nur im Seitenmodus|L'alignement fonctionne en mode page|La alineación funciona en modo página
+Önce panelden bir çıkartma seç|Choose a sticker from the panel first|Zuerst einen Sticker wählen|Choisissez d'abord un autocollant|Elige primero una pegatina
+Tahta zaten temiz ✨|The board is already clean ✨|Die Tafel ist schon leer ✨|Le tableau est déjà vide ✨|La pizarra ya está limpia ✨
+Tahta temizlendi — Ctrl+Z ile geri alabilirsin|Board cleared. Undo with Ctrl+Z|Tafel geleert. Rückgängig mit Strg+Z|Tableau effacé. Annulez avec Ctrl+Z|Pizarra limpia. Deshaz con Ctrl+Z
+Önce sunum modundan çık|Leave presentation mode first|Zuerst Präsentation beenden|Quittez d'abord la présentation|Sal primero de la presentación
+Soruyu sürükleyerek çerçeve içine al — çözüm alanına taşınacak|Drag a frame around the question. It moves to the solve area|Rahmen um die Aufgabe ziehen. Sie kommt in den Lösungsbereich|Encadrez la question en glissant. Elle passe dans la zone de résolution|Arrastra un marco sobre la pregunta. Pasará a la zona de solución
+Çerçeve çok küçük — soruyu kapsayacak şekilde sürükle|The frame is too small. Drag it around the whole question|Rahmen zu klein. Bitte die ganze Aufgabe einrahmen|Cadre trop petit. Entourez toute la question|Marco demasiado pequeño. Abarca toda la pregunta
+Çözüm kaydedilemedi. Diskte yer kalmamış olabilir.|Solution not saved. The disk may be full.|Lösung nicht gespeichert. Eventuell ist der Datenträger voll.|Solution non enregistrée. Le disque est peut-être plein.|Solución no guardada. Puede que el disco esté lleno.
+Çözüm kütüphaneye kaydedildi ✓|Solution saved to the library ✓|Lösung in der Bibliothek gespeichert ✓|Solution enregistrée dans la bibliothèque ✓|Solución guardada en la biblioteca ✓
+En fazla 6 profil (sağ tık: sil)|Up to 6 profiles (right-click to delete)|Höchstens 6 Profile (Rechtsklick: löschen)|6 profils maximum (clic droit : supprimer)|Máximo 6 perfiles (clic derecho: eliminar)
+Son sayfa silinemez|The last page can't be deleted|Die letzte Seite kann nicht gelöscht werden|La dernière page ne peut pas être supprimée|No se puede eliminar la última página
+Son sayfa silinemez — belgede en az bir sayfa kalmalı.|The last page can't be deleted. A document needs at least one page.|Die letzte Seite bleibt. Ein Dokument braucht mindestens eine Seite.|Impossible de supprimer la dernière page : il en faut au moins une.|No se puede eliminar la última página: debe quedar al menos una.
+Sayfa 90° döndürüldü|Page rotated 90°|Seite um 90° gedreht|Page pivotée de 90°|Página girada 90°
+Geri alındı ✔|Undone ✔|Rückgängig ✔|Annulé ✔|Deshecho ✔
+Son katman silinemez|The last layer can't be deleted|Die letzte Ebene kann nicht gelöscht werden|Le dernier calque ne peut pas être supprimé|No se puede eliminar la última capa
+Katman eklendi|Layer added|Ebene hinzugefügt|Calque ajouté|Capa añadida
+Görsel özel arka plan olarak ayarlandı|Image set as the page background|Bild als Hintergrund gesetzt|Image définie comme arrière-plan|Imagen establecida como fondo
+Görsel eklendi — sürükleyip boyutlandırabilirsin|Image added. Drag to move or resize it|Bild eingefügt. Ziehen zum Verschieben oder Skalieren|Image ajoutée. Glissez pour déplacer ou redimensionner|Imagen añadida. Arrastra para mover o cambiar tamaño
+Görsel açılamadı — dosya bozuk ya da desteklenmiyor.|The image can't be opened. It is damaged or not supported.|Bild nicht lesbar: beschädigt oder nicht unterstützt.|Image illisible : fichier endommagé ou non pris en charge.|No se puede abrir la imagen: está dañada o no es compatible.
+PDF açılmadı|PDF not opened|PDF nicht geöffnet|PDF non ouvert|PDF no abierto
+PDF açılamadı — dosya bozuk ya da PDF değil.|The PDF can't be opened. It is damaged or not a PDF.|PDF nicht lesbar: beschädigt oder kein PDF.|PDF illisible : fichier endommagé ou pas un PDF.|No se puede abrir el PDF: está dañado o no es un PDF.
+İçe aktarma iptal edildi|Import cancelled|Import abgebrochen|Importation annulée|Importación cancelada
+Dışa aktarılacak içerik yok|Nothing to export|Nichts zu exportieren|Rien à exporter|No hay nada que exportar
+Soru + çözüm tek görselde indirildi|Question and solution saved as one image|Aufgabe und Lösung als ein Bild gespeichert|Question et solution enregistrées en une image|Pregunta y solución guardadas en una imagen
+Tahtadaki tüm içerik PNG olarak indirildi ✓|The whole board was saved as PNG ✓|Gesamte Tafel als PNG gespeichert ✓|Tableau entier enregistré en PNG ✓|Toda la pizarra se guardó como PNG ✓
+Yazdırma yalnız masaüstü sürümünde kullanılabilir.|Printing is only available in the desktop version.|Drucken geht nur in der Desktop-Version.|L'impression n'est disponible que dans la version de bureau.|La impresión solo está disponible en la versión de escritorio.
+Yazdırma hazırlanıyor…|Preparing to print…|Druck wird vorbereitet…|Préparation de l'impression…|Preparando la impresión…
+Yazdırma penceresine gönderildi 🖨|Sent to the print window 🖨|An das Druckfenster gesendet 🖨|Envoyé à la fenêtre d'impression 🖨|Enviado a la ventana de impresión 🖨
+PDF hazırlanıyor…|Preparing PDF…|PDF wird erstellt…|Préparation du PDF…|Preparando PDF…
+PDF hazırlanıyor|Preparing PDF|PDF wird erstellt|Préparation du PDF|Preparando PDF
+PDF hazır — gerçek kâğıt ölçüsünde ✓|PDF ready, at real paper size ✓|PDF fertig, in echter Papiergröße ✓|PDF prêt, au format papier réel ✓|PDF listo, a tamaño de papel real ✓
+Bir PDF zaten hazırlanıyor — bitmesini bekle.|A PDF is already being prepared. Wait for it to finish.|Es wird bereits ein PDF erstellt. Bitte warten.|Un PDF est déjà en préparation. Patientez.|Ya se está preparando un PDF. Espera a que termine.
+Ekran bildirimleri açık 🔔|On-screen notifications on 🔔|Bildschirmhinweise an 🔔|Notifications à l'écran activées 🔔|Notificaciones en pantalla activadas 🔔
+Kısayol güncellendi|Shortcut updated|Tastenkürzel aktualisiert|Raccourci mis à jour|Atajo actualizado
+Kısayollar sıfırlandı|Shortcuts reset|Tastenkürzel zurückgesetzt|Raccourcis réinitialisés|Atajos restablecidos
+Bu tuş artık şu eylemde değil:|This key is no longer used for:|Diese Taste gilt nicht mehr für:|Cette touche n'est plus utilisée pour :|Esta tecla ya no se usa para:
+Geri alınacak sayfa işlemi yok|No page action to undo|Keine Seitenaktion zum Rückgängigmachen|Aucune action de page à annuler|No hay acción de página que deshacer
+Her şey yolunda — sıfırlanacak takılı durum yok ✔|All fine. Nothing needs resetting ✔|Alles in Ordnung. Nichts zurückzusetzen ✔|Tout va bien. Rien à réinitialiser ✔|Todo bien. Nada que restablecer ✔
+Pen DNA öğreniyor — biraz daha çiz, imzanı tanıyacak 🧬|Pen DNA is learning. Draw a little more 🧬|Pen DNA lernt noch. Bitte etwas mehr zeichnen 🧬|Pen DNA apprend. Dessinez encore un peu 🧬|Pen DNA está aprendiendo. Dibuja un poco más 🧬
+Pen DNA: imza kalemin hazır 🧬|Pen DNA: your signature pen is ready 🧬|Pen DNA: Ihr Signaturstift ist bereit 🧬|Pen DNA : votre stylo signature est prêt 🧬|Pen DNA: tu lápiz personal está listo 🧬
+En fazla 4 özel kalem oluşturabilirsin. Yer açmak için bir kartın üzerine gelip ✕ ile sil.|You can create up to 4 custom pens. Hover a card and press ✕ to make room.|Höchstens 4 eigene Stifte. Zum Löschen auf eine Karte zeigen und ✕ drücken.|4 stylos personnels maximum. Survolez une carte et cliquez sur ✕ pour libérer une place.|Hasta 4 lápices propios. Pasa sobre una tarjeta y pulsa ✕ para hacer sitio.
+Kaydedildi ✔|Saved ✔|Gespeichert ✔|Enregistré ✔|Guardado ✔
+Kayıt açılamadı — depolama yanıt vermedi. Yeniden dene.|The work didn't open: storage did not respond. Try again.|Nicht geöffnet: Speicher antwortet nicht. Bitte erneut versuchen.|Ouverture impossible : le stockage ne répond pas. Réessayez.|No se abrió: el almacenamiento no responde. Inténtalo de nuevo.
+Kayıt açılamadı — dosya bozuk ya da boş görünüyor.|The work didn't open: the file looks damaged or empty.|Nicht geöffnet: Datei scheint beschädigt oder leer.|Ouverture impossible : le fichier semble endommagé ou vide.|No se abrió: el archivo parece dañado o vacío.
+Kayıt boş — içinde sayfa yok.|The work is empty. It has no pages.|Die Arbeit ist leer. Sie hat keine Seiten.|Ce travail est vide : aucune page.|El trabajo está vacío: no tiene páginas.
+Geri alma süresi doldu|Too late to undo|Rückgängig nicht mehr möglich|Délai d'annulation dépassé|Ya no se puede deshacer
+Kayıt geri getirildi ✔|Work restored ✔|Arbeit wiederhergestellt ✔|Travail restauré ✔|Trabajo restaurado ✔
+Kütüphane temizlendi|Library cleared|Bibliothek geleert|Bibliothèque vidée|Biblioteca vaciada
+Her şey kaydedildi ✓ — pencereyi güvenle kapatabilirsin|Everything is saved ✓ You can close the window|Alles gespeichert ✓ Das Fenster kann geschlossen werden|Tout est enregistré ✓ Vous pouvez fermer la fenêtre|Todo guardado ✓ Puedes cerrar la ventana
+Notis hazır — Ctrl+K: komut paleti · sağ tık basılı tut: hızlı araçlar|Notis is ready. Ctrl+K: commands · hold right-click: quick tools|Notis ist bereit. Strg+K: Befehle · Rechtsklick halten: Schnellwerkzeuge|Notis est prêt. Ctrl+K : commandes · clic droit maintenu : outils rapides|Notis listo. Ctrl+K: comandos · mantén clic derecho: herramientas rápidas
+Bu sayfa çizilemedi|This page couldn't be drawn|Diese Seite konnte nicht dargestellt werden|Cette page n'a pas pu être affichée|No se pudo mostrar esta página
+sayfa yükleniyor…|loading page…|Seite wird geladen…|chargement de la page…|cargando página…
+Kalem profili kalıcı olarak silinecek.|The pen profile will be deleted permanently.|Das Stiftprofil wird endgültig gelöscht.|Le profil de stylo sera supprimé définitivement.|El perfil de lápiz se eliminará para siempre.
+Devam et|Continue|Weiter|Continuer|Continuar
+Değişiklikler kaydedilsin mi?|Save your changes?|Änderungen speichern?|Enregistrer les modifications ?|¿Guardar los cambios?
+Otomatik kayıt kapalı. Kaydetmezsen bu çalışmadaki son değişiklikler kaybolur.|Autosave is off. If you don't save, your latest changes will be lost.|Automatisches Speichern ist aus. Ohne Speichern gehen die letzten Änderungen verloren.|L'enregistrement automatique est désactivé. Sans enregistrer, vos derniers changements seront perdus.|El guardado automático está desactivado. Si no guardas, perderás los últimos cambios.
+Kaydetme|Don't save|Nicht speichern|Ne pas enregistrer|No guardar
+Çalışma kaydedilemedi|The work was not saved|Arbeit nicht gespeichert|Travail non enregistré|El trabajo no se guardó
+Diskte yer kalmamış olabilir. Devam edersen son değişiklikler kaybolur.|The disk may be full. If you continue, your latest changes will be lost.|Eventuell ist der Datenträger voll. Beim Fortfahren gehen die letzten Änderungen verloren.|Le disque est peut-être plein. Si vous continuez, vos derniers changements seront perdus.|Puede que el disco esté lleno. Si continúas, perderás los últimos cambios.
+Yine de devam et|Continue anyway|Trotzdem fortfahren|Continuer quand même|Continuar de todos modos
+Tüm kütüphaneyi temelli sil|Delete the whole library permanently|Gesamte Bibliothek endgültig löschen|Supprimer définitivement la bibliothèque|Eliminar toda la biblioteca para siempre
+Temelli sil|Delete permanently|Endgültig löschen|Supprimer définitivement|Eliminar para siempre
+Tema kodu kopyalandı 🔗|Theme code copied 🔗|Designcode kopiert 🔗|Code du thème copié 🔗|Código del tema copiado 🔗
+Hazır temaya dönüldü|Back to the built-in theme|Zurück zum Standarddesign|Retour au thème intégré|De vuelta al tema integrado
+İkincil yazıların yumuşaklığı|Softness of secondary text|Weichheit der Nebentexte|Douceur du texte secondaire|Suavidad del texto secundario
+Araç çubuklarındaki düğme ve yazıların boyutu. Çizimin ölçüsü değişmez.|Size of buttons and text in the toolbars. Your drawing doesn't change.|Größe von Tasten und Text in den Leisten. Die Zeichnung bleibt gleich.|Taille des boutons et du texte des barres. Le dessin ne change pas.|Tamaño de botones y texto en las barras. El dibujo no cambia.
+19.00 ile 07.00 arasında koyu tema. Gündüz kendi teman geri gelir.|Dark theme between 19:00 and 07:00. Your own theme returns by day.|Dunkles Design von 19 bis 7 Uhr. Tagsüber kehrt Ihr Design zurück.|Thème sombre de 19 h à 7 h. Votre thème revient le jour.|Tema oscuro de 19:00 a 07:00. De día vuelve tu tema.
+Bütün çalışmaların kalıcı olarak silinecek ve geri alınamayacak.|All your works will be deleted permanently. This cannot be undone.|Alle Arbeiten werden endgültig gelöscht. Das lässt sich nicht rückgängig machen.|Tous vos travaux seront supprimés définitivement, sans retour possible.|Todos tus trabajos se eliminarán para siempre. No se puede deshacer.
+Onaylamak için aşağıya SİL yaz.|Type SİL below to confirm.|Zur Bestätigung unten SİL eingeben.|Tapez SİL ci-dessous pour confirmer.|Escribe SİL abajo para confirmar.
+Vazgeçersen Ctrl+Z ile geri alabilirsin.|If you change your mind, undo with Ctrl+Z.|Rückgängig machen geht mit Strg+Z.|Vous pourrez annuler avec Ctrl+Z.|Si cambias de idea, deshaz con Ctrl+Z.
+açılmadı: bu sırada başka bir çalışma açıldı.|was not opened because another work was opened meanwhile.|wurde nicht geöffnet, weil inzwischen eine andere Arbeit geöffnet wurde.|n'a pas été ouvert : un autre travail a été ouvert entre-temps.|no se abrió porque se abrió otro trabajo mientras tanto.
+hazırlanamadı. PDF hazırlanırken başka bir çalışma açma.|could not be prepared. Don't open another work while the PDF is being made.|konnte nicht erstellt werden. Währenddessen keine andere Arbeit öffnen.|n'a pas pu être préparée. N'ouvrez pas d'autre travail pendant la création du PDF.|no se pudo preparar. No abras otro trabajo mientras se crea el PDF.
+katman|layers|Ebenen|calques|capas
 `;
   function boot() {
     const api = window.proI18n; if (!api) return;
@@ -444,9 +615,34 @@ Sorumlu|Owner|Zuständig|Responsable|Responsable
     try { api.apply && api.apply() } catch (_) { }
   }
   const KURAL = [
+    [/^Dosya okunamadı: (.+)$/, ["File not readable: $1", "Datei nicht lesbar: $1", "Fichier illisible : $1", "No se puede leer el archivo: $1"]],
+    [/^\.notis dosyası açılamadı: (.+)$/, [".notis file didn't open: $1", ".notis-Datei nicht geöffnet: $1", "Fichier .notis non ouvert : $1", "No se abrió el archivo .notis: $1"]],
+    [/^Bu dosya türü sürükleyerek açılamıyor: (.+)$/, ["This file type can't be opened by dragging: $1", "Dieser Dateityp lässt sich nicht hineinziehen: $1", "Ce type de fichier ne s'ouvre pas par glisser : $1", "Este tipo de archivo no se abre arrastrando: $1"]],
+    [/^PDF eklenemedi — (.+)$/, ["PDF not added: $1", "PDF nicht hinzugefügt: $1", "PDF non ajouté : $1", "PDF no añadido: $1"]],
+    [/^SVG oluşturulamadı: (.+)$/, ["SVG not created: $1", "SVG nicht erstellt: $1", "SVG non créé : $1", "SVG no creado: $1"]],
+    [/^Yazdırılamadı: (.+)$/, ["Printing failed: $1", "Druck fehlgeschlagen: $1", "Échec de l'impression : $1", "Error al imprimir: $1"]],
+    [/^PDF dışa aktarılamadı: (.+)$/, ["PDF not exported: $1", "PDF nicht exportiert: $1", "PDF non exporté : $1", "PDF no exportado: $1"]],
+    [/^Dosya kaydedilemedi: (.+)$/, ["File not saved: $1", "Datei nicht gespeichert: $1", "Fichier non enregistré : $1", "Archivo no guardado: $1"]],
+    [/^Dosya indirilemedi: (.+)$/, ["File not saved: $1", "Datei nicht gespeichert: $1", "Fichier non enregistré : $1", "Archivo no guardado: $1"]],
+    [/^Yeniden adlandırılamadı: (.+)$/, ["Not renamed: $1", "Nicht umbenannt: $1", "Non renommé : $1", "No se renombró: $1"]],
+    [/^Silinemedi: (.+)$/, ["Not deleted: $1", "Nicht gelöscht: $1", "Non supprimé : $1", "No eliminado: $1"]],
+    [/^Geri alınamadı: (.+)$/, ["Not restored: $1", "Nicht wiederhergestellt: $1", "Non restauré : $1", "No restaurado: $1"]],
+    [/^Çoğaltılamadı: (.+)$/, ["Not duplicated: $1", "Nicht dupliziert: $1", "Non dupliqué : $1", "No duplicado: $1"]],
+    [/^Yedek alınamadı: (.+)$/, ["Backup failed: $1", "Sicherung fehlgeschlagen: $1", "Échec de la sauvegarde : $1", "Error en la copia: $1"]],
+    [/^Yedek yüklenemedi: (.+)$/, ["Backup not restored: $1", "Sicherung nicht geladen: $1", "Sauvegarde non chargée : $1", "Copia no restaurada: $1"]],
+    [/^Kopyalanamadı: (.+)$/, ["Not copied: $1", "Nicht kopiert: $1", "Non copié : $1", "No copiado: $1"]],
+    [/^PNG oluşturulamadı: (.+)$/, ["PNG not created: $1", "PNG nicht erstellt: $1", "PNG non créé : $1", "PNG no creado: $1"]],
+    [/^PDF oluşturulamadı: (.+)$/, ["PDF not created: $1", "PDF nicht erstellt: $1", "PDF non créé : $1", "PDF no creado: $1"]],
+    [/^Slayt açılamadı: (.+)$/, ["Slides not opened: $1", "Folien nicht geöffnet: $1", "Diapositives non ouvertes : $1", "Diapositivas no abiertas: $1"]],
+    [/^Dosya açılamadı: (.+)$/, ["File not opened: $1", "Datei nicht geöffnet: $1", "Fichier non ouvert : $1", "Archivo no abierto: $1"]],
+    [/^Kalem: (.+)$/, ["Pen: $1", "Stift: $1", "Stylo : $1", "Lápiz: $1"]],
+    [/^Yer imi: sayfa (.+)$/, ["Bookmark: page $1", "Lesezeichen: Seite $1", "Signet : page $1", "Marcador: página $1"]],
+    [/^Kurtarma: (.+)$/, ["Recovery: $1", "Wiederherstellung: $1", "Récupération : $1", "Recuperación: $1"]],
+    [/^Geçersiz sayfa numarası \(1 – (\d+)\)$/, ["Invalid page number (1 to $1)", "Ungültige Seitenzahl (1 bis $1)", "Numéro de page non valide (1 à $1)", "Número de página no válido (1 a $1)"]],
     [/^Renk alındı: (.+)$/, ['Colour picked: $1', 'Farbe aufgenommen: $1', 'Couleur prélevée : $1', 'Color tomado: $1']],
     [/^(\d+) sayfa$/, ['$1 pages', '$1 Seiten', '$1 pages', '$1 páginas']],
     [/^(\d+) kayıt$/, ['$1 saved', '$1 gespeichert', '$1 enregistrés', '$1 guardados']],
+    [/^Sayfa (\d+)$/, ['Page $1', 'Seite $1', 'Page $1', 'Página $1']],
     [/^Katman (\d+)$/, ['Layer $1', 'Ebene $1', 'Calque $1', 'Capa $1']],
     [/^(\d+) dk önce$/, ['$1 min ago', 'vor $1 Min.', 'il y a $1 min', 'hace $1 min']],
     [/^(\d+) sa önce$/, ['$1 h ago', 'vor $1 Std.', 'il y a $1 h', 'hace $1 h']],

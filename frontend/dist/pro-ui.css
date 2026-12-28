@@ -193,7 +193,7 @@ dialog::backdrop { background: rgba(6,9,20,.46) !important; backdrop-filter: non
 #side input[type=range] { accent-color: var(--acc) }
 
 /* -------------------------------------------- gösterge ve belgede ara */
-#hud { position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%); z-index: 60; padding: 8px 15px; border-radius: 11px; background: rgba(16,20,38,.86); color: #fff; font: 600 13.5px Manrope, sans-serif; font-variant-numeric: tabular-nums; white-space: pre; opacity: 0; transition: opacity .2s; pointer-events: none } #hud.on { opacity: 1 }
+#hud { position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%); z-index: 60; padding: 8px 15px; border-radius: 11px; background: rgba(16,20,38,.86); color: #fff; font: 600 13.5px Manrope, sans-serif; font-variant-numeric: tabular-nums; white-space: pre; opacity: 0; transition: opacity .2s; pointer-events: none } #hud.on { opacity: 1 } body.present #hud { bottom: auto; top: 26px }
 #araKut { position: fixed; top: 82px; right: 18px; z-index: 70; display: none; align-items: center; gap: 4px; height: 46px; padding: 0 7px 0 14px; background: var(--p1); border: 1px solid var(--cizgi); border-radius: 13px; box-shadow: var(--golge) } #araKut.on { display: flex }
 #araKut svg { width: 16px; height: 16px; color: var(--yumusak) } #araKut input { all: unset; width: 210px; padding: 0 8px; font: 500 14px Manrope, sans-serif; color: var(--tx); user-select: text } #araKut .ar-n { min-width: 52px; text-align: right; padding-right: 6px; font: 500 12.5px Manrope, sans-serif; color: var(--yumusak); font-variant-numeric: tabular-nums } #araKut button { width: 32px; height: 32px; border-radius: 8px; font-size: 17px; color: var(--yumusak) } #araKut button:last-child { font-size: 13px } #araKut button:hover { background: var(--yuz2); color: var(--tx) }
 #araKat { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 3 } #araKat i { position: absolute; background: rgba(255,196,0,.34); border-radius: 2px; mix-blend-mode: multiply } #araKat i.on { background: rgba(255,132,0,.5); box-shadow: 0 0 0 2px rgba(255,120,0,.9); mix-blend-mode: normal }
@@ -208,7 +208,7 @@ dialog::backdrop { background: rgba(6,9,20,.46) !important; backdrop-filter: non
 #sp-pens .pk-card .pk-cols, #sp-pens #pkCols { gap: 5px !important }
 
 /* dar pencere: önce adlar, sonra saydamlık kaydırıcısı kısalır; hiçbir düğme kırpılmaz */
-@media (max-width: 1260px) { #topbar #toolName, #topbar #logo b { display: none } #topbar .ctrl input[type=range] { width: 62px !important } }
+@media (max-width: 1420px) { #topbar #toolName, #topbar #logo b { display: none } #topbar .ctrl input[type=range] { width: 62px !important } }
 /* sığmayan araç seçenekleri gizlenmez: şerit yana kayar, kenarı solarak devamı olduğunu belli eder */
 #tbTools > * { flex: none } #tbTools.sagda { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 34px), transparent) } #tbTools.solda { -webkit-mask-image: linear-gradient(90deg, transparent, #000 34px) } #tbTools.solda.sagda { -webkit-mask-image: linear-gradient(90deg, transparent, #000 34px calc(100% - 34px), transparent) }
 @media (max-width: 1040px) { #topbar #sizeCtrl input[type=range], #topbar #opCtrl input[type=range] { width: 48px !important } }
@@ -221,6 +221,13 @@ body.solak #rail { grid-column: 3; margin: var(--fl-gap) var(--fl-gap) var(--fl-
 #layList .lay input[type=range]::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; border: 0; background: color-mix(in srgb, var(--acc) 55%, var(--p2)) }
 #layList .lay input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 12px !important; height: 12px !important; margin-top: -4px !important; border: 0 !important; border-radius: 50% !important; background: var(--acc) !important; box-shadow: 0 1px 3px rgba(0,0,0,.35) !important; outline: 0 !important }
 .kt-kls { position: relative } .kt-kls > button:first-child { width: 100% } .kt-kls .kt-km { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 26px; height: 26px; min-height: 0; padding: 0; border-radius: 7px; opacity: 0; justify-content: center; background: var(--yuz2) } .kt-kls:hover .kt-km, .kt-kls .kt-km:focus-visible { opacity: 1 } .kt-kls .kt-km svg { width: 15px; height: 15px }
+
+#ayOneri { display: flex; flex-wrap: wrap; gap: 8px } #ayOneri:not(:empty) { padding: 0 28px 14px }
+#ayOneri button { display: flex; align-items: baseline; gap: 9px; padding: 11px 16px; border-radius: 12px; background: var(--yuz); border: 1px solid var(--cizgi); color: var(--tx) } #ayOneri button:hover { background: var(--yuz2) } #ayOneri b { font: 700 13.5px Manrope, sans-serif } #ayOneri span { font: 500 12.5px Manrope, sans-serif; color: var(--yumusak) }
+
+#geceIsik { position: fixed; inset: 0; z-index: 2147483000; pointer-events: none; mix-blend-mode: multiply }
+
+.pg .meta { display: block; width: 100%; box-sizing: border-box; text-align: left } #pgTools .chip { display: grid; place-items: center; min-width: 32px; padding: 0 9px } #pgSearch { text-align: left; padding-inline: 11px }
 
 /* --------------------------------------------------- stüdyo araçları */
 .oz-pan { width: 460px; max-width: calc(100vw - 20px); max-height: calc(100vh - 20px); overflow: auto; padding: 18px !important; border-radius: 18px !important; background: var(--p1) !important; color: var(--tx); scrollbar-width: thin }
@@ -244,5 +251,9 @@ body.solak #rail { grid-column: 3; margin: var(--fl-gap) var(--fl-gap) var(--fl-
 .oz-sahne canvas { max-width: 100%; max-height: min(66vh, calc(100vh - 260px)); border-radius: 6px; display: block; box-shadow: 0 4px 24px rgba(0,0,0,.22) }
 .oz-kum { display: flex; align-items: center; gap: 14px; padding: 16px 24px 20px; flex-wrap: wrap } .oz-kum input { flex: 1; min-width: 140px } .oz-kum .cta { min-width: 104px }
 @media (max-width: 560px) { .oz-kart { grid-template-columns: 1fr } .oz-kalem { grid-template-columns: repeat(3, 1fr) } }
-#rail.sik { gap: 0 !important; padding-block: 4px !important } #rail.sik .rail-sep { margin-block: 2px !important } #rail.sik .rtool { height: 28px !important; min-height: 0 !important }
+.rtool .tip { display: none !important }
+#rayIpucu { position: fixed; z-index: 95; transform: translate(-4px, -50%); padding: 7px 12px; border-radius: 9px; background: var(--p1); color: var(--tx); border: 1px solid var(--cizgi); box-shadow: 0 8px 24px rgba(0,0,0,.28); font: 600 12.5px/1.2 Manrope, sans-serif; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity .12s, transform .12s }
+#rayIpucu.on { opacity: 1; transform: translate(0, -50%) } #rayIpucu kbd { margin-left: 9px; padding: 2px 6px; border-radius: 5px; background: var(--yuz2); color: var(--yumusak); font: 600 11px Manrope, sans-serif; border: 0 }
+/* sığmayan rayda düğmeler kalan yeri eşit paylaşır: ne boşluk kalır ne üst üste biner */
+#rail.sik { gap: 0 !important; padding-block: 4px !important } #rail.sik .rail-sep { margin-block: 2px !important } #rail.sik .rtool { flex: 1 0 28px !important; height: auto !important; min-height: 0 !important; max-height: 44px } #rail.sik .rtool svg { max-width: 24px; max-height: 24px }
 @media (max-width: 1240px) { #toolOpts .oz-bic { display: none } }

@@ -23,12 +23,13 @@
 
   /* ------------------------------------------------- ARALIK AYRIŞTIRICI */
   /* "1-3, 7, 12-15" → [0,1,2,6,11,12,13,14] (0 tabanlı, sıralı, tekrarsız) */
+  /* 'cur' = o an ekrandaki sayfa: sayıya çevrilmez, dışa aktarırken çözülür */
+  const coz = r => String(r || '').trim() === 'cur' ? String(cur + 1) : String(r || '');
   function parseRange(str, max) {
     const all = Array.from({ length: max }, (_, i) => i);
-    if (!str || !String(str).trim()) return all;
+    if (!coz(str).trim()) return all;
     const set = new Set();
-    for (let part of String(str).split(/[,;]/)) {
-      part = part.trim().replace(/\s+/g, '');
+    for (let part of coz(str).replace(/[–—−]/g, '-').replace(/\s*-\s*/g, '-').split(/[,;\s]+/)) {
       if (!part) continue;
       let m = /^(\d+)-(\d+)$/.exec(part);
       if (m) {
@@ -170,7 +171,16 @@
 /* Vurgu kâğıtta çarpılır, koyu fotoğrafın üstünde aydınlatır: iki kata paylaştırılır. */
   const kat01 = c => o => { if (o.type !== 'stroke' || o.tool !== 'hl') return !c; const z = hlBolge(o); if (z.r.length) return c ? 'multiply' : 'diger'; return (z.t === 'multiply') === c };
 
+  let suruyor = false;
   window.buildPDF = async function (list) {
+    if (suruyor) { toast.uyar('Bir PDF zaten hazırlanıyor — bitmesini bekle.'); throw Object.assign(new Error('meşgul'), { vazgec: 1 }) }
+    suruyor = true; const D = { iptal: 0 }; let kart = null;
+    /* Kısa işte kart yanıp sönmesin: ancak 700 ms'yi aşarsa görünür */
+    D.adim = (i, n) => { if (D.iptal) throw Object.assign(new Error('iptal'), { vazgec: 1 }); D.i = i; D.n = n; if (kart) impStep(i, n) };
+    const z = setTimeout(() => { impStart('PDF hazırlanıyor', () => { D.iptal = 1 }); kart = impEl; if (D.n) impStep(D.i, D.n) }, 700);
+    try { return await pdfYap(list, D) } finally { clearTimeout(z); if (kart && impEl === kart) impDone(); suruyor = false }
+  };
+  async function pdfYap(list, D) {
     if (!window.PDFLib) await loadScript('libs/pdf-lib.min.js');
     const L = window.PDFLib, out = await L.PDFDocument.create();
     out.setTitle(doc.title || 'Notis'); out.setProducer('Notis Pro'); out.setCreator('Notis Pro');
@@ -195,7 +205,9 @@
     const dpi = pages.length <= 50 ? 300 : pages.length <= 150 ? 240 : 190;
     const oz = await ozgun(L, out, pages);
 
+    let sira = 0;
     for (const p of pages) {
+      D.adim(sira++, pages.length);
       if (p.infinite) {                                // sonsuz tahta: içeriğin tamamı
         const box = contentBox(p, 60);
         if (!box) continue;                            // boş tahta → atla
@@ -216,6 +228,7 @@
           for (let i = 0; i < 2; i++) if (kat[i]) resimCiz(L, sf, await resimGom(out, kat[i].c, true), kat[i].x0 * bir, H - (kat[i].y0 + kat[i].h) * bir, kat[i].w * bir, kat[i].h * bir, i === 1);
         } else {
           if (p.pdfI || pdfSanal(p)) { try { await proPdfHD.hazirla(p.id, hedefPx) } catch (_) { } }
+          if (pdfSanal(p) && !p.bgImg) throw new Error((p.name || 'Sayfa') + ' '+tr('hazırlanamadı. PDF hazırlanırken başka bir çalışma açma.'));   // boş sayfa basmaktansa söyle
           /* Elde ne varsa ondan aşağı inme: HD kopya, yoksa saklanan görsel. */
           const k = Math.min(4, Math.max(1.5, hedefPx / p.w, (p._hdW || p.bgW || 0) / p.w)), c = document.createElement('canvas');
           c.width = Math.round(p.w * k); c.height = Math.round(p.h * k);
@@ -227,7 +240,7 @@
     }
     if (!out.getPageCount()) throw new Error('Dışa aktarılacak içerik yok');
     return bitir();
-  };
+  }
 
   /* =================================================== ARALIK DENETİMİ UI */
   function mkRangeUI(idPrefix, compact) {
@@ -260,16 +273,16 @@
       }
       wrap.querySelectorAll('.rng-chip').forEach(b => b.classList.toggle('on',
         (b.dataset.r === '' && !RANGE) ||
-        (b.dataset.r === 'cur' && RANGE === String(cur + 1)) ||
+        (b.dataset.r === 'cur' && coz(RANGE) === String(cur + 1)) ||
         (b.dataset.r === 'bm' && !!bmRange() && RANGE === bmRange())));
       if (onChange) onChange(idx);
     };
     const bmRange = () => fmtRange(doc.pages.map((p, i) => p.bookmark ? i : -1).filter(i => i >= 0));
     wrap.querySelectorAll('.rng-chip').forEach(b => b.addEventListener('click', () => {
-      if (b.dataset.r === 'cur') RANGE = String(cur + 1);
-      else if (b.dataset.r === 'bm') { const r = bmRange(); if (!r) { toast('Bu belgede yer imi yok — Ctrl+B ile ekle'); return } RANGE = r }
+      if (b.dataset.r === 'cur') RANGE = 'cur';
+      else if (b.dataset.r === 'bm') { const r = bmRange(); if (!r) { toast.uyar('Bu belgede yer imi yok — Ctrl+B ile ekle'); return } RANGE = r }
       else RANGE = '';
-      if (inp) inp.value = RANGE;
+      if (inp) inp.value = coz(RANGE);
       upd();
     }));
     if (inp) inp.addEventListener('input', () => { RANGE = inp.value; upd() });
@@ -277,6 +290,7 @@
     upd();
   }
   function refreshRangeUI() {
+    RANGE = ''; ['expRng', 'stRng'].forEach(k => { const i = document.getElementById(k + 'Inp'); if (i) i.value = '' });   // önceki belgenin aralığı taşınmaz
     ['expRng', 'stRng'].forEach(k => { const w = document.getElementById(k + 'Wrap'); if (w && w.__upd) w.__upd() });
   }
 
@@ -318,10 +332,10 @@
     document.getElementById('stExpPng').addEventListener('click', () => {
       try {
         const p = (typeof scratch !== 'undefined' && scratch) ? scratch.page : doc.pages[cur];
-        const title = (doc.title || 'notis').replace(/[^\wğüşöçıİĞÜŞÖÇ -]/g, '');
+        const title = dosyaAdi(doc.title);
         if (p.infinite || (typeof scratch !== 'undefined' && scratch)) {
           const box2 = contentBox(p, 48);
-          if (!box2) return toast('Dışa aktarılacak içerik yok');
+          if (!box2) return toast.uyar('Dışa aktarılacak içerik yok');
           const c = document.createElement('canvas');
           renderBoxTo(c, p, box2, Math.min(3, Math.max(1, 2600 / Math.max(box2.x1 - box2.x0, box2.y1 - box2.y0))), !scratch);
           dl(c.toDataURL('image/png'), title + '.png');
@@ -330,7 +344,7 @@
           c.width = p.w * k; c.height = p.h * k; renderPageTo(c, p, k);
           dl(c.toDataURL('image/png'), title + '.png');
         }
-      } catch (e) { toast.error('PNG oluşturulamadı: ' + (e && e.message || e)) }
+      } catch (e) { toast.kritik('PNG oluşturulamadı: ' + (e && e.message || e)) }
     });
   }
   async function doExportPdf() {
@@ -338,14 +352,14 @@
     const old = btn ? btn.textContent : '';
     try {
       if (btn) { btn.disabled = true; btn.textContent = 'Hazırlanıyor…' }
-      const title = (doc.title || 'notis').replace(/[^\wğüşöçıİĞÜŞÖÇ -]/g, '');
+      const title = dosyaAdi(doc.title);
       const idx = parseRange(RANGE, doc.pages.length);
       const suffix = (!RANGE || idx.length === doc.pages.length) ? '' : '-s' + fmtRange(idx).replace(/[,\s]+/g, '_');
       const url = await buildPDFDataURL();
       await dl(url, title + suffix + '.pdf');
       toast('PDF indirildi ✓  ' + (suffix ? idx.length + ' sayfa' : 'tüm sayfalar'));
     } catch (e) {
-      toast.error('PDF oluşturulamadı: ' + (e && e.message || e));
+      if (!(e && e.vazgec)) toast.kritik('PDF oluşturulamadı: ' + (e && e.message || e));
     } finally { if (btn) { btn.disabled = false; btn.textContent = old } }
   }
   const _sb = document.getElementById('setBtn');
@@ -356,5 +370,5 @@
   if (document.readyState === 'complete') setTimeout(injectStoragePane, 120);
   else window.addEventListener('load', () => setTimeout(injectStoragePane, 120));
 
-  window.proExport = { parseRange, fmtRange, setRange: (r) => { RANGE = r; refreshRangeUI() }, getRange: () => RANGE, pagesForExport };
+  window.proExport = { parseRange, fmtRange, setRange: (r) => { refreshRangeUI(); RANGE = r; ['expRng', 'stRng'].forEach(k => { const w = document.getElementById(k + 'Wrap'); if (w && w.__upd) w.__upd() }) }, getRange: () => RANGE, pagesForExport };
 })();

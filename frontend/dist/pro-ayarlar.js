@@ -37,7 +37,7 @@
         ['oPerfect', 'En yüksek incelik', 'En ince tarama ve en yumuşak eğri. Eski bilgisayarları yorabilir.']]]
     ],
     look: [
-      ['Tema', [['#themeGrid'], ['oAccent', 'Vurgu rengi', 'Düğmelerin ve seçimlerin rengi.'], ['oAutoNight', 'Gece kendiliğinden koyulaş', '19.00 ile 07.00 arasında koyu tema.']]],
+      ['Tema', [['#themeGrid'], ['oAccent', 'Vurgu rengi', 'Düğmelerin ve seçimlerin rengi.'], ['oAutoNight', 'Gece kendiliğinden koyulaş', '19.00 ile 07.00 arasında koyu tema. Gündüz kendi teman geri gelir.']]],
       ['Tahta zemini', [['#boardGrid']]],
       ['Karanlık mod', [
         ['oDark', 'Karanlık mod', 'Tahta, PDF ve arayüz birlikte koyulaşır. Dışa aktarılan dosya değişmez.'],
@@ -48,18 +48,18 @@
         ['oDarkEng', 'Belge çizimi', 'Keskin, metinli PDF içindir. Fotoğraf ağırlıklı belgede ötekini dene.', 'oDark'],
         ['oWarm', 'Gece ışığı', 'Ekranı ısıtır, mavi ışığı azaltır.']]],
       ['Düzen', [
-        ['oScale', 'Arayüz ölçeği', 'Düğme ve yazıların boyutu. Çizimin ölçüsü değişmez.'],
+        ['oScale', 'Arayüz ölçeği', 'Araç çubuklarındaki düğme ve yazıların boyutu. Çizimin ölçüsü değişmez.'],
         ['oPanels', 'Görünen paneller', 'F9 ile de değişir.'],
         ['sCompact', 'Sıkışık düzen', 'Paneller incelir, çizim alanı büyür.'],
         ['sLeft', 'Solak düzeni', 'Araç çubuğu sağa geçer.'],
         ['sMini', 'Yüzen mini araç çubuğu', 'Tuvale kısa sağ tıklayınca imlecin yanında renk ve kalınlık çubuğu açılır.'],
         ['sRing', 'Sağ tık halkası', 'Sağ tuşa basılı tutunca araçlar imlecin çevresinde açılır.'],
         ['oPalette', 'Hızlı renkler', 'Üst çubuktaki sekiz rengin karakteri.'],
-        ['oCine', 'Geçiş animasyonları', ''], ['oGlass', 'Buzlu cam', 'Açılır pencerelerin arka bulanıklığı.']]],
+        ['oCine', 'Geçiş animasyonları', '']]],
       ['Kendi temanı kur', [
         ['stOn', 'Özel tema', 'Hazır temaların yerine kendi renklerin.'],
         ['#stRenkRow', 'Renkler', '', 'stOn'], ['#stHarmRow', 'Renk uyumu', '', 'stOn'], ['#stDerRow', 'Derinlik', '', 'stOn'],
-        ['#stYumRow', 'Yuvarlaklık', '', 'stOn'], ['#stRaporRow', 'Okunabilirlik', null, 'stOn'],
+        ['#stYumRow', 'İkincil yazıların yumuşaklığı', '', 'stOn'], ['#stRaporRow', 'Okunabilirlik', null, 'stOn'],
         ['#stKayitRow', 'Kayıtlı temalarım', '', 'stOn'], ['#stKodRow', 'Tema kodu', 'Temanı bir kodla paylaş.', 'stOn']]]
     ],
     point: [
@@ -85,7 +85,7 @@
     ]
   };
   /* Kaldırılanlar: aynı işi yapan ikinci anahtarlar ve yalnız motoru ölçenler */
-  const KALDIR = ['sSmoothSeg', 'silkMeter', 'sGrain', 'oOled', 'oDarkWarm'];
+  const KALDIR = ['oGlass', 'sSmoothSeg', 'silkMeter', 'sGrain', 'oOled', 'oDarkWarm'];
   const BASLIK = {
     pens: ['Kalemler', 'Her kalemin ucu, kalınlığı ve basıncı.'], draw: ['Çizim', 'Çizgi, düzeltme ve hizalama.'],
     look: ['Görünüm', 'Tema, tahta zemini, karanlık mod ve düzen.'], point: ['İmleç ve sunum', 'İmleç, lazer ve spot ışığı.'],
@@ -197,6 +197,11 @@
     /* --- üst başlık: ayarlar anında uygulanır, "kaydet" gereksizdi --- */
     const kay = $i('setSave'); kay.textContent = 'Bitti'; $i('setReset').hidden = true;
     dlg.querySelector('.set-actions .tbtn').hidden = true;
+    /* Pencerenin dışına tıklamak onu kapatır (içeride başlayıp dışarıda biten sürükleme değil) */
+    document.addEventListener('pointerdown', e => {
+      const d = e.target; if (!(d instanceof HTMLDialogElement) || !/^(setDlg|kutDlg|expDlg|sbDlg)$/.test(d.id)) return;
+      const r = d.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) { window._menuKapandi = performance.now(); d.close() }
+    });
     BUL = null; kalemPanosu(); ara();
     dlg.classList.add('yeni');
     const on = nav.querySelector('.set-tab.on'); if (on) updPaneHead(on.dataset.s);
@@ -215,16 +220,22 @@
   /* ------------------------------------------------------------- arama */
   function ara() {
     const inp = $i('ayAra'), dlg = $i('setDlg'); let son = null;
-    const cik = () => { dlg.classList.remove('araniyor'); dlg.querySelectorAll('.ay-yok').forEach(e => e.classList.remove('ay-yok')); const b = $i('ayBos'); if (b) b.hidden = true };
+    const cik = () => { dlg.classList.remove('araniyor'); dlg.querySelectorAll('.ay-yok').forEach(e => e.classList.remove('ay-yok')); const b = $i('ayBos'); if (b) b.hidden = true; const o = $i('ayOneri'); if (o) o.innerHTML = '' };
     inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Escape' && inp.value) { e.preventDefault(); inp.value = ''; bak() } });
     function bak() {
-      const q = inp.value.trim().toLocaleLowerCase('tr'); if (!q) { cik(); const t = dlg.querySelector('.set-tab.on'); if (t) updPaneHead(t.dataset.s); return }
+      const q = sade(inp.value.trim()); if (!q) { cik(); const t = dlg.querySelector('.set-tab.on'); if (t) updPaneHead(t.dataset.s); return }
       dlg.classList.add('araniyor'); let n = 0;
       dlg.querySelectorAll('.ay-grup').forEach(g => {
-        const bt = g.firstElementChild.textContent.toLocaleLowerCase('tr').includes(q); let v = 0;
-        [...g.querySelector('.ay-kart').children].forEach(r => { const u = !r.hidden && (bt || r.textContent.toLocaleLowerCase('tr').includes(q)); r.classList.toggle('ay-yok', !u); if (u) v++ });
+        const bt = sade(g.firstElementChild.textContent).includes(q); let v = 0;
+        [...g.querySelector('.ay-kart').children].forEach(r => { const u = !r.hidden && (bt || sade(r.textContent).includes(q)); r.classList.toggle('ay-yok', !u); if (u) v++ });
         g.classList.toggle('ay-yok', !v); n += v;
       });
+      /* Kalemler ve Kısayollar kendi sayfasında durur: eşleşme varsa oraya götüren düğme */
+      let on = $i('ayOneri'); if (!on) { on = E('<div id="ayOneri"></div>'); dlg.querySelector('.set-panels').prepend(on) } on.innerHTML = '';
+      const ks = [...dlg.querySelectorAll('#keyList .ks-sat')].filter(r => (sadeAra(r.dataset.ara) + ' ' + sade(r.dataset.tus)).includes(q)).length, ad = s => sadeAra(BASLIK[s][0]);
+      const ekle = (s, alt, fn) => { const b = E('<button type="button"><b></b><span></span></button>'); b.firstChild.textContent = tr(BASLIK[s][0]); b.lastChild.textContent = alt; b.addEventListener('click', () => { const v = inp.value; inp.value = ''; cik(); openSettings(s); fn && fn(v) }); on.appendChild(b); n++ };
+      if (ks || ad('keys').includes(q)) ekle('keys', ks ? ks + ' ' + tr('kısayol') : '', v => { const a = $i('ksAra'); if (a && ks) { a.value = v; a.dispatchEvent(new Event('input')) } });
+      if (ad('pens').includes(q) || sade($i('sp-pens').textContent).includes(q)) ekle('pens', '');
       $i('paneT').textContent = 'Arama sonuçları'; $i('paneD').textContent = '“' + inp.value.trim() + '” · ' + n;
       let b = $i('ayBos'); if (!b) { b = E('<div id="ayBos" class="bos-durum"><b>Eşleşen ayar yok</b><span>Başka bir sözcük dene.</span></div>'); dlg.querySelector('.set-panels').appendChild(b) }
       b.hidden = n > 0;

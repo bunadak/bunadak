@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/wailsapp/wails/v2/pkg/options"
@@ -24,6 +25,9 @@ type App struct {
 	dir string
 	// savePath is the last path picked in SaveDialog (see AppendFile).
 	savePath string
+	// closing: last save finished, the window may go. closeAsked: a close is in progress.
+	closing    atomic.Bool
+	closeAsked atomic.Bool
 }
 
 // NotebookMeta is the lightweight index entry shown in the library.
@@ -57,6 +61,7 @@ func (a *App) startup(ctx context.Context) {
 	}
 	a.dir = filepath.Join(base, "NotisPro", "notebooks")
 	_ = os.MkdirAll(a.dir, 0o755)
+	go cleanTemp()
 }
 
 func (a *App) path(id string) string {
@@ -142,7 +147,14 @@ func (a *App) ExportFile(defaultName string, data string) (string, error) {
 	if err != nil || dest == "" {
 		return "", err
 	}
-	if err := os.WriteFile(dest, raw, 0o644); err != nil {
+	// Yarım kalan yazma var olan dosyayı bozmasın: önce yanına, sonra yerine.
+	tmp := dest + ".yaziliyor"
+	if err := os.WriteFile(tmp, raw, 0o644); err != nil {
+		os.Remove(tmp)
+		return "", err
+	}
+	if err := os.Rename(tmp, dest); err != nil {
+		os.Remove(tmp)
 		return "", err
 	}
 	return dest, nil
@@ -192,7 +204,10 @@ func (a *App) AppendFile(path string, chunk string, first bool, last bool) error
 	}
 	if last {
 		a.savePath = ""
-		return os.Rename(tmp, path)
+		if err := os.Rename(tmp, path); err != nil {
+			os.Remove(tmp) // hedef başka bir programda açık: artık dosya bırakma
+			return err
+		}
 	}
 	return nil
 }
@@ -275,7 +290,10 @@ func (a *App) CaptureRegion(x, y, w, h int) (string, error) {
 // docPattern lists every document type the converter can handle.
 const docPattern = "*.pptx;*.ppt;*.pptm;*.pps;*.ppsx;*.odp;*.pdf;*.docx;*.doc;*.docm;*.odt;*.rtf;*.txt;*.xlsx;*.xls;*.xlsm;*.ods;*.csv"
 
-const imgPattern = "*.png;*.jpg;*.jpeg;*.webp;*.gif;*.bmp"
+const imgPattern = "*.png;*.jpg;*.jpeg;*.webp;*.gif;*.bmp;*.svg"
+
+// notisPattern covers the app's own files: a single work and a library backup.
+const notisPattern = "*.notis;*.notisyedek"
 
 // PickSlideFile opens a native file dialog for presentation files and returns
 // the chosen path (empty when cancelled). The "all files" entry is included so
@@ -298,7 +316,8 @@ func (a *App) PickDocFile() (string, error) {
 	return runtime.OpenFileDialog(a.ctx, runtime.OpenDialogOptions{
 		Title: "Dosya İçe Aktar",
 		Filters: []runtime.FileFilter{
-			{DisplayName: "Belgeler ve görseller", Pattern: docPattern + ";" + imgPattern},
+			{DisplayName: "Belgeler ve görseller", Pattern: docPattern + ";" + imgPattern + ";" + notisPattern},
+			{DisplayName: "Notis çalışması ve yedeği", Pattern: notisPattern},
 			{DisplayName: "PDF", Pattern: "*.pdf"},
 			{DisplayName: "Word", Pattern: "*.docx;*.doc;*.docm;*.odt;*.rtf;*.txt"},
 			{DisplayName: "Excel", Pattern: "*.xlsx;*.xls;*.xlsm;*.ods;*.csv"},
@@ -344,38 +363,85 @@ func (a *App) ReadFileAsDataURL(path string) (string, error) {
 func (a *App) AppInfo() map[string]string {
 	return map[string]string{
 		"name":    "Notis Pro",
-		"version": "5.1.0",
+		"version": "5.1.1",
 		"channel": "pro",
 	}
 }
 
 // --- PENCERE YAŞAM DÖNGÜSÜ ---------------------------------------------
 
-// flushDone, ön yüzün "kaydım bitti" yanıtını taşır.
-var flushDone = make(chan struct{}, 1)
+// Kapanış konuşması: Go "notis:flush" der, ön yüz kaydeder ve FlushComplete ile
+// yanıtlar. Soru sorması gerekirse önce FlushHold ile süreyi durdurur.
+var (
+	flushDone = make(chan bool, 1)
+	flushHold = make(chan struct{}, 1)
+)
 
-// FlushComplete, ön yüz son kaydı tamamlayınca çağırır (window.go.main.App.FlushComplete).
-func (a *App) FlushComplete() {
+const flushTimeout = 8 * time.Second
+
+// FlushComplete, ön yüz son kaydı tamamlayınca çağrılır. ok=false: kullanıcı
+// kapatmaktan vazgeçti, pencere açık kalır.
+func (a *App) FlushComplete(ok bool) {
 	select {
-	case flushDone <- struct{}{}:
+	case flushDone <- ok:
 	default:
 	}
 }
 
-// beforeClose, pencere kapanmadan önce ön yüze son kayıt için haber verir ve
-// tamamlanmasını bekler. Böylece X ile kapatınca son dakikalar kaybolmaz.
-// Yanıt 8 saniyede gelmezse yine de kapanır — uygulama asla kilitlenmez.
-func (a *App) beforeClose(ctx context.Context) bool {
+// FlushHold, ön yüz kullanıcıya bir şey sorarken süre dolmasın diye çağrılır.
+func (a *App) FlushHold() {
 	select {
-	case <-flushDone:
+	case flushHold <- struct{}{}:
 	default:
 	}
-	runtime.EventsEmit(ctx, "notis:flush")
-	select {
-	case <-flushDone:
-	case <-time.After(8 * time.Second):
+}
+
+// beforeClose, pencere kapanmadan önce ön yüze son kayıt için haber verir.
+// Wails bunu pencerenin ana iş parçacığında çağırır; ön yüzün yanıtı da aynı iş
+// parçacığından geçer. Burada BEKLEMEK bu yüzden yanıtı da bekletir ve pencere
+// 8 saniye donardı. İlk çağrıda kapanış ertelenir, bekleme ayrı yürür.
+func (a *App) beforeClose(ctx context.Context) bool {
+	if a.closing.Load() {
+		return false // kayıt bitti, kapanabilir
 	}
-	return false // kapanmaya izin ver
+	if !a.closeAsked.CompareAndSwap(false, true) {
+		return true // zaten kaydediliyor
+	}
+	go func() {
+		defer a.closeAsked.Store(false)
+		for drained := false; !drained; {
+			select {
+			case <-flushDone:
+			case <-flushHold:
+			default:
+				drained = true
+			}
+		}
+		runtime.EventsEmit(ctx, "notis:flush")
+		if a.waitFlush(flushTimeout) {
+			a.closing.Store(true)
+			runtime.Quit(ctx)
+		}
+	}()
+	return true
+}
+
+// waitFlush, ön yüzün yanıtını bekler; yanıt hiç gelmezse kapanmaya izin verir,
+// uygulama asla kilitlenmez.
+func (a *App) waitFlush(limit time.Duration) bool {
+	timer := time.NewTimer(limit)
+	defer timer.Stop()
+	expired := timer.C
+	for {
+		select {
+		case ok := <-flushDone:
+			return ok
+		case <-flushHold:
+			expired = nil
+		case <-expired:
+			return true
+		}
+	}
 }
 
 // onSecondInstance, uygulama zaten açıkken ikinci kez başlatılırsa var olan

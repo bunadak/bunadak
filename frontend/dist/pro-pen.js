@@ -177,9 +177,9 @@
         const lane = H / 2;
         const shift = (p, dy) => p.map(q => ({ ...q, y: q.y + dy }));
         const raw = demoRaw(W, lane);
-        label(c, 10, 'FABRİKA', '#8A94AC');
+        label(c, 10, tr('FABRİKA'), '#8A94AC');
         _draw(c, buildHonest(shift(raw, 4), selPen, true));
-        label(c, lane + 10, 'ŞİMDİ', penColOf(selPen) || pkColorOf(selPen));
+        label(c, lane + 10, tr('ŞİMDİ'), penColOf(selPen) || pkColorOf(selPen));
         _draw(c, buildHonest(shift(raw, lane + 4), selPen, false));
       } else {
         const strokes = (typeof pkUser !== 'undefined' && pkUser.length) ? pkUser.slice() : [demoRaw(W, H)];

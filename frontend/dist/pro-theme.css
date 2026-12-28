@@ -97,9 +97,7 @@ input[type="range"]::-webkit-slider-thumb {
 
 /* ---------- Yüzen yüzeyler: renk tekerleği, mini bar, şekil, komut paleti ---------- */
 .pop, #miniBar, #presentBar, #scratchBar, #gring, #pal {
-  background: color-mix(in srgb, var(--p1) 84%, transparent) !important;
-  -webkit-backdrop-filter: blur(var(--glass)) saturate(1.4);
-  backdrop-filter: blur(var(--glass)) saturate(1.4);
+  background: var(--p1) !important;                 /* saydam zemin beyaz sayfada griye dönüyor, yazı okunmuyordu */
   border: 1px solid var(--hair-strong) !important;
   border-radius: var(--radius) !important;
   box-shadow: var(--pro-shadow) !important;
@@ -508,7 +506,7 @@ body.pro-dark-ui .pop, body.pro-dark-ui dialog {
 .ntoast .nt-x{flex:0 0 auto;background:transparent;border:0;color:inherit;opacity:.6;
   cursor:pointer;font-size:13px;padding:2px 4px;line-height:1}
 .ntoast .nt-x:hover{opacity:1}
-body.present #toastWrap,body.focus #toastWrap{display:none}
+body.present #toastWrap .ntoast:not(.err),body.focus #toastWrap .ntoast:not(.err){display:none}
 
 /* --- İÇE AKTARMA İLERLEMESİ ------------------------------------------- */
 /* İÇE AKTARMA GÖSTERGESİ ENGELLEMEZ
@@ -753,7 +751,7 @@ body.rgb-araci #sizeCtrl, body.rgb-araci #opCtrl { gap: 5px }
   padding: 5px 10px; border-radius: 999px; cursor: pointer;
   transition: background .13s, color .13s }
 .sk-t:hover { color: var(--tx); background: color-mix(in srgb, var(--tx) 13%, transparent) }
-.sk-t.on { color: #0E1430; background: var(--acc) }
+.sk-t.on { color: var(--acc-ink); background: var(--acc) }
 
 .sk-gov { flex: 1 1 auto; overflow-y: auto; scrollbar-width: thin;
   margin: 0 -4px; padding: 2px 4px }

@@ -20,9 +20,10 @@
 
   /* ------------------------------------------------------- açılır menü */
   let acikM = null;
-  function menuKapat() { if (acikM) { acikM.remove(); acikM = null } }
+  function menuKapat() { if (acikM) { const a = acikM.__a, ic = acikM.contains(document.activeElement); acikM.remove(); acikM = null; if (ic && a && a.isConnected) a.focus({ preventScroll: true }) } }
+  addEventListener('notis:menukapat', menuKapat);
   function menu(a, ogeler, sinif) {
-    const ayni = acikM && acikM.__a === a; menuKapat(); if (ayni) return;
+    const ayni = acikM && acikM.__a === a; menuKapat(); if (ayni) return; if (!a.closest('dialog') && window.proKapat) proKapat.transient();
     const m = E('<div class="menu ' + (sinif || '') + '" role="menu"></div>'); m.__a = a; acikM = m;
     ogeler.forEach(o => {
       if (o === '-') return m.appendChild(E('<hr>')); if (o instanceof Node) return m.appendChild(o);
@@ -33,8 +34,14 @@
     const r = a.getBoundingClientRect(), w = m.offsetWidth, h = m.offsetHeight;
     m.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.right - w < 8 ? r.left : Math.min(r.left, innerWidth - w - 8))) + 'px';
     m.style.top = (r.bottom + h + 10 > innerHeight ? Math.max(8, r.top - h - 6) : r.bottom + 6) + 'px';
+    /* klavye: odak menüye geçer, oklar gezer, Tab kapatır */
+    m.tabIndex = -1; m.focus({ preventScroll: true });
+    m.addEventListener('keydown', e => {
+      const L = [...m.querySelectorAll('button')], i = L.indexOf(document.activeElement), g = { ArrowDown: i + 1, ArrowUp: i < 0 ? L.length - 1 : i - 1, Home: 0, End: L.length - 1 }[e.key];
+      if (g !== undefined && L.length) { e.preventDefault(); e.stopPropagation(); L[(g + L.length) % L.length].focus() } else if (e.key === 'Tab') { e.preventDefault(); menuKapat() } else if (e.key === 'Enter' || e.key === ' ') e.stopPropagation();
+    });
   }
-  addEventListener('pointerdown', e => { if (acikM && !acikM.contains(e.target) && !(acikM.__a && acikM.__a.contains(e.target))) menuKapat() }, true);
+  addEventListener('pointerdown', e => { if (acikM && !acikM.contains(e.target) && !(acikM.__a && acikM.__a.contains(e.target))) { menuKapat(); window._menuKapandi = performance.now() } }, true);
   addEventListener('keydown', e => { if (e.key === 'Escape' && acikM) { e.stopPropagation(); e.preventDefault(); menuKapat() } }, true);
 
   /* --------------------------------------------------------- üst çubuk */
@@ -81,10 +88,10 @@
       kd.querySelector('.kt-yedek').addEventListener('click', () => yedekAl());
       kd.querySelector('.kt-ac').addEventListener('click', () => { kd.close(); $i('importBtn').click() });
       const y = kd.querySelector('.kt-yeni'); y.addEventListener('click', () => menu(y, [{ t: 'Yeni tahta', ik: IK.tahta, fn: () => { kd.close(); $i('homeBtn').click() } }, { t: 'Kâğıt ve şablonlar', ik: IK.kagit, fn: () => { kd.close(); proSablon.ac() } }]));
-      const q = kd.querySelector('.kt-q'); q.addEventListener('input', () => { qq = q.value.trim().toLocaleLowerCase('tr'); kart() }); q.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Escape' && q.value) { e.preventDefault(); q.value = ''; qq = ''; kart() } });
+      const q = kd.querySelector('.kt-q'); q.addEventListener('input', () => { qq = sade(q.value.trim()); kart() }); q.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Escape' && q.value) { e.preventDefault(); q.value = ''; qq = ''; kart() } });
       kd.querySelectorAll('.kt-sir button').forEach(b => b.addEventListener('click', () => { srl = b.dataset.s; kart() }));
       /* dosyayı pencereye bırak → içe aktar */
-      kd.addEventListener('drop', () => setTimeout(() => kd.close(), 0));
+      kd.addEventListener('drop', () => setTimeout(() => { if (kd.open) kd.close() }, 0));
     }
     openDlg(kd); await tazele();
   }
@@ -92,7 +99,7 @@
   async function tazele() { if (!kd) return; try { sonIt = await LIB.all() || [] } catch (_) { sonIt = [] } kart() }
   function suz(m) {
     const e = EK[m.id] || {};
-    return (gor === 'hepsi' || (gor === 'yildiz' ? e.f : gor === 'klasor' ? e.k === kls : tur(m) === gor)) && (!qq || ((m.title || '') + ' ' + T(AD[tur(m)]) + ' ' + (e.k || '')).toLocaleLowerCase('tr').includes(qq));
+    return (gor === 'hepsi' || (gor === 'yildiz' ? e.f : gor === 'klasor' ? e.k === kls : tur(m) === gor)) && (!qq || sade((m.title || '') + ' ' + T(AD[tur(m)]) + ' ' + (e.k || '')).includes(qq));
   }
   function kart() {
     const nv = kd.querySelector('.kt-nav'), kl = kd.querySelector('.kt-kl'), ic = kd.querySelector('.kt-ic');
@@ -119,7 +126,7 @@
       const kp = k.querySelector('.kt-kapak'); if (m.thumb) { const im = new Image(); im.loading = 'lazy'; im.alt = ''; im.src = m.thumb; kp.appendChild(im) } else kp.innerHTML = IK[tur(m) === 'image' ? 'resim' : tur(m) === 'pdf' ? 'kagit' : 'tahta'];
       k.querySelector('b').textContent = m.title || 'Adsız'; k.querySelector('.kt-tur').textContent = AD[tur(m)]; k.querySelector('.kt-sf').textContent = (m.pages || 1) + ' sayfa'; k.querySelector('.kt-zm').textContent = once(sonA(m));
       k.classList.toggle('acik', m.id === acik); k.classList.toggle('yildizli', !!e.f);
-      const ac = async () => { if (m.id === LIB.currentId()) { kd.close(); return } k.classList.add('aciliyor'); await LIB.openWork(m.id); kd.close(); k.classList.remove('aciliyor') };
+      const ac = async () => { if (m.id === LIB.currentId()) { kd.close(); return } k.classList.add('aciliyor'); const ok = await LIB.openWork(m.id); if (ok !== false) kd.close(); k.classList.remove('aciliyor') };
       k.addEventListener('click', ac); k.addEventListener('keydown', v => { if (v.key === 'Enter' && v.target === k) ac() });
       k.querySelector('.kt-yz').addEventListener('click', v => { v.stopPropagation(); (EK[m.id] = EK[m.id] || {}).f = e.f ? 0 : 1; ekK(); kart() });
       const mb = k.querySelector('.kt-m'), mn = v => { v.preventDefault(); v.stopPropagation(); menu(mb, secenek(m, ac)) }; mb.addEventListener('click', mn); k.addEventListener('contextmenu', mn); g.appendChild(k);
@@ -162,19 +169,19 @@
       try { const e = JSON.parse(o.ay.notis_lib_ek || '{}'); for (const k in e) if (!EK[k]) EK[k] = e[k]; ekK() } catch (_) { }
       const a = await askConfirm({ title: r.yeni + ' çalışma yüklendi', body: 'Yedekteki kalem ayarların ve tercihlerin de uygulansın mı? Uygulama yeniden açılır.', okText: 'Ayarları da yükle', cancelText: 'Yalnız çalışmalar' });
       if (a) { for (const k in o.ay) if (k !== 'notis_lib_ek') try { localStorage.setItem(k, o.ay[k]) } catch (_) { } mesgul = false; location.reload(); return }
-      if (r.acik) await LIB.openWork(LIB.currentId()); tazele(); return r;
+      if (r.acik) await LIB.openWork(LIB.currentId(), true); tazele(); return r;
     } catch (e) { impDone(); toast.kritik('Yedek yüklenemedi: ' + (e && e.message || e)) } finally { mesgul = false }
   }
   window.proYedek = { al: yedekAl, sec: yedekSec, yukle: yedekYukle };
 
   /* --------------------------------------------------------- dışa aktarma */
   const BI = [['pdf', 'PDF', 'Bütün sayfalar, baskı kalitesinde', IK.kagit], ['png', 'PNG', 'Resim olarak', IK.resim], ['svg', 'SVG', 'Vektör, Figma ve Illustrator için', IK.vektor], ['notis', 'Notis projesi', 'Sonradan düzenlenebilir', IK.kutu], ['print', 'Yazdır', 'Gerçek kâğıt ölçüsünde', IK.yazici]];
-  const D = { b: 'pdf', k: 2, a: 'sayfa', z: 0 };
+  const D = { b: 'pdf', k: 2, a: 'sayfa', z: 0, ta: 'sayfa' };   // ta: kullanıcının istediği kapsam; a: o an geçerli olan
   function disa() {
     const d = $i('expDlg'), g = d.querySelector('.dlg-body'), s = $i('expFmt'); if (!d || d.dataset.yeni) return; d.dataset.yeni = 1; d.classList.add('pencere');
     s.closest('.fld').hidden = true;
     const k = E('<div class="bi-izgara"></div>'); BI.forEach(b => { const x = E('<button type="button" data-b="' + b[0] + '">' + b[3] + '<b>' + b[1] + '</b><span>' + b[2] + '</span></button>'); x.addEventListener('click', () => { D.b = b[0]; esle() }); k.appendChild(x) });
-    const sg = (ad, o, al) => { const x = E('<div class="set-row"><div><div class="t">' + ad + '</div></div><div class="secim"></div></div>'); o.forEach(v => { const b = E('<button type="button"></button>'); b.textContent = v[1]; b.dataset.v = v[0]; b.addEventListener('click', () => { D[al] = v[0]; esle() }); x.lastElementChild.appendChild(b) }); x.dataset.al = al; return x };
+    const sg = (ad, o, al) => { const x = E('<div class="set-row"><div><div class="t">' + ad + '</div></div><div class="secim"></div></div>'); o.forEach(v => { const b = E('<button type="button"></button>'); b.textContent = v[1]; b.dataset.v = v[0]; b.addEventListener('click', () => { D[al] = v[0]; if (al === 'a') D.ta = v[0]; esle() }); x.lastElementChild.appendChild(b) }); x.dataset.al = al; return x };
     const p = E('<div class="ay-kart bi-png"></div>'); p.append(sg('Kapsam', [['sayfa', 'Bu sayfa'], ['icerik', 'Yalnız çizim'], ['secim', 'Seçili nesneler']], 'a'), sg('Boyut', [[1, 'Ekran'], [2, 'Yüksek'], [4, 'Çok yüksek']], 'k'), sg('Zemin', [[0, 'Kâğıt'], [1, 'Saydam']], 'z'));
     g.prepend(k, p);
     const kp = E('<button type="button" class="ghost" id="expKopya">Panoya kopyala</button>'); d.querySelector('.dlg-foot').prepend(kp);
@@ -182,12 +189,13 @@
     /* PNG yeni yoldan; öteki biçimler var olan, sınanmış yoldan */
     $i('expGo').addEventListener('click', async e => {
       if (D.b !== 'png') { s.value = D.b; return } e.stopImmediatePropagation(); d.close();
-      try { const c = await resim(), bl = await new Promise(r => c.toBlob(r, 'image/png')); if (!bl) throw new Error('resim çok büyük, daha küçük boyut seç'); await kaydet(bl, (doc.title || 'notis').replace(/[\\/:*?"<>|]/g, '') + '.png') } catch (x) { toast.kritik('PNG oluşturulamadı: ' + (x && x.message || x)) }
+      try { const c = await resim(), bl = await new Promise(r => c.toBlob(r, 'image/png')); if (!bl) throw new Error('resim çok büyük, daha küçük boyut seç'); await kaydet(bl, dosyaAdi(doc.title) + '.png') } catch (x) { toast.kritik('PNG oluşturulamadı: ' + (x && x.message || x)) }
     }, true);
     function esle() {
       k.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.b === D.b)); s.value = D.b; s.dispatchEvent(new Event('change'));
       p.hidden = D.b !== 'png'; kp.hidden = D.b !== 'png'; $i('expGo').textContent = D.b === 'print' ? 'Yazdır' : 'Kaydet';
-      const sc = p.querySelector('[data-v=secim]'); sc.disabled = !(typeof selection !== 'undefined' && selection.length); if (sc.disabled && D.a === 'secim') D.a = 'sayfa';
+      D.a = D.ta;
+      const sc = p.querySelector('[data-v=secim]'); sc.disabled = !(typeof selection !== 'undefined' && selection.length); if (sc.disabled && D.a === 'secim') D.a = D.ta = 'sayfa';
       const sy = p.querySelector('[data-v=sayfa]'); sy.disabled = !!(scratch || boardMode()); if (sy.disabled && D.a === 'sayfa') D.a = 'icerik';
       p.querySelectorAll('.set-row').forEach(r => r.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === String(D[r.dataset.al]))));
     }
@@ -206,7 +214,8 @@
     INK.z = 1; INK.q = k; g.imageSmoothingQuality = 'high';
     try {
       g.setTransform(k, 0, 0, k, -x * k, -y * k);
-      if (!o.z) { g.fillStyle = kagitRengi(); g.fillRect(x, y, w, h); if (o.a === 'sayfa') { if (pg.bgImg && pg.bgImg.complete) drawPageBg(g, pg, pg.w, pg.h); paperPattern(g, pg.paper, 0, 0, pg.w, pg.h, pg) } }
+      if (!o.z && (boardMode() || pg.infinite) && !scratch) { g.fillStyle = boardBg(); g.fillRect(x, y, w, h); paperPattern(g, pg.paper, x, y, x + w, y + h); drawBoardStyle(g, x, y, x + w, y + h) }
+      else if (!o.z) { g.fillStyle = kagitRengi(); g.fillRect(x, y, w, h); if (o.a === 'sayfa') { if (pg.bgImg && pg.bgImg.complete) drawPageBg(g, pg, pg.w, pg.h); paperPattern(g, pg.paper, 0, 0, pg.w, pg.h, pg) } }
       for (const l of pg.layers) { if (!l.visible) continue; g.save(); g.globalAlpha = l.opacity; for (const q of cizimSirasi(l)) if (!ns || ns(q)) drawObj(g, q); g.restore() }
     } finally { INK.z = oz; INK.q = oq }
     return c;
@@ -249,6 +258,6 @@
     if (window.PAL_CMDS) { const e = window.PAL_CMDS; window.PAL_CMDS = function () { return [{ t: 'Kütüphane', k: 'CTRL+O', sec: 'Eylem', fn: kutuphane }, { t: 'Kâğıt ve şablonlar', k: 'CTRL+SHIFT+N', sec: 'Eylem', fn: () => proSablon.ac() }, { t: 'Kütüphane yedeği al', sec: 'Eylem', fn: yedekAl }, { t: 'PDF içinde ara', k: 'CTRL+F', sec: 'Gezinme', fn: () => window.proAra && proAra.ac() }].concat(e()) } }
   }
   kur();
-  const oac = LIB.openWork; LIB.openWork = async id => { const r = await oac(id); if (LIB.currentId() === id) { (EK[id] = EK[id] || {}).a = Date.now(); ekK() } return r };
+  const oac = LIB.openWork; LIB.openWork = async (id, sorma) => { const r = await oac(id, sorma); if (LIB.currentId() === id) { (EK[id] = EK[id] || {}).a = Date.now(); ekK() } return r };
   window.proArayuz = { kutuphane, resim, menu, kaydet, EK, tazele };
 })();

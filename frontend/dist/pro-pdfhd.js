@@ -22,7 +22,7 @@
   var kaynak = null, kaynakId = null, sifre = '';
   var isci = [], seq = 0, bekleyen = {};
   var canli = [];                         // {p, bm, w, t, b}
-  var durdu = 0, zmn = 0, acikSoz = null, metinler = {};
+  var durdu = 0, zmn = 0, acikSoz = null, acRj = null, nobet = 0, metinler = {};
 
   function log() { try { console.info.apply(console, ['[pdf]'].concat([].slice.call(arguments))) } catch (_) { } }
   function sanal(p) { return !!(p && typeof p.bg === 'string' && p.bg.slice(0, 4) === 'pdf:') }
@@ -53,6 +53,8 @@
     return k;
   }
   function kapat() {
+    /* Açılışı bekleyen söz askıda kalmaz: yoksa yükleme kartı sonsuza dek sayardı. */
+    nobet++; var y = acRj; acRj = null; if (y) { var h = new Error('kapandı'); h.vazgec = h.baska = 1; y(h) }
     isci.forEach(function (k) { try { k.w.terminate() } catch (_) { } }); isci = [];
     Object.keys(bekleyen).forEach(function (k) { try { bekleyen[k].rj(new Error('kapandı')) } catch (_) { } }); bekleyen = {};
     /* Kuyruktakiler de sonuçlanmalı: yoksa sayfa sonsuza dek "taranıyor" sayılır */
@@ -63,6 +65,7 @@
   function ac(blob, olculer, ilerle) {
     kaynak = blob instanceof Blob ? blob : new Blob([blob], { type: 'application/pdf' });
     acikSoz = new Promise(function (rs, rj) {
+      acRj = rj;
       var k = isciKur({
         hazir: rs, hata: rj, olcu: ilerle,
         sifre: function (m) {
@@ -75,6 +78,7 @@
       k.ac(olculer);
     });
     acikSoz.then(function (m) {
+      acRj = null;
       if (m.N > 1 && (navigator.hardwareConcurrency || 4) >= 4 && isci.length === 1) isciKur().ac(false);
     }, function () { });
     return acikSoz;
@@ -206,9 +210,10 @@
   async function kayittanYukle(id) {
     if (id && id === kaynakId && kaynak) { tetikle(); return true }
     kapat(); if (!id || !window.LIB || !LIB.getBlob) return false;
-    var b = await LIB.getBlob(id + ANAH); if (!b) return false;
-    kaynakId = id;
-    try { sifre = (await LIB.getBlob(id + ANAH + 'pw')) || '' } catch (_) { }
+    var n = nobet, b = await LIB.getBlob(id + ANAH), s = ''; if (!b || n !== nobet) return false;
+    try { s = (await LIB.getBlob(id + ANAH + 'pw')) || '' } catch (_) { }
+    if (n !== nobet) return false;                 // bu arada başka bir çalışma açıldı
+    kaynakId = id; sifre = s;
     try { await ac(b, false) } catch (e) { log('açılamadı', e); return false }
     tetikle(); return true;
   }

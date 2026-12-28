@@ -83,14 +83,28 @@
   function applyGlass() { root().style.setProperty("--glass", (PS.glass | 0) + "px"); }
   function applyWarm() {
     var v = PS.warm | 0;
-    root().style.setProperty("--pro-warm",
-      v <= 0 ? "none" : "sepia(" + (v / 160).toFixed(3) + ") brightness(" + (1 - v / 700).toFixed(3) + ")");
+    /* Çarpma katmanı: beyazın mavisi ve yeşili kısılır, mürekkep renkleri
+       birbirine karışmaz. Eskiden sepia kullanılıyordu; beyazı ısıtmıyor,
+       yalnız griye döndürüyordu. */
+    root().style.setProperty("--pro-warm", "none");
+    var g = document.getElementById("geceIsik");
+    if (v <= 0) { if (g) g.remove(); return; }
+    if (!g) { g = document.createElement("div"); g.id = "geceIsik"; document.body.appendChild(g); }
+    g.style.background = "rgb(255," + Math.round(255 - v * .52) + "," + Math.round(255 - v * 1.3) + ")";
   }
   function applyAccent() {
-    if (!PS.accent) { root().style.removeProperty("--acc"); root().style.removeProperty("--acc-ink"); return; }
+    if (!PS.accent) { root().style.removeProperty("--acc"); root().style.removeProperty("--acc-ink"); vurguKutusu(); return; }
     root().style.setProperty("--acc", PS.accent);
     root().style.setProperty("--acc-ink", luma(PS.accent) > 0.6 ? "#20160A" : "#FFFFFF");
   }
+  /* Kendi rengi seçilmemişse kutu, temanın o anki vurgu rengini gösterir */
+  function vurguKutusu() {
+    var i = document.getElementById("oAccent"); if (!i) return;
+    var c = PS.accent || getComputedStyle(root()).getPropertyValue("--acc").trim();
+    if (/^#[0-9a-f]{6}$/i.test(c)) i.value = c;
+  }
+  new MutationObserver(function () { vurguKutusu(); }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+  setTimeout(vurguKutusu, 2500);
   function luma(hex) {
     try {
       var n = parseInt(hex.slice(1), 16), r = (n >> 16 & 255) / 255, g = (n >> 8 & 255) / 255, b = (n & 255) / 255;
@@ -117,19 +131,26 @@
     } catch (_) {}
   }
   var nightTimer = null;
+  /* Gece koyu temaya geçer, gündüz KULLANICININ temasını geri getirir. Tema
+     zaten koyuysa hiç dokunmaz; gece elle başka tema seçilirse o gece karışmaz. */
+  function temaKoy(t) {
+    root().dataset.theme = t;
+    try { if (typeof renderThemes === "function") renderThemes(); if (typeof saveOpts === "function") saveOpts(); } catch (_) {}
+  }
+  function acikTema() { return luma(getComputedStyle(root()).getPropertyValue("--p1").trim()) > .5; }
   function applyAutoNight() {
     clearInterval(nightTimer); nightTimer = null;
-    if (!PS.autoNight) return;
+    var geri = function () { var g = PS.gunTema; PS.gunTema = ""; PS.geceAtla = false; if (g && root().dataset.theme === "ink") temaKoy(g); save(); };
+    if (!PS.autoNight) { if (PS.gunTema) geri(); return; }
     var tick = function () {
       /* Karanlık Mod arayüzü devraldıysa otomatik tema ona karışmaz —
          iki opsiyon aynı anda açıkken tema gidip gelmez. */
       try { if (window.proDark && proDark.active() && proDark.opts().ui) return; } catch (_) {}
-      var h = new Date().getHours();
-      var want = (h >= 19 || h < 7) ? "ink" : "light";
-      if (root().dataset.theme !== want) {
-        root().dataset.theme = want;
-        try { if (typeof renderThemes === "function") renderThemes(); } catch (_) {}
-      }
+      var h = new Date().getHours(), gece = h >= 19 || h < 7, su = root().dataset.theme || "ink";
+      if (!gece) { if (PS.gunTema || PS.geceAtla) geri(); return; }
+      if (PS.gunTema && su !== "ink") { PS.gunTema = ""; PS.geceAtla = true; save(); return; }
+      if (PS.gunTema || PS.geceAtla || !acikTema()) return;
+      PS.gunTema = su; save(); temaKoy("ink");
     };
     tick(); nightTimer = setInterval(tick, 60000);
   }

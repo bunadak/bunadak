@@ -37,10 +37,6 @@
     ['grafik', 'Grafik ve Tablo', ['Tablo', 'Pasta Grafiği', 'Sütun Grafiği', 'Çizgi Grafiği']],
   ];
 
-  /* Türkçe harfleri sadeleştir: "ucgen" de "Üçgen"i bulsun. */
-  const sade = (t) => String(t).toLocaleLowerCase('tr')
-    .replace(/ı/g, 'i').replace(/ş/g, 's').replace(/ğ/g, 'g')
-    .replace(/ü/g, 'u').replace(/ö/g, 'o').replace(/ç/g, 'c');
 
   function svgFor(polys, n) {
     return '<svg width="' + n + '" height="' + n + '" viewBox="0 0 100 100" aria-hidden="true">' +
@@ -51,14 +47,14 @@
   function kart(ad, polys) {
     const b = document.createElement('button');
     b.type = 'button'; b.className = 'sk-kart'; b.title = ad;
-    b.dataset.ara = sade(ad);
+    b.dataset.ara = ad;
     b.innerHTML = svgFor(polys, 34) + '<span class="sk-ad">' + ad + '</span>';
     b.addEventListener('click', () => { insertShape(polys); kapat() });
     return b;
   }
   function sembolKart(ch) {
     const b = document.createElement('button');
-    b.type = 'button'; b.className = 'sk-sem'; b.title = ch; b.dataset.ara = sade(ch);
+    b.type = 'button'; b.className = 'sk-sem'; b.title = ch; b.dataset.ara = ch;
     b.textContent = ch;
     b.addEventListener('click', () => { insertSymbol(ch); kapat() });
     return b;
@@ -150,7 +146,7 @@
     for (const g of gov.querySelectorAll('.sk-grup')) {
       let gorunen = 0;
       for (const k of g.children) {
-        const uy = !arama || k.dataset.ara.includes(q);
+        const uy = !arama || sadeAra(k.dataset.ara).includes(q);
         k.hidden = !uy; if (uy) gorunen++;
       }
       /* Arama sırasında bütün kategoriler taranır; aramasızken yalnız

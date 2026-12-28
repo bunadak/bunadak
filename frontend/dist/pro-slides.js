@@ -140,7 +140,7 @@
         inp.click();
       }
     } catch (err) {
-      try { alert("Slayt açılamadı:\n\n" + (err && err.message ? err.message : err)); } catch (_) {}
+      toast.kritik("Slayt açılamadı: " + (err && err.message ? err.message : err));
     } finally { SL.busy = false; }
   }
   window.proSlideOpen = pick;
@@ -154,7 +154,7 @@
    * Görseller doğrudan sayfaya yerleştirilir. Yerel API yoksa (tarayıcı)
    * uygulamanın orijinal dosya-seçme akışı aynen çalışır.
    * ==================================================================== */
-  var IMG_RE = /\.(png|jpe?g|webp|gif|bmp)$/i;
+  var IMG_RE = /\.(png|jpe?g|webp|gif|bmp|svg)$/i;
   async function importAny() {
     var A = api();
     if (!A || !A.PickDocFile || !A.SlidesToPDF) return false;   // tarayıcı: eski akış
@@ -169,24 +169,32 @@
         if (durl) placeImage(durl);
         return true;
       }
+      if (/\.(notis|notisyedek)$/i.test(nm)) {                  // kendi dosyalarımız
+        var nu = await A.ReadFileAsDataURL(path); if (!nu) return true;
+        var nf = new File([await (await fetch(nu)).blob()], nm);
+        if (/yedek$/i.test(nm)) { if (window.proYedek) await proYedek.yukle(nf) } else await importNotis(nf);
+        return true;
+      }
       var url = await A.SlidesToPDF(path);                      // belge → PDF
       if (!url) return true;
       SL.lastId = null;
       await importPDF(dataUrlToFile(url, nm.replace(/\.[^.]+$/, "") + ".pdf"));
       if (SL.lastId && window.LIB && LIB.openWork) await LIB.openWork(SL.lastId);
     } catch (err) {
-      try { alert("Dosya açılamadı:\n\n" + (err && err.message ? err.message : err)); } catch (_) {}
+      toast.kritik("Dosya açılamadı: " + (err && err.message ? err.message : err));
     } finally { SL.busy = false; }
     return true;
   }
   /* Görseli, uygulamanın kendi görsel yerleştirme davranışıyla aynı şekilde ekler */
   function placeImage(durl) {
+    if (window.yazilabilir && !yazilabilir()) return;
     var im = new Image();
+    im.onerror = function () { toast.kritik('Görsel açılamadı — dosya bozuk ya da desteklenmiyor.') };
     im.onload = function () {
       try {
         snapshot();
         var c = toDocCenterLocal();
-        var w = Math.min(420, im.width), h = w * im.height / im.width;
+        var iw = im.width || 300, w = Math.min(420, iw), h = w * (im.height || 200) / iw;
         layer().objects.push({ type: "image", x: c.x - w / 2, y: c.y - h / 2, w: w, h: h,
           rot: 0, src: durl, _img: im, opacity: 1 });
         redraw(); if (window.LIB) LIB.dirty();

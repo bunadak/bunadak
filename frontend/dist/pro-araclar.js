@@ -10,8 +10,8 @@
   const E = h => { const d = document.createElement('div'); d.innerHTML = h.trim(); return d.firstElementChild };
   const PX = v => v / view.s;                                    // ekran pikseli → belge birimi
   let tut = null;                                                // sürüklenen şey: {bir: fn(pt,e), son: fn()}
-  let imlec = null, onceki = 'smart';
-  const renkVer = c => { penColor = c; buildSwatches() };
+  let imlec = null, onceki = 'smart', oncekiCP = null;
+  const renkVer = c => { if (onceki === 'hl') { S.hlColor = c; saveOpts() } else { penColor = c; buildSwatches() } };
 
   /* ================================================= BOYA KOVASI
      Tıklanan yerin çevresini EKRANDAKİ gibi taramak yerine çizimler ayrı bir
@@ -106,6 +106,8 @@
 
   /* ================================================= RENK DAMLALIĞI */
   function pikselRengi(e) {
+    /* Karanlık modda ekrandaki renk çevrilmiştir: nesnenin kendi rengi alınır. */
+    if (window.proDark && proDark.active()) { const o = topHit(localPt(e)), c = o && (o.type === 'stroke' || o.type === 'text') && /^#[0-9a-f]{6}$/i.test(o.color) && o.color; if (c) return { x: Math.round((e.clientX - cv.getBoundingClientRect().left) * DPR), y: Math.round((e.clientY - cv.getBoundingClientRect().top) * DPR), c: c.toUpperCase() } }
     const r = cv.getBoundingClientRect(), x = Math.round((e.clientX - r.left) * cv.width / r.width), y = Math.round((e.clientY - r.top) * cv.height / r.height);
     try { const d = cv.getContext('2d').getImageData(x, y, 1, 1).data; return { x, y, c: '#' + [d[0], d[1], d[2]].map(v => v.toString(16).padStart(2, '0')).join('').toUpperCase() } } catch (_) { return null }
   }
@@ -122,6 +124,9 @@
     g.restore();
   }
 
+  /* damlalık bitince önceki kaleme — özel kalemse ona — dönülür */
+  function onceKalem() { const p = oncekiCP, i = p ? CPENS.indexOf(p) : -1, c = penColor; setTool(onceki); if (i >= 0) { applyCPen(i); penColor = c; buildSwatches() } }
+
   /* ================================================= YASLANAN CETVEL
      Kâğıdın üstünde duran saydam cetvel. Ortasından taşınır, ucundan döner;
      kenarına yakın başlayan her kalem çizgisi kenarı izler. */
@@ -129,7 +134,7 @@
   const CG = () => ({ L: C.L / 2, h: C.h / 2 });
   const ic = p => { const dx = p.x - C.x, dy = p.y - C.y, c = Math.cos(C.a), s = Math.sin(C.a); return { u: dx * c + dy * s, v: -dx * s + dy * c } };
   function cetvel(v) {
-    if (v === false || (C && v !== true)) C = null;
+    if (C) tasinma(); if (v === false || (C && v !== true)) C = null;
     else { const m = toDocCenterLocal(), r = stage.getBoundingClientRect(); C = { x: m.x, y: m.y, a: 0, L: PX(Math.min(620, r.width * .6)), h: PX(74), pg: page().id } }
     isaretle(); drawOverlay();
   }
@@ -179,6 +184,20 @@
     g.fillStyle = '#4F8CFF'; g.strokeStyle = '#fff'; g.lineWidth = 2 * p; g.beginPath(); g.arc(0, 0, 5 * p, 0, 7); g.fill(); g.stroke(); g.restore();
   }
 
+  /* Alet, ekranda durduğu yerde kalır: kaydırınca ve yakınlaştırınca yeniden
+     çizilir, sayfa değişince o sayfaya geçer. Görünür alanın dışında kaldıysa ortaya gelir. */
+  let gx = NaN, gy = 0, gs = 0, gc = -1;
+  function tasinma() {
+    const L = scratch ? [] : layout(), yer = o => { if (o.pg === page().id) return; const i = scratch ? -1 : doc.pages.findIndex(p => p.id === o.pg), m = toDocCenterLocal();
+      if (i >= 0 && L[i]) { const dx = L[i].x - L[cur].x, dy = L[i].y - L[cur].y, x = o.x + dx, y = o.y + dy, r = stage.getBoundingClientRect(); if (Math.abs(x - m.x) < r.width / view.s / 2 && Math.abs(y - m.y) < r.height / view.s / 2) { o.x = x; o.y = y; o.pg = page().id; return } }
+      o.x = m.x; o.y = m.y; o.pg = page().id };
+    if (C) yer(C); if (sim) yer(sim);
+  }
+  (window.cizimSonu = window.cizimSonu || []).push(() => {
+    if (view.x === gx && view.y === gy && view.s === gs && cur === gc) return; const sf = cur !== gc; gx = view.x; gy = view.y; gs = view.s; gc = cur;
+    if (!C && !sim && !(typeof protractor !== 'undefined' && protractor)) return; if (sf || (C && C.pg !== page().id) || (sim && sim.pg !== page().id)) tasinma(); if (!live) drawOverlay();
+  });
+
   /* ================================================= DURUM ÇUBUĞU (simetri) */
   let cub = null;
   function cubuk() {
@@ -193,7 +212,7 @@
   let bantT = null; const bantlar = () => page().layers.flatMap(l => l.visible && !l.locked ? l.objects.filter(o => o.bant) : []);
   const bantHedef = pt => { const a = bantT.a; let b = pt; const k = Math.atan2(pt.y - a.y, pt.x - a.x), y = Math.round(k / (Math.PI / 2)) * Math.PI / 2; if (Math.abs(k - y) < .13) { const L = dist(a, pt); b = { x: a.x + Math.cos(y) * L, y: a.y + Math.sin(y) * L } } return b };
   const bantNesne = b => ({ type: 'stroke', tool: 'smart', straight: true, bant: 1, acik: 0, color: S.bantR, size: S.bantW, opacity: 1, points: [{ ...bantT.a, p: .5 }, { x: b.x, y: b.y, p: .5 }] });
-  function bantCevir(o) { snapshot(); o.acik = o.acik ? 0 : 1; redraw() }
+  function bantCevir(o) { snapshotDeep(); o.acik = o.acik ? 0 : 1; redraw() }
 
   /* ================================================= BASILI TUTUNCA ŞEKLE ÇEVİR */
   let son = null;
@@ -234,7 +253,7 @@
       const bitti = new Promise(r => { kay.onstop = r }); du.disabled = ks.disabled = vd.disabled = true; vd.textContent = tr('Kaydediliyor…'); kay.start(500); git(); await bitti; ak.getTracks().forEach(q => q.stop()); kay = null; du.disabled = ks.disabled = vd.disabled = false; vd.textContent = tr('Video olarak kaydet');
       if (d.open) await proArayuz.kaydet(new Blob(pr, { type: tip.split(';')[0] }), (doc.title || 'Notis').replace(/[\\/:*?"<>|]/g, ' ').trim() + (tip.includes('mp4') ? '.mp4' : '.webm')); OZEL._video = pr.reduce((a, b) => a + b.size, 0);
     };
-    d.querySelector('.kapat').onclick = () => d.close(); d.addEventListener('close', () => { dur(); if (kay) try { kay.stop() } catch (_) { } d.remove() }); d.showModal(); cizK(); git(); OZEL._oyn = { git: v => { dur(); an = v * TOP; cizK() }, c, TOP };
+    d.querySelector('.kapat').onclick = () => d.close(); d.addEventListener('close', () => { dur(); if (kay) try { kay.stop() } catch (_) { } d.remove() }); d.showModal(); du.focus(); cizK(); git(); OZEL._oyn = { git: v => { dur(); an = v * TOP; cizK() }, c, TOP };
   }
 
   /* ================================================= STÜDYO PANELİ */
@@ -247,9 +266,10 @@
     ['oynat', 'Çizimi Oynat', 'Çizimin baştan oynar, video olarak kaydedilir.', () => oynat()]];
   const KALEM = ['Keçeli', 'Teknik', 'Kaligrafi', 'Fırça', 'Air Brush'], KISA = { 'Keçeli': 'Dolgun ve eşit', 'Teknik': 'İnce, sabit çizgi', 'Kaligrafi': 'Keski uç', 'Fırça': 'Kıl dokusu', 'Air Brush': 'Yumuşak püskürtme' };
   let pan = null;
+  addEventListener('notis:menukapat', () => panelKapat());
   function panelKapat() { if (pan) { pan.remove(); pan = null; const b = $i('studyoBtn'); if (b) b.classList.remove('on2') } }
   function galeri() {
-    if (pan) return panelKapat(); const btn = $i('studyoBtn');
+    if (pan) return panelKapat(); if (window.proKapat) proKapat.transient(); dispatchEvent(new Event('notis:menukapat')); const btn = $i('studyoBtn');
     pan = E('<div class="pop on oz-pan" role="dialog" aria-label="Stüdyo"><h4>Stüdyo araçları</h4><div class="oz-kart"></div><h4>Özel kalemler</h4><div class="oz-kalem"></div><h4>Çizgi biçimi</h4><div class="pk-seg secim" data-b></div></div>');
     for (const [id, ad, ac, fn] of KART) { const b = E('<button type="button"><i>' + I[id] + '</i><span><b>' + ad + '</b><small>' + ac + '</small></span>' + (KEYMAP[id] ? '<kbd>' + KEYMAP[id].toUpperCase() + '</kbd>' : '') + '</button>'); if ((id === 'kenar' && C) || (id === 'simetri' && sim) || tool === id) b.classList.add('on'); b.onclick = () => { panelKapat(); fn() }; pan.querySelector('.oz-kart').appendChild(b) }
     for (const ad of KALEM) {
@@ -263,9 +283,12 @@
     pan.style.left = Math.max(10, sol ? r.left - w - 12 : r.right + 12) + 'px'; pan.style.top = Math.max(10, Math.min(innerHeight - h - 10, r.bottom - h)) + 'px'; if (btn) btn.classList.add('on2');
   }
   const BIC = ['<svg width="26" height="10"><path d="M2 5h22" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>', '<svg width="26" height="10"><path d="M2 5h22" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="4.500 4.500"/></svg>', '<svg width="26" height="10"><path d="M2 5h22" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-dasharray=".010 5.400"/></svg>'];
-  function bicimler(sg) { ['Düz çizgi', 'Kesik çizgi', 'Noktalı çizgi'].forEach((a, i) => { const b = E('<button type="button" title="' + a + '" aria-label="' + a + '"' + ((S.cizgiB || 0) === i ? ' class="on"' : '') + '>' + BIC[i] + '</button>'); b.onclick = () => { S.cizgiB = i; saveOpts(); sg.querySelectorAll('button').forEach((q, j) => q.classList.toggle('on', j === i)); if (!sg.closest('#toolOpts')) renderOpts(); for (const o of selection) if (o.type === 'stroke' && !o.dol && !o.bant && o.tool !== 'hl') o.ds = i || undefined; if (selection.length) redraw() }; sg.appendChild(b) }) }
-  addEventListener('pointerdown', e => { if (pan && !pan.contains(e.target) && !(e.target.closest && e.target.closest('#studyoBtn'))) panelKapat() }, true);
-  addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (pan) { panelKapat(); e.stopPropagation(); return } if (document.querySelector('dialog[open]')) return; if (tool === 'damla') setTool(onceki); else if (C) cetvel(false); else if (sim) simetri(false) }, true);
+  function bicimler(sg) { ['Düz çizgi', 'Kesik çizgi', 'Noktalı çizgi'].forEach((a, i) => { const b = E('<button type="button" title="' + a + '" aria-label="' + a + '"' + ((S.cizgiB || 0) === i ? ' class="on"' : '') + '>' + BIC[i] + '</button>'); b.onclick = () => { S.cizgiB = i; saveOpts(); sg.querySelectorAll('button').forEach((q, j) => q.classList.toggle('on', j === i)); if (!sg.closest('#toolOpts')) renderOpts(); const L = selection.filter(o => o.type === 'stroke' && !o.dol && !o.bant && o.tool !== 'hl'); if (L.length) { stilAni('ds' + i); L.forEach(o => { o.ds = i || undefined }) } if (selection.length) redraw() }; sg.appendChild(b) }) }
+  addEventListener('pointerdown', e => { if (pan && !pan.contains(e.target) && !(e.target.closest && e.target.closest('#studyoBtn'))) { panelKapat(); window._menuKapandi = performance.now() } }, true);
+  addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (pan) { panelKapat(); e.stopPropagation(); return }
+    /* Tek Esc tek iş yapar: yazı kutusundayken ya da çizerken alet kapanmaz, alet kapandıysa sunum ve çözüm modu sürer. */
+    if (document.querySelector('dialog[open]') || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || yarimIs() || document.querySelector('.menu[role=menu],#palWrap.on')) return;
+    if (tool === 'damla') onceKalem(); else if (C) cetvel(false); else if (sim) simetri(false); else return; e.stopPropagation(); e.preventDefault() }, true);
 
   /* ================================================= RAY */
   function isaretle() { document.querySelectorAll('#rail .rtool').forEach(b => { if (b.dataset.t === 'kenar') b.classList.toggle('on2', !!C); if (b.dataset.t === 'simetri') b.classList.toggle('on2', !!sim) }) }
@@ -284,9 +307,9 @@
       const y = e.button === 0 && !['eraser', 'laser', 'damla', 'pan'].includes(tool) && cetvelNerede(pt);
       if (y === 'tasi') { const dx = C.x - pt.x, dy = C.y - pt.y; tut = { bir: q => { C.x = q.x + dx; C.y = q.y + dy } }; return true }
       if (y === 'don') { const a = C.a - Math.atan2(pt.y - C.y, pt.x - C.x); tut = { bir: q => { C.a = aciOtur(a + Math.atan2(q.y - C.y, q.x - C.x)) } }; return true }
-      if (tool === 'damla') { const r = pikselRengi(e); if (r) { renkVer(r.c); toast('Renk alındı: ' + r.c) } tut = {}; imlec = null; setTool(onceki); return true }
+      if (tool === 'damla') { const r = pikselRengi(e); if (r) { renkVer(r.c); toast('Renk alındı: ' + r.c) } tut = {}; imlec = null; onceKalem(); return true }
       if (tool !== 'kova' && tool !== 'bant') return false;
-      if (layer().locked) { toast.error('Bu katman kilitli 🔒 — çizmek için katman panelinden kilidi aç.'); return true }
+      if (!yazilabilir()) return true;
       if (tool === 'kova') { doldur(pt); tut = {}; return true }
       const v = bantlar().filter(o => hitTest(o, pt, 0)).pop(); bantT = { a: { x: pt.x, y: pt.y }, v }; tut = { bir: q => { if (dist(q, bantT.a) > PX(7)) bantT.v = null; bantT.b = bantT.v ? null : bantHedef(q) }, son: () => { const q = bantT; if (q.v) bantCevir(q.v); else if (q.b && dist(q.a, q.b) > PX(10)) { snapshot(); layer().objects.push(bantNesne(q.b)); redraw() } bantT = null } };
       return true;
@@ -300,6 +323,7 @@
     },
     kalk() { if (!tut) return false; const t = tut; tut = null; if (t.son) t.son(); drawOverlay(); return true },
     basla(o, e) { son = { x: e.clientX, y: e.clientY, t: performance.now() }; const p = o.points[0]; if (cetvelNerede(p) === 'kenar') { o._kn = Math.sign(ic(p).v) || 1; Object.assign(p, kenarla(o, p)) } },
+    iptal() { tut = null; if (bantT) { bantT = null; drawOverlay() } }, mesgul: () => !!(tut && (tut.bir || tut.son)),
     kenarla, eslesme, kopyala, cetvel, simetri, oynat, galeri, ray, sigdir, doldur,
     ciz(g) { eksenler(g); cetvelCiz(g); if (bantT && bantT.b) bantCiz(g, bantNesne(bantT.b)); if (tool === 'damla') buyutec(g) },
     secenek(box, A) {
@@ -308,13 +332,13 @@
       if (tool === 'bant') {
         const d = E('<div class="ctrl"></div>'); for (const c of ['#FFC94D', '#FF9EB5', '#8FD6B5', '#8DBBFF', '#C9B3FF', '#D8DCE6']) { const b = E('<button type="button" class="sw' + (c === S.bantR ? ' on' : '') + '" style="background:' + c + ';width:16px;height:16px"></button>'); b.onclick = () => { S.bantR = c; saveOpts(); renderOpts() }; d.appendChild(b) } box.appendChild(d);
         A.kay('Bant genişliği', '↕', 14, 90, 2, S.bantW, '', v => { S.bantW = v });
-        for (const [a, v] of [['Hepsini aç', 1], ['Hepsini kapat', 0]]) { const b = E('<button type="button" class="ghost oz-kucuk">' + a + '</button>'); b.onclick = () => { const L = bantlar().filter(o => !!o.acik !== !!v); if (!L.length) return; snapshot(); L.forEach(o => o.acik = v); redraw() }; box.appendChild(b) }
+        for (const [a, v] of [['Hepsini aç', 1], ['Hepsini kapat', 0]]) { const b = E('<button type="button" class="ghost oz-kucuk">' + a + '</button>'); b.onclick = () => { const L = bantlar().filter(o => !!o.acik !== !!v); if (!L.length) return; snapshotDeep(); L.forEach(o => o.acik = v); redraw() }; box.appendChild(b) }
       }
       if (['smart', 'ball', 'fountain', 'pencil'].includes(tool) && !(curCP && curCP.spray)) { const w = E('<div class="pk-seg secim oz-bic"></div>'); bicimler(w); box.appendChild(w) }
     }
   };
   /* damlalık bitince önceki kaleme dönülür */
-  const st = window.setTool; window.setTool = function (t) { if (t === 'damla' && tool !== 'damla') onceki = tool; const r = st.apply(this, arguments); if (t !== 'damla') imlec = null; if (tool === 'damla' || tool === 'kova' || tool === 'bant') stage.style.cursor = 'crosshair'; drawOverlay(); return r };
+  const st = window.setTool; window.setTool = function (t) { if (t === 'damla' && tool !== 'damla') { onceki = tool; oncekiCP = curCP } if (sim) delete sim.sec; const r = st.apply(this, arguments); if (t !== 'damla') imlec = null; if (tool === 'damla' || tool === 'kova' || tool === 'bant') stage.style.cursor = 'crosshair'; drawOverlay(); return r };
   /* cetvelin üstünde tekerlek: 1° (Shift ile 15°) döndürür */
   stage.addEventListener('wheel', e => { if (!C || e.ctrlKey) return; const y = cetvelNerede(localPt(e)); if (y !== 'tasi' && y !== 'don') return; e.preventDefault(); e.stopImmediatePropagation(); C.a += Math.sign(e.deltaY || e.deltaX) * (e.shiftKey ? 15 : 1) * Math.PI / 180; drawOverlay() }, { capture: true, passive: false });
   const rr = $i('rail'); if (rr) new ResizeObserver(() => sigdir()).observe(rr);

@@ -74,6 +74,7 @@
   }
 
   /* ---------------------------------------------------------- GİRİŞ */
+  let donus = null;                       // sunumdan önceki panel ve görünüm
   window.enterPresent = function () {
     if (presenting || entering) return;
     try { hideMiniBar() } catch (_) { }
@@ -81,7 +82,8 @@
     try { if (setDlg && setDlg.open) setDlg.close() } catch (_) { }
     try { if (expDlg && expDlg.open) expDlg.close() } catch (_) { }
     try { if (typeof scratch !== 'undefined' && scratch) exitScratch() } catch (_) { }
-    try { if (document.body.classList.contains('side-open')) $i('sideBtn').click() } catch (_) { }
+    donus = { yan: document.body.classList.contains('side-open'), v: { ...view }, sig: viewFitted, cur };
+    try { if (donus.yan) $i('sideBtn').click() } catch (_) { }
 
     prevTool = (typeof tool === 'string' ? tool : 'smart');
     presenting = true; entering = true;
@@ -138,8 +140,11 @@
     /* Izgara eski haline dönerken ölçü bir karede oturmuyor: tuval bit
        eşlemi ve sığdırma iki kez pekiştirilir, yoksa sunumdan çıkışta
        çalışma alanı bir öncekinden küçük kalıyordu. */
+    const d = donus; donus = null; if (d && d.yan && !document.body.classList.contains('side-open')) try { $i('sideBtn').click() } catch (_) { }
     const esitle = () => {
       try { resize() } catch (_) { }
+      /* Sayfa değişmediyse kullanıcı bıraktığı yere ve yakınlaştırmaya döner */
+      if (d && !d.sig && d.cur === cur) { view.x = d.v.x; view.y = d.v.y; view.s = d.v.s; viewFitted = false; $i('zoomLbl').textContent = Math.round(view.s * 100) + '%'; redraw(); drawOverlay(); return }
       try { (typeof fitSmart === 'function' ? fitSmart() : fit()) } catch (_) { }
     };
     setTimeout(esitle, 30);
@@ -214,12 +219,12 @@
 
   /* F5 — ayarlardan değiştirilebilen kısayol (KEYDEF.present) */
   window.addEventListener('keydown', (e) => {
-    const k = (typeof KEYMAP !== 'undefined' && KEYMAP.present) || 'F5';
+    const k = KEYMAP.present; if (!k || e.defaultPrevented) return;   // tuş boşaltıldıysa ya da kısayol atanıyorsa sunum açılmaz
     const tgt = e.target;
     if (tgt && (tgt.tagName === 'INPUT' || tgt.tagName === 'TEXTAREA' || tgt.isContentEditable)) return;
     if (e.ctrlKey || e.altKey || e.metaKey) return;
     if (e.key === k || e.key.toLowerCase() === String(k).toLowerCase()) {
-      e.preventDefault();
+      e.preventDefault(); if (e.repeat || document.querySelector('dialog[open]')) return;   // açık pencerenin arkasında sunum başlamaz
       presenting ? exitPresent() : enterPresent();
     }
   }, { capture: true });

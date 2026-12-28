@@ -24,7 +24,7 @@
   const GRUPLAR = [
     ['Araçlar', ['select', 'pan', 'smart', 'ball', 'fountain', 'pencil', 'hl', 'rgb', 'eraser',
       'text', 'line', 'compass', 'prot', 'shapes', 'kova', 'damla', 'kenar', 'simetri', 'bant', 'oynat', 'laser', 'spot', 'solve']],
-    ['Görünüm', ['fit', 'zoom100', 'darkMode', 'panelCycle', 'sidePanel', 'boardSwap']],
+    ['Görünüm', ['present', 'fit', 'zoom100', 'darkMode', 'panelCycle', 'sidePanel', 'boardSwap']],
     ['Çizim ve Sayfa', ['randColor', 'blackPen', 'rgbCycle', 'wipe']],
   ];
 
@@ -56,7 +56,7 @@
     ['[', 'Kalemi incelt'],
     [']', 'Kalemi kalınlaştır'],
     ['+ / −', 'Yakınlaştır / uzaklaştır'],
-    ['1 – 6', 'Kalem profiline geç'],
+    ['1 – 6', 'Kayıtlı kaleme geç'],
     ['X', 'Son iki kalem arasında geç'],
     ['Enter', 'Yazmaya başla (imlecin olduğu yerde)'],
     ['Esc', 'Vazgeç · kutuyu kapat'],
@@ -64,14 +64,10 @@
     ['Del', 'Seçimi sil'],
     ['PgUp / PgDn', 'Önceki / sonraki sayfa'],
     ['Alt + ↑ / ↓', 'Önceki / sonraki yer imi'],
-    ['F5', 'Sunum modu'],
     ['F11', 'Tam ekran'],
     ['Sağ tuş (basılı)', 'Hareket halkası'],
   ];
 
-  const sade = (t) => String(t).toLocaleLowerCase('tr')
-    .replace(/ı/g, 'i').replace(/ş/g, 's').replace(/ğ/g, 'g')
-    .replace(/ü/g, 'u').replace(/ö/g, 'o').replace(/ç/g, 'c');
 
   function tusAdi(k) {
     if (!k) return '—';
@@ -131,7 +127,7 @@
     for (const [tus, ne] of SABIT) {
       const r = document.createElement('div');
       r.className = 'ks-sat ks-sabit';
-      r.dataset.ara = sade(ne + ' ' + tus);
+      r.dataset.ara = ne; r.dataset.tus = tus;
       r.innerHTML = '<span class="ks-ad">' + ne + '</span><kbd class="ks-kap sabit">' + tus + '</kbd>';
       stbl.appendChild(r);
     }
@@ -146,14 +142,14 @@
     inp.addEventListener('input', suz);
     inp.addEventListener('keydown', e => {
       e.stopPropagation();
-      if (e.key === 'Escape' && inp.value) { inp.value = ''; suz() }
+      if (e.key === 'Escape' && inp.value) { e.preventDefault(); inp.value = ''; suz() }
     });
   }
 
   function satir(act, lbl, cakisma) {
     const r = document.createElement('div');
     r.className = 'ks-sat' + (cakisma ? ' cak' : '');
-    r.dataset.ara = sade(lbl + ' ' + (KEYMAP[act] || ''));
+    r.dataset.ara = lbl; r.dataset.tus = KEYMAP[act] || '';
     const ad = document.createElement('span'); ad.className = 'ks-ad'; ad.textContent = lbl;
     const kb = document.createElement('kbd');
     kb.className = 'ks-kap'; kb.tabIndex = 0;
@@ -170,7 +166,7 @@
       if (yeni) { yeni.classList.add('rec'); yeni.textContent = 'tuşa bas…' }
     };
     kb.__act = act;
-    kb.addEventListener('click', bas);
+    r.addEventListener('click', bas);                // bütün satır tıklanır
     kb.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); bas(e) } });
     r.append(ad, kb);
     return r;
@@ -183,7 +179,7 @@
     for (const g of document.querySelectorAll('#keyList .ks-grup')) {
       let n = 0;
       for (const r of g.querySelectorAll('.ks-sat')) {
-        const uy = !q || r.dataset.ara.includes(q);
+        const uy = !q || (sadeAra(r.dataset.ara) + ' ' + sade(r.dataset.tus)).includes(q);
         r.hidden = !uy; if (uy) n++;
       }
       g.hidden = n === 0; bulunan += n;

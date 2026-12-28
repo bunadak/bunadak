@@ -13,6 +13,7 @@ package main
 //  2. LibreOffice / soffice (kuruluysa — Office olmayan makineler için)
 
 import (
+	"context"
 	"encoding/base64"
 	"errors"
 	"os"
@@ -20,11 +21,20 @@ import (
 	"path/filepath"
 	"strings"
 	"syscall"
+	"time"
 )
 
+// Dönüştürücü en çok bu kadar bekletir: görünmeyen bir pencerede soru soran
+// Office, kullanıcıyı sonsuza dek "hazırlanıyor" yazısıyla bırakmasın.
+const convTimeout = 150 * time.Second
+
 // hidden çalıştırır — dönüşüm sırasında konsol penceresi parlamasın.
-func runHidden(name string, args ...string) error {
-	cmd := exec.Command(name, args...)
+func runHidden(env []string, name string, args ...string) error {
+	ctx, cancel := context.WithTimeout(context.Background(), convTimeout)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, name, args...)
+	cmd.Env = append(os.Environ(), env...)
+	cmd.WaitDelay = 5 * time.Second
 	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
 	return cmd.Run()
 }
@@ -49,29 +59,36 @@ func pdfDataURL(b []byte) string {
 	return "data:application/pdf;base64," + base64.StdEncoding.EncodeToString(b)
 }
 
-// powershell betiğini gizli çalıştırır.
-func runPS(script string) {
-	_ = runHidden("powershell", "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", script)
+// powershell betiğini gizli çalıştırır. Dosya yolları betiğe YAZILMAZ, ortam
+// değişkeniyle geçer: adında $, ters tırnak ya da çift tırnak olan dosyalar da açılır ve
+// dosya adı hiçbir koşulda komut olarak yorumlanamaz.
+func runPS(script, in, out string) {
+	_ = runHidden([]string{"NOTIS_IN=" + in, "NOTIS_OUT=" + out}, "powershell", "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", script)
 }
 
 // officeScript belge türüne uygun COM betiğini üretir ("" = uygun COM yok).
-func officeScript(ext, in, out string) string {
+func officeScript(ext string) string {
 	switch ext {
 	case ".pptx", ".ppt", ".pptm", ".odp", ".pps", ".ppsx":
+		// PowerPoint tek örnek çalışır: kullanıcının açık sunusu varsa New-Object
+		// O pencereye bağlanır. Quit yalnız başka sunu açık değilken çağrılır.
 		return `$ErrorActionPreference='Stop'
 $app = New-Object -ComObject PowerPoint.Application
+$once = $app.Presentations.Count
 try {
-  $pres = $app.Presentations.Open("` + in + `", $true, $false, $false)
-  $pres.SaveAs("` + out + `", 32)
-  $pres.Close()
-} finally { $app.Quit() }`
+  $app.DisplayAlerts = 1
+  $pres = $app.Presentations.Open($env:NOTIS_IN, -1, 0, 0)
+  try { $pres.SaveAs($env:NOTIS_OUT, 32) } finally { $pres.Close() }
+} finally { if ($once -eq 0 -and $app.Presentations.Count -eq 0) { $app.Quit() } }`
 	case ".docx", ".doc", ".docm", ".odt", ".rtf", ".txt":
 		return `$ErrorActionPreference='Stop'
 $app = New-Object -ComObject Word.Application
 $app.Visible = $false
+$app.DisplayAlerts = 0
+$app.AutomationSecurity = 3
 try {
-  $doc = $app.Documents.Open("` + in + `", $false, $true)
-  $doc.SaveAs([ref]"` + out + `", [ref]17)
+  $doc = $app.Documents.Open($env:NOTIS_IN, $false, $true)
+  $doc.SaveAs([ref]$env:NOTIS_OUT, [ref]17)
   $doc.Close([ref]$false)
 } finally { $app.Quit() }`
 	case ".xlsx", ".xls", ".xlsm", ".ods", ".csv":
@@ -79,9 +96,10 @@ try {
 $app = New-Object -ComObject Excel.Application
 $app.Visible = $false
 $app.DisplayAlerts = $false
+$app.AutomationSecurity = 3
 try {
-  $wb = $app.Workbooks.Open("` + in + `")
-  $wb.ExportAsFixedFormat(0, "` + out + `")
+  $wb = $app.Workbooks.Open($env:NOTIS_IN, 0, $true)
+  $wb.ExportAsFixedFormat(0, $env:NOTIS_OUT)
   $wb.Close($false)
 } finally { $app.Quit() }`
 	}
@@ -114,8 +132,8 @@ func convertToPDF(path string) (string, error) {
 	out := filepath.Join(tmp, "belge.pdf")
 
 	// 1) Office COM — en yüksek sadakat
-	if s := officeScript(ext, path, out); s != "" {
-		runPS(s)
+	if s := officeScript(ext); s != "" {
+		runPS(s, path, out)
 		if b, err := os.ReadFile(out); err == nil && len(b) > 1024 {
 			return pdfDataURL(b), nil
 		}
@@ -123,7 +141,7 @@ func convertToPDF(path string) (string, error) {
 
 	// 2) LibreOffice — her türü çevirir
 	if so := soffice(); so != "" {
-		_ = runHidden(so, "--headless", "--norestore", "--convert-to", "pdf", "--outdir", tmp, path)
+		_ = runHidden(nil, so, "-env:UserInstallation=file:///"+filepath.ToSlash(filepath.Join(tmp, "lo")), "--headless", "--norestore", "--convert-to", "pdf", "--outdir", tmp, path)
 		guess := filepath.Join(tmp, strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))+".pdf")
 		if b, err := os.ReadFile(guess); err == nil && len(b) > 1024 {
 			return pdfDataURL(b), nil
