@@ -1552,7 +1552,7 @@ function sealOrphanLive(force){
    değdiyse yaptığı iş geri sarılır, söz kalemindir. Yok sayılan temasın hiçbir
    olayı uygulamaya ulaşmaz: kendi iptali de sürmekte olan çizgiyi bölemez.
 ============================================================ */
-const AVUC={yok:new Set(),kalem:null,t:-1e9,tik:-1};
+const AVUC={yok:new Set(),kalem:null,yakin:false,t:-1e9,tik:-1};
 let _jest=null;
 const tuvalMi=t=>t===cv||t===ovl||t===stage;
 function jestBasla(e){const p=page();_jest={id:e.pointerId,t:performance.now(),p,ust:sonu(p._undo),redo:p._redo.slice()}}
@@ -1578,33 +1578,41 @@ function jestSuruyor(){
 }
 window.addEventListener('pointerdown',e=>{
   if(e.pointerType==='touch'){
-    AVUC.yok.delete(e.pointerId);
-    if(AVUC.kalem!=null||(tuvalMi(e.target)&&performance.now()-AVUC.t<500)){
-      AVUC.yok.add(e.pointerId);AVUC.tik=e.pointerId;e.stopImmediatePropagation();e.preventDefault()}
+    avucBitti(e.pointerId);
+    if((AVUC.kalem!=null&&pointers.has(AVUC.kalem))||(tuvalMi(e.target)&&kalemVar())){
+      avucYok(e.pointerId);AVUC.tik=e.pointerId;e.stopImmediatePropagation();e.preventDefault()}
     return}
   if(e.pointerType==='pen'){AVUC.kalem=e.pointerId;AVUC.t=performance.now()}
   if(!tuvalMi(e.target))return;
   let vardi=false;
-  for(const[id,i]of[...pointers])if(i.tip==='touch'){vardi=true;AVUC.yok.add(id);pointers.delete(id)}
+  for(const[id,i]of[...pointers])if(i.tip==='touch'){vardi=true;avucYok(id);pointers.delete(id)}
   if(!vardi)return;
   if(pinch){if(performance.now()-pinch.t<700){view.s=pinch.s;view.x=pinch.vx;view.y=pinch.vy;$('#zoomLbl').textContent=Math.round(view.s*100)+'%'}pinch=null}
   if(panning){view.x=panning.vx;view.y=panning.vy;panning=false}
   jestGeriSar();
 },true);
-for(const t of ['pointermove','pointerrawupdate','pointerup','pointercancel'])window.addEventListener(t,e=>{
-  if(e.pointerType==='pen'){AVUC.t=performance.now();
-    if(e.pointerId===AVUC.kalem&&(t==='pointerup'||t==='pointercancel'||(t==='pointermove'&&!e.buttons)))AVUC.kalem=null;return}
+/* KALEM YOLUNA DOKUNULMAZ: burada kalemin hareketlerini dinleyen HİÇBİR şey
+   yoktur. Ham hareket olayını (pointerrawupdate) dinlemek bile tarayıcının kalem
+   akışını değiştirir. Kalemin yakında olduğu yalnız ekrana girişinden ve çıkışından
+   anlaşılır; hareket, yalnız yok sayılan bir temas varken ve onun için dinlenir. */
+const avucHareket=e=>{if(AVUC.yok.has(e.pointerId))e.stopImmediatePropagation()};
+function avucYok(id){if(!AVUC.yok.size)window.addEventListener('pointermove',avucHareket,true);AVUC.yok.add(id)}
+function avucBitti(id){if(AVUC.yok.delete(id)&&!AVUC.yok.size)window.removeEventListener('pointermove',avucHareket,true)}
+function kalemVar(){const t=performance.now()-AVUC.t;return (AVUC.kalem!=null&&pointers.has(AVUC.kalem))||t<500||(AVUC.yakin&&t<60000)}
+for(const t of ['pointerup','pointercancel'])window.addEventListener(t,e=>{
+  if(e.pointerType==='pen'){AVUC.t=performance.now();if(e.pointerId===AVUC.kalem)AVUC.kalem=null;return}
   if(!AVUC.yok.has(e.pointerId))return;
-  if(t==='pointerup'||t==='pointercancel')AVUC.yok.delete(e.pointerId);
-  e.stopImmediatePropagation();
+  avucBitti(e.pointerId);e.stopImmediatePropagation();
 },true);
+window.addEventListener('pointerover',e=>{if(e.pointerType==='pen'){AVUC.yakin=true;AVUC.t=performance.now()}},true);
+window.addEventListener('pointerout',e=>{if(e.pointerType==='pen'&&!e.relatedTarget){AVUC.yakin=false;AVUC.t=performance.now()}},true);
 window.addEventListener('click',e=>{if(e.pointerType==='touch'&&e.pointerId===AVUC.tik){AVUC.tik=-1;e.stopImmediatePropagation();e.preventDefault()}},true);
 
 stage.addEventListener('pointerdown',e=>{
   if(e.target!==cv&&e.target!==ovl&&e.target!==stage)return;
   /* İki parmak dışındaki fazladan temas ve süren işin üstüne gelen temas yok sayılır. */
   if(e.pointerType==='touch'&&pointers.size&&!pointers.has(e.pointerId)&&
-     (pointers.size>1||[...pointers.values()][0].tip!=='touch'||jestSuruyor())){AVUC.yok.add(e.pointerId);return}
+     (pointers.size>1||[...pointers.values()][0].tip!=='touch'||jestSuruyor())){avucYok(e.pointerId);return}
   if(e.pointerType!=='touch'&&pointers.size&&!pointers.has(e.pointerId)){sealOrphanLive(true);pointers.clear()}   // fare ile kalem birlikte "iki parmak" değildir
   commitText(); // açık metin kutusu varsa ÖNCE kaydet — yoksa blur'dan önce içerik sıfırlanıp yazı kayboluyordu
   const yut=miniBar.classList.contains('on')||!!document.querySelector('.pop.on')||performance.now()-(window._menuKapandi||-1e9)<60||undefined;
@@ -1668,7 +1676,7 @@ stage.addEventListener('pointerdown',e=>{
 });
 stage.addEventListener('pointermove',e=>{
   if(rightState){if(ringOpen)ringMove(e);return}
-  const info=pointers.get(e.pointerId);if(info){info.yol+=Math.hypot(e.clientX-info.x,e.clientY-info.y);info.x=e.clientX;info.y=e.clientY}
+  const info=pointers.get(e.pointerId);if(info){if(info.tip==='touch')info.yol+=Math.hypot(e.clientX-info.x,e.clientY-info.y);info.x=e.clientX;info.y=e.clientY}
   if(pinch&&pointers.size===2){const[a,b]=[...pointers.values()];const d=Math.hypot(a.x-b.x,a.y-b.y);
     const ns=clamp(pinch.s*d/pinch.d,.1,8);const cx=(a.x+b.x)/2,cy=(a.y+b.y)/2;const k=ns/pinch.s;const r=stageRect||(stageRect=stage.getBoundingClientRect());
     zoomAnSakla();
