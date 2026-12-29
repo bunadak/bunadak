@@ -1,24 +1,20 @@
 /* =============================================================================
- * Notis PRO — İZ MOTORU  (kalemin çizdiği yol → ekrandaki mürekkep)
+ * Notis PRO — İZ MOTORU  ·  "SON SÖZ"
  *
- * Üç söz verir ve üçü de yapıdan gelir, ayardan değil:
+ * Tek kural: EKRANA DÜŞEN MÜREKKEP SON HÂLİDİR. Gösterilen hiçbir nokta sonradan
+ * yer değiştirmez, incelmez, silinmez; kalem kalkınca da düzeltme yapılmaz.
  *
- *   1) GECİKME YOK — mürekkep kalemin tam altında biter. Eski motor titremeyi
- *      One-Euro süzgeciyle siliyordu; süzgeç geçmişe ağırlık verdiği için
- *      gövde kalemin 12-24 px GERİSİNDE kalıyor, arası düz bir parçayla
- *      kapatılıyordu. Harfler de o ölçüde küçülüyordu (2,2 px'e kadar).
- *      Burada her nokta, iki yanındaki noktalarla birlikte yerel bir eğriye
- *      (ikinci derece, en küçük kareler) oturtulur: simetrik olduğu için faz
- *      kayması, eğriliği taşıdığı için kavis küçülmesi yoktur.
+ * Eski motor çizgiyi kalemin tam ucuna kadar gösteriyor, ama son 16-30 pikseli
+ * her karede yeniden hesaplıyordu: uç titriyor, yazı göz önünde toparlanıyordu.
+ * Artık düzeltme GÖSTERMEDEN önce biter. Bir örnek ancak ilerisinde yeterince
+ * yol görününce (hızlı elde `sr` px, yavaş elde `tr` ms ve en az `sm` px, duran
+ * elde DUR ms) kesinleşir ve yalnız kesinleşen kısım çizilir. Aradaki birkaç
+ * piksel görünmez: imleç figürü mürekkebin ucunda, aynı karede yürür
+ * (bkz. pro-cursor.js · ucaTak).
  *
- *   2) GERİDE OYNAMA YOK — bir noktanın penceresi dolduğu an (en çok ~30 ms)
- *      konumu ve kalınlığı DONAR; sonra hiçbir şey onu değiştiremez.
- *
- *   3) KALKIŞTA DÜZELTME YOK — kaydedilen çizgi, son karede görünen çizginin
- *      kendisidir. Kalem kalkınca ayrıca bir işlem çalışmaz.
- *
- * Pencere kendini daraltır: yerel eğri elin yolundan `tol` kadar saparsa (harf
- * köşesi, küçük halka) pencere küçülür; köşe köşe kalır, kavis yerinde durur.
+ * Her nokta, iki yanındaki yolla yerel bir ikinci derece eğriye oturtulur:
+ * faz kayması yok, kavis küçülmesi yok. Eğri elin yolundan `tol` kadar saparsa
+ * (harf köşesi, küçük halka) pencere küçülür; köşe köşe kalır.
  * ========================================================================== */
 (function () {
   "use strict";
@@ -39,30 +35,33 @@
   function save() { try { (window.notisLsSet || function (k, v) { localStorage.setItem(k, v); })(KEY, JSON.stringify(P)); } catch (_) {} }
   function $id(x) { return document.getElementById(x); }
 
-  /* T: iki yana bakılan süre (ms) · S: iki yana en az yol (ekran px)
-     tol: yerel eğrinin elden izin verilen ortalama sapması (ekran px) */
+  /* T, S: geriye bakılan en az süre (ms) ve yol (ekran px) · tol: izin verilen sapma
+     sr, tr, sm: ileriye bakış; sr hızlı elde yol, tr+sm yavaş elde süre ve en az yol */
   var LV = {
-    kapali:   { T: 7,  S: 2.4, tol: .45 },
-    light:    { T: 18, S: 8,  tol: .55 },
-    balanced: { T: 32, S: 16, tol: .75 },
-    max:      { T: 44, S: 22, tol: .95 },
-    ultra:    { T: 58, S: 28, tol: 1.2 }
+    kapali:   { T: 7,  S: 2.4, tol: .45, sr: 1.6, tr: 6,  sm: 1.1 },
+    light:    { T: 18, S: 10, tol: .55, sr: 5,  tr: 14, sm: 3 },
+    balanced: { T: 32, S: 18, tol: .75, sr: 8,  tr: 24, sm: 6 },
+    max:      { T: 44, S: 26, tol: .95, sr: 14, tr: 34, sm: 10 },
+    ultra:    { T: 58, S: 34, tol: 1.2, sr: 22, tr: 46, sm: 15 }
   };
-  var ADIM = 1.1, ENCOK = 34;            // örnek aralığı ve pencerenin üst sınırı (ekran px)
+  var SUZ = [20, 15, 6, 1];               // son süzgeç: yedi noktalı, simetrik
+  var ADIM = 1.1, ENCOK = 36, DUR = 90;  // örnek aralığı, geriye pencerenin üst sınırı (ekran px), duran el (ms)
 
   function yeni(o) {
     var z = 1; try { z = o.__zz || Math.max(.05, view.s || 1); } catch (_) {}
     var L = P.on ? (LV[P.level] || LV.balanced) : LV.kapali;
     var k = o.cp ? .8 + .9 * (o.cp.stab || 0) : .85 + .8 * (o.__sb != null ? o.__sb : S.stab || 0);   // kalemin kendi sabitleyicisi pencereyi genişletir
     if (!P.on) k = 1;
+    var M = PEN_MODEL[o.tool];
     return { z: z, adim: ADIM / z, T: L.T * k, S: L.S * k / z, tol: L.tol / z, mx: ENCOK * Math.max(1, k) / z,
-             ri: 0, cur: null, acc: 0, h: [], g: [], b: [], out: [], don: 0, pdon: 0, uc: 0, gec: 0, bitti: false };
+             sr: L.sr * k / z, tr: L.tr * k, sm: L.sm * k / z, uc: M && !o.cp ? Math.min(M.cap, o.size * 2.4) : 0,
+             kw: 1 - Math.exp(-ADIM / z / Math.max(1.6 / z, o.size * .45)), e1: null, e2: 0,
+             ri: 0, cur: null, acc: 0, h: [], g: [], out: [], don: 0, gos: 0, gs: 0, bitti: false };
   }
 
   /* 1) ham noktaları eşit aralıklı örneklere çevir — artımlı */
   function besle(st, R) {
     var h = st.h, i;
-    if (st.gec) { h.length -= st.gec; st.gec = 0; }
     if (!st.ri) { var r = R[0]; h.push({ x: r.x, y: r.y, t: r.t || 0, p: r.p == null ? .5 : r.p, s: 0 }); st.cur = h[0]; st.ri = 1; }
     for (i = st.ri; i < R.length; i++) {
       var a = st.cur, q = R[i], c = { x: q.x, y: q.y, t: q.t == null ? a.t + 4 : q.t, p: q.p == null ? .5 : q.p };
@@ -77,17 +76,27 @@
       st.acc = d - (gid - st.adim); st.cur = c;
     }
     st.ri = R.length;
-    /* kalemin şu anki yeri: her karede yenilenen tek örnek */
-    if (st.acc > st.adim * .08) { var L = h[h.length - 1], e = st.cur; h.push({ x: e.x, y: e.y, t: e.t, p: e.p, s: L.s + st.acc }); st.gec = 1; }
+  }
+  /* kalemin tam yeri: yalnız el durunca ya da kalkınca örnek olur */
+  function ucuEkle(st) {
+    if (st.acc < st.adim * .08) return; var h = st.h, L = h[h.length - 1], e = st.cur;
+    h.push({ x: e.x, y: e.y, t: e.t, p: e.p, s: L.s + st.acc }); st.acc = 0;
   }
 
-  /* 2) i. örneği komşularıyla yerel eğriye oturt. Dönen: pencere doldu mu */
+  /* 2) i. örneğin ileri sınırı: kesinleşmesine yeten ilk örnek; yoksa -1 */
+  function ileri(st, i) {
+    var h = st.h, n = h.length, c = h[i], b = i;
+    while (++b < n) {
+      var q = h[b], s = q.s - c.s, t = q.t - c.t;
+      if (s >= st.sr || (t >= st.tr && s >= st.sm) || t >= DUR) return b;
+    }
+    return -1;
+  }
+  /* i. örneği [geri, b] aralığıyla yerel eğriye oturt */
   var _x = 0, _y = 0;
-  function oturt(st, i) {
-    var h = st.h, n = h.length, c = h[i], a = i, b = i, S0 = st.S, T = st.T, mx = st.mx;
+  function oturt(st, i, b) {
+    var h = st.h, c = h[i], a = i, S0 = st.S, T = st.T, mx = st.mx;
     while (a > 0 && (c.s - h[a - 1].s <= mx) && (c.s - h[a].s < S0 || c.t - h[a].t < T)) a--;
-    while (b < n - 1 && (h[b + 1].s - c.s <= mx) && (h[b].s - c.s < S0 || h[b].t - c.t < T)) b++;
-    var dolu = b < n - 1 - st.gec;
     for (var tur = 0; ; tur++) {
       var hl = c.s - h[a].s + st.adim, hr = h[b].s - c.s + st.adim;
       var s0 = 0, s1 = 0, s2 = 0, s3 = 0, s4 = 0, x0 = 0, x1 = 0, x2 = 0, y0 = 0, y1 = 0, y2 = 0, j, u, w, q;
@@ -101,8 +110,8 @@
       if (b - a < 3 || Math.abs(det) < 1e-9 * s0 * s0 * s0) { _x = c.x; _y = c.y; if (b - a >= 1 && s0 > 0 && a < i && b > i) { _x += x0 / s0; _y += y0 / s0; } break; }
       var ax = (x0 * A + x1 * B + x2 * C) / det, ay = (y0 * A + y1 * B + y2 * C) / det;
       /* sapma denetimi: birinci ve ikinci katsayılar yalnız burada gerekir */
-      var D = s0 * s4 - s2 * s2, E = s1 * s2 - s0 * s3, F = s0 * s2 - s1 * s1;
-      var bx = (x0 * B + x1 * D + x2 * E) / det, by = (y0 * B + y1 * D + y2 * E) / det, cx = (x0 * C + x1 * E + x2 * F) / det, cy = (y0 * C + y1 * E + y2 * F) / det;
+      var DD = s0 * s4 - s2 * s2, E = s1 * s2 - s0 * s3, F = s0 * s2 - s1 * s1;
+      var bx = (x0 * B + x1 * DD + x2 * E) / det, by = (y0 * B + y1 * DD + y2 * E) / det, cx = (x0 * C + x1 * E + x2 * F) / det, cy = (y0 * C + y1 * E + y2 * F) / det;
       var e = 0;
       for (j = a; j <= b; j++) { q = h[j]; u = (q.s - c.s) / S0; dx = c.x + ax + u * (bx + u * cx) - q.x; dy = c.y + ay + u * (by + u * cy) - q.y; e += dx * dx + dy * dy; }
       e = Math.sqrt(e / (b - a + 1));
@@ -111,17 +120,14 @@
       while (a < i && c.s - h[a].s > kl) a++;
       while (b > i && h[b].s - c.s > kr) b--;
     }
-    return dolu;
   }
 
-  /* 3) KALINLIK — hız ekran biriminde ve MUTLAK ölçülür. Eskiden çizginin
-     kendi ortanca hızına bölünüyordu: çizgi uzadıkça ortanca, onunla da
-     geride kalan kalınlık değişiyordu. */
-  function baski(st, o, i) {
-    var h = st.h, n = h.length, c = h[i], a = i, b = i, W = o.gb ? 14 : 42, Y = 3 / st.z;
+  /* 3) KALINLIK — hız ekran biriminde ve MUTLAK ölçülür, ileriye yalnız
+     kesinleşme sınırına kadar bakılır; ardından yol boyunca süzülür. */
+  function baski(st, o, i, enb) {
+    var h = st.h, c = h[i], a = i, b = i, W = o.gb ? 14 : 42, Y = 3 / st.z;
     while (a > 0 && (c.t - h[a - 1].t < W || c.s - h[a].s < Y)) a--;
-    while (b < n - 1 && (h[b + 1].t - c.t < W || h[b].s - c.s < Y)) b++;
-    c.k = b < n - 1 - st.gec;
+    while (b < enb && (h[b + 1].t - c.t < W || h[b].s - c.s < Y)) b++;
     if (o.gb) { var t = 0; for (var j = a; j <= b; j++) t += h[j].p; return t / (b - a + 1); }
     var dt = h[b].t - h[a].t, v = dt > 0 ? (h[b].s - h[a].s) * st.z / dt : 0, M = PEN_MODEL[o.tool];
     if (!M || o.cp) return .5;
@@ -129,44 +135,85 @@
     return M.base + (1 - M.base) / (1 + Math.pow(v / .62, M.exp));
   }
 
-  /* DIŞA TEK GİRİŞ — o.points: ham el yolu. Dönen dizi motorun kendi dizisidir. */
+  /* i. örneği kesinleştir: konum, kalınlık, baştaki incelme */
+  function kesinle(st, o, i, b) {
+    oturt(st, i, b); st.g[i] = { x: _x, y: _y };
+    var r = baski(st, o, i, b); if (st.e1 == null) st.e1 = st.e2 = st.p0 != null ? st.p0 : r;
+    st.e1 += (r - st.e1) * st.kw; st.e2 += (st.e1 - st.e2) * st.kw;
+    var p = st.e2, u = st.uc && st.p0 == null ? st.h[i].s / st.uc : 1, M = PEN_MODEL[o.tool];
+    if (u < 1) { var tm = ucKat(M, st.uc, o.size); p *= tm + (1 - tm) * u * (2 - u); }
+    st.g[i].p = p;
+  }
+  /* Yuvarlama kayıttakinin aynısı ve BURADA yapılır: püskürtme gibi noktadan
+     noktaya sayan dokular, kalem kalkınca yeniden dağılmaz. */
+  function y3(v) { return Math.round(v * 1e3) / 1e3; }
+  function y1(v) { return Math.round(v * 10) / 10; }
+  /* 4) kesinleşen örnekleri çıktıya ekle: kısa simetrik süzgeç + aralara dört noktalı bölme */
+  function ekle(st, son) {
+    var g = st.g, h = st.h, out = st.out, n = g.length, i;
+    for (i = st.gs; i < n - (son ? 0 : SUZ.length - 1); i++) {
+      var q = g[i], m = { x: 0, y: 0 }, K = Math.min(i, n - 1 - i, SUZ.length - 1), tw = 0;
+      for (var k = -K; k <= K; k++) { var w = SUZ[Math.abs(k)] * (K < SUZ.length - 1 ? 1 - Math.abs(k) / (K + 1) : 1); m.x += w * g[i + k].x; m.y += w * g[i + k].y; tw += w; }
+      m.x /= tw; m.y /= tw;
+      out[2 * i] = { x: y3(m.x), y: y3(m.y), t: y1(h[i].t), p: y3(q.p) };
+    }
+    var y0 = Math.max(0, st.gs - 2), ys = i; st.gs = i;
+    for (i = y0; i < ys - 1; i++) if (!out[2 * i + 1]) {
+      if (i + 2 >= ys && !son) break;
+      var A = out[i ? 2 * i - 2 : 0], B = out[2 * i], C = out[2 * i + 2], E = out[i + 2 < ys ? 2 * i + 4 : 2 * i + 2];
+      out[2 * i + 1] = { x: y3((-A.x + 9 * B.x + 9 * C.x - E.x) / 16), y: y3((-A.y + 9 * B.y + 9 * C.y - E.y) / 16), t: y1((B.t + C.t) / 2), p: y3((B.p + C.p) / 2) };
+    }
+    return son ? 2 * ys - 1 : Math.max(0, 2 * (ys - 2) + 1);      // gösterilebilir nokta sayısı
+  }
+
+  /* ÇİZERKEN — yalnız kesinleşmiş mürekkep. simdi: karenin saati (ms).
+     Dönen: { pts, bekle } · bekle: kalem dursa da gelecek karede gösterilecek var. */
+  function canli(o, simdi) {
+    var R = o.points; if (!R || !R.length) return { pts: [], bekle: false };
+    var st = o.__iz || (o.__iz = yeni(o)); if (st.bitti) return { pts: st.out, bekle: false };
+    besle(st, R);
+    var h = st.h, n, i, b, durgun = simdi != null && simdi - st.cur.t >= DUR;
+    if (durgun) ucuEkle(st); n = h.length;
+    for (i = st.don; i < n; i++) {
+      b = ileri(st, i); if (b < 0) { if (simdi == null || simdi - h[i].t < DUR) break; b = n - 1; }
+      kesinle(st, o, i, b);
+    }
+    st.don = i;
+    var N = ekle(st, false), bitik = durgun && st.don >= n;
+    if (bitik) N = Math.max(N, ekle(st, true));
+    if (N > st.gos) st.gos = N;
+    st.goss = st.gos ? h[Math.min(n - 1, st.gos >> 1)].s : 0;
+    if (bitik) st.dg = st.gos;                          // el durdu: çizgi kalemin tam yerine kadar kapandı
+    /* Bekleyince beliren nokta, ilk mürekkep kesinleşene kadar ekranda kalır. */
+    if (!st.gos && st.p0 != null) return { pts: [{ x: R[0].x, y: R[0].y, p: st.p0, t: R[0].t }], bekle: !bitik };
+    return { pts: st.out.slice(0, st.gos), bekle: !bitik, acik: !bitik && st.gos - (st.dg || 0) > 8 };
+  }
+
+  /* Kalem kâğıda değdi, henüz kıpırdamadı: el durunca nokta belirir. Çizgi
+     buradan sürerse başı o noktadan ince olmaz (baştaki incelme kapanır). */
+  function nokta(o, simdi) {
+    var R = o.points, e = R[R.length - 1]; if (simdi - e.t < DUR) return { pts: [], bekle: true };
+    var st = o.__iz || (o.__iz = yeni(o)), M = PEN_MODEL[o.tool];
+    if (st.p0 == null) st.p0 = o.gb ? e.p : !M || o.cp ? .5 : o.tool === "smart" || o.tool === "rgb" ? .98 : 1;
+    return { pts: [{ x: R[0].x, y: R[0].y, p: st.p0, t: R[0].t }], bekle: false };
+  }
+
+  /* KAYIT ve ÖNİZLEME — tamamı. Gösterilmiş kısım aynen kalır; kalemin kalktığı yere
+     kadarki son birkaç piksel eklenir ve incelme YALNIZ orada olur. */
   function iz(o, son) {
     var R = o.points; if (!R || !R.length) return R;
     var st = o.__iz || (o.__iz = yeni(o)); if (st.bitti) return st.out;
-    besle(st, R);
-    var h = st.h, g = st.g, b = st.b, out = st.out, n = h.length, i;
+    if (!son) return canli(o, null).pts;
+    besle(st, R); ucuEkle(st);
+    var h = st.h, n = h.length, i, b, out = st.out;
     if (n < 2) return R.length > 1 ? R.slice(0, 2) : R;
-    var ilk = st.don, art = true;
-    g.length = n;
-    for (i = ilk; i < n; i++) { var d = oturt(st, i); g[i] = { x: _x, y: _y, t: h[i].t }; if (art && d) st.don = i + 1; else art = false; }
-    /* tek geçişlik üç noktalı süzgeç: pencere değişimlerinin dikişini alır */
-    var b0 = Math.max(0, ilk - 1); b.length = n;
-    for (i = b0; i < n; i++) {
-      var q = g[i];
-      if (i && i < n - 1) { var q0 = g[i - 1], q2 = g[i + 1]; b[i] = { x: (q0.x + 2 * q.x + q2.x) / 4, y: (q0.y + 2 * q.y + q2.y) / 4, t: q.t }; }
-      else b[i] = { x: q.x, y: q.y, t: q.t };
-    }
-    var pi = st.pdon, pa = true;
-    for (i = pi; i < n; i++) { h[i].pr = baski(st, o, i); if (pa && h[i].k) st.pdon = i + 1; else pa = false; }
-    /* ara noktalar: dört noktalı, eğriyi olduğu gibi sürdüren bölme */
-    var k0 = Math.max(0, b0 - 2); out.length = 2 * n - 1;
-    for (i = k0; i < n; i++) {
-      out[2 * i] = b[i];
-      if (i < n - 1) { var A = b[i ? i - 1 : 0], B = b[i], C = b[i + 1], E = b[i + 2 < n ? i + 2 : n - 1];
-        out[2 * i + 1] = { x: (-A.x + 9 * B.x + 9 * C.x - E.x) / 16, y: (-A.y + 9 * B.y + 9 * C.y - E.y) / 16, t: (B.t + C.t) / 2 }; }
-    }
-    /* uçlar: kalemin ucu gibi kısa ve sabit boylu; gövdeye dokunmaz */
-    var M = PEN_MODEL[o.tool], T = h[n - 1].s, uc = 0, tm = 1;
-    if (M && !o.cp) { uc = Math.min(M.cap, o.size * 2.4, T * .3); tm = ucKat(M, uc, o.size); }
-    var bas = uc !== st.uc ? 0 : Math.max(0, Math.min(pi, k0, st.ucBas == null ? 0 : st.ucBas) - 2);
-    st.uc = uc; st.ucBas = n;
-    for (i = bas; i < n; i++) {
-      var s = h[i].s, e = Math.min(s, T - s), pr = i && i < n - 1 ? (h[i - 1].pr + 2 * h[i].pr + h[i + 1].pr) / 4 : h[i].pr;
-      if (T - s < uc * 1.2 + st.adim * 2 && i < st.ucBas) st.ucBas = i;
-      out[2 * i].p = uc && e < uc ? pr * (tm + (1 - tm) * e / uc) : pr;
-      if (i > bas || i) out[2 * i - 1].p = ((out[2 * i - 2].p == null ? pr : out[2 * i - 2].p) + out[2 * i].p) / 2;
-    }
-    if (son) st.bitti = true;
+    for (i = st.don; i < n; i++) { b = ileri(st, i); kesinle(st, o, i, b < 0 ? n - 1 : b); }
+    st.don = n; ekle(st, true); out.length = 2 * n - 1;
+    var T = h[n - 1].s, g0 = st.goss || 0, kal = T - g0, uc = Math.min(st.uc, kal, T * .5), M = PEN_MODEL[o.tool];
+    o.__kal = kal;
+    if (uc > 0) { var tm = ucKat(M, uc, o.size);
+      for (i = out.length - 1; i >= 0; i--) { var s = i & 1 ? (h[i >> 1].s + h[(i >> 1) + 1].s) / 2 : h[i >> 1].s, u = (T - s) / uc; if (u >= 1) break; out[i].p *= tm + (1 - tm) * u * (2 - u); } }
+    st.bitti = true;
     return out;
   }
 
@@ -233,5 +280,5 @@
   /* Kusursuz Çizgi katmanı seviyeyi dışarıdan kurabilsin */
   function setLevel(lv) { if (!LV[lv]) return; P.level = lv; save(); }
   function setOn(v) { P.on = !!v; save(); var i = $id("oSilk"); if (i) i.checked = P.on; }
-  window.proSilk = { iz: iz, jitter: jitter, opts: function () { return P; }, setLevel: setLevel, setOn: setOn, LV: LV };
+  window.proSilk = { iz: iz, canli: canli, nokta: nokta, jitter: jitter, opts: function () { return P; }, setLevel: setLevel, setOn: setOn, LV: LV };
 })();

@@ -166,8 +166,28 @@
       ringSVG(fig, edge, ink) + body(fig, ink, edge) + "</svg>";
     var hx = Math.round(t.x * k + pay), hy = Math.round(t.y * k + pay);
     var url = "data:image/svg+xml;base64," + btoa(unescape(encodeURIComponent(svg)));
+    resim = { url: url, T: T, hx: hx, hy: hy };
     return 'url("' + url + '") ' + hx + " " + hy + ", crosshair";
   }
+
+  /* ------------------------------------------------ ÇİZERKEN UCA TAKILI FİGÜR
+     Çizgi sürerken sistem imleci gizlenir; aynı figür mürekkebin bittiği yere,
+     mürekkeple aynı karede konur. Kalem kalkınca sistem imleci geri gelene
+     kadar figür yerinde bekler: arada boş kare kalmaz. */
+  var resim = null, uc = null, takili = false, ucT = 0;
+  function tak(x, y) {
+    if (!resim || !document.body.classList.contains("pro-cur")) return birak();
+    if (!uc) { uc = document.createElement("img"); uc.id = "ucFigur"; uc.alt = ""; uc.setAttribute("aria-hidden", "true"); uc.draggable = false; document.body.appendChild(uc); }
+    if (uc.dataset.u !== resim.url) { uc.src = resim.url; uc.dataset.u = resim.url; uc.style.width = uc.style.height = resim.T + "px"; }
+    var d = window.devicePixelRatio || 1, yer = function (v) { return Math.round(v * d) / d; };
+    uc.style.transform = "translate3d(" + yer(x - resim.hx) + "px," + yer(y - resim.hy) + "px,0)";
+    if (!takili) { takili = true; clearTimeout(ucT); uc.style.display = "block"; document.body.classList.add("uc-takili"); }
+  }
+  function birak() {
+    if (!takili) return; takili = false; document.body.classList.remove("uc-takili");
+    clearTimeout(ucT); ucT = setTimeout(function () { if (uc && !takili) uc.style.display = "none"; }, 60);
+  }
+  window.proImlec = { tak: tak, birak: birak };
 
   /* --------------------------------------------------------------- UYGULA */
   var PENS = { smart: 1, ball: 1, fountain: 1, pencil: 1, hl: 1, rgb: 1, sticker: 1 };
@@ -191,6 +211,7 @@
 
   function sync() {
     try {
+      if (takili && !(typeof live !== "undefined" && live && live.type === "stroke")) birak();   // güvenlik ağı
       /* Kaydırma sırasında karışma: uygulamanın kendi imleci (grab) görünsün */
       var panning = false;
       try { panning = (typeof spaceHeld !== "undefined" && spaceHeld) ||

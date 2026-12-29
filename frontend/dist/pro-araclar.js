@@ -218,7 +218,7 @@
   let son = null;
   setInterval(() => {
     if (!S.tutSekil || !live || live.type !== 'stroke' || live._tut || !son || live.tool === 'hl' || live.points.length < 8 || performance.now() - son.t < 520) return;
-    const src = { ...live, points: livePts(live).map(q => ({ ...q })) }; for (const k of ['__iz', '_kn', 'cp', 'yut']) delete src[k];
+    const src = { ...live, points: livePts(live).map(q => ({ ...q })) }; for (const k of ['__iz', '__kal', '_egri', '_kn', 'cp', 'yut']) delete src[k];
     const f = recognizeShape(src); if (f) { live._tut = f; requestLiveDraw(liveEv) } else son.t = performance.now() + 400;
   }, 90);
 

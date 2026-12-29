@@ -19,8 +19,7 @@
     draw: [
       ['Çizgi', [
         ['sInkQSeg', 'Çizgi netliği', 'Kenarların ne kadar ince tarandığı. Net çoğu ekranda en iyisidir.'],
-        ['sStabSeg', 'Titreme azaltma', 'Seçili kalem için. Her kalem kendi değerini hatırlar.'],
-        ['sPredict', 'Mürekkebi uca yapıştır', 'Son birkaç pikseli ekran kartı çizer, mürekkep kalemin hemen altında görünür. Uçta titreşim görürsen kapat.']]],
+        ['sStabSeg', 'Titreme azaltma', 'Seçili kalem için. Her kalem kendi değerini hatırlar.']]],
       ['Otomatik düzeltme', [
         ['sTutSekil', 'Basılı tutunca şekle çevir', 'Çizgiyi bitirince kalemi kaldırmadan yarım saniye bekle: daire, kare ya da çizgi düzgün hâline gelir.'],
         ['sShape', 'Şekilleri düzelt', 'Elle çizdiğin kare, daire ve ok düzgün şekle dönüşür.'],

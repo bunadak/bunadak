@@ -138,7 +138,7 @@ toast.uyar=(m)=>{if(_uyari&&_uyari.m===m&&performance.now()-_uyari.t<3600)return
 toast.action=(m,label,fn,ms)=>toastShow(String(m),{action:label,onAction:fn,ms:ms==null?8000:ms});
 window.toast=toast;
 
-const S={smooth:.45,stab:.22,pressure:true,predict:false,ucYakin:true,cizgiB:0,tutSekil:false,kovaD:'duz',bantR:'#FFC94D',bantW:26,shapeFix:false,snapHl:true,miniBar:true,ring:true,grain:true,leftHanded:false,
+const S={smooth:.45,stab:.22,pressure:true,predict:false,cizgiB:0,tutSekil:false,kovaD:'duz',bantR:'#FFC94D',bantW:26,shapeFix:false,snapHl:true,miniBar:true,ring:true,grain:true,leftHanded:false,
   unit:'cm',eraseSplit:false,lasso:false,
   snapGrid:false,grid:20,guides:true,angleSnap:false,laser:'#FF4D5E',spot:150,spotDim:88,
   /* Lazer · spot · iletki ayarları — üst çubuktaki opsiyonlardan gelir.
@@ -677,14 +677,16 @@ function paperPattern(c,pp,x0,y0,x1,y1){
 /* ============================================================
    NESNE ÇİZİMİ
 ============================================================ */
-function strokePath(c,pts){if(pts.length<2)return;c.beginPath();c.moveTo(pts[0].x,pts[0].y);
+/* Yol HER durumda sıfırlanır: eskiden tek noktada hiçbir şey yapmadan dönüyor,
+   ardından gelen stroke() bir önceki çizginin yolunu yeniden basıyordu. */
+function strokePath(c,pts){c.beginPath();if(!pts.length)return;c.moveTo(pts[0].x,pts[0].y);if(pts.length<2){c.lineTo(pts[0].x,pts[0].y);return}
   for(let i=1;i<pts.length-1;i++){const mx=(pts[i].x+pts[i+1].x)/2,my=(pts[i].y+pts[i+1].y)/2;c.quadraticCurveTo(pts[i].x,pts[i].y,mx,my)}
-  c.lineTo(pts.at(-1).x,pts.at(-1).y)}
+  if(!pts.acik)c.lineTo(pts.at(-1).x,pts.at(-1).y)}          // süren çizgi son iki noktanın ortasında biter: oradan sonrası da aynı eğriyle devam eder
 /* KALİTELİ MÜREKKEP: değişken kalınlıklı stroke'u TEK dolgu poligonu olarak çizer.
    Eski yöntem (segment segment çizim) yarı saydam uçların üst üste binmesiyle
    'noktalı' görünüm yaratıyordu; tek dolguda alfa üniform — tükenmez gibi
    kesintisiz, ama basınca/hıza duyarlı gerçek mürekkep. */
-function fillInkStroke(c,rawPts,widthAt){
+function fillInkStroke(c,rawPts,widthAt,SON){              // SON: "son söz" motorunun çizgisi (o.iz===2), değeri kalemin boyu
   // ardışık çakışık noktaları ele (sıfır yön vektörü kalınlığı söndürür)
   const pts=[rawPts[0]];
   for(let i=1;i<rawPts.length;i++){const q=rawPts[i],l=pts[pts.length-1];
@@ -704,7 +706,7 @@ function fillInkStroke(c,rawPts,widthAt){
      seçilebilen kalınlık geçişleri durur, boğum bırakan kısa dalga gider.
      Pencere simetrik ve yereldir, arkada kalan gövdeyi oynatmaz. */
   const hw=Math.min(24,Math.round(Math.max(mx*.9,1.6)/Math.max(adim,1e-6)));
-  if(hw>0&&L>4)for(let tur=0;tur<2;tur++){
+  if(!SON&&hw>0&&L>4)for(let tur=0;tur<2;tur++){
     const O=new Float64Array(L+1);for(let i=0;i<L;i++)O[i+1]=O[i]+W[i];
     const N=new Float64Array(L);
     for(let i=0;i<L;i++){const k=Math.min(hw,i,L-1-i);N[i]=(O[i+k+1]-O[i-k])/(2*k+1)}
@@ -712,8 +714,11 @@ function fillInkStroke(c,rawPts,widthAt){
   }
   /* YÖN — kalın çizgide normal, küçük konum gürültüsünü yarıçapla çarpıp
      kenara taşır. Yön, yarıçapın küçük bir kesri boyunca okunur. */
-  const hd=Math.max(1,Math.min(6,Math.round(mx*.12/Math.max(adim,1e-6))));
-  const hu=Math.max(hd,Math.min(Math.round(mx*.3/Math.max(adim,1e-6)),(L-1)>>2));
+  /* SON: ölçüler çizginin boyuna değil yalnız kaleme bağlıdır; çizgi uzadıkça
+     geride kalan kenar bir piksel bile oynamaz. */
+  const ad=SON?kum[Math.min(L-1,8)]/Math.min(L-1,8):adim;
+  const hd=Math.max(1,Math.min(6,Math.round((SON||mx)*.12/Math.max(ad,1e-6))));
+  const hu=SON?hd:Math.max(hd,Math.min(Math.round(mx*.3/Math.max(adim,1e-6)),(L-1)>>2));
   const DX=new Float64Array(L),DY=new Float64Array(L);
   for(let i=0;i<L;i++){
     /* Uçta tek komşuya bakmak kapağı rastgele yöne çevirir, uçta küçük bir
@@ -724,6 +729,9 @@ function fillInkStroke(c,rawPts,widthAt){
     if(d<1e-6){const a2=pts[Math.max(0,i-1)],b2=pts[Math.min(L-1,i+1)];dx=b2.x-a2.x;dy=b2.y-a2.y;d=Math.hypot(dx,dy)||1}
     DX[i]=dx/d;DY[i]=dy/d;
   }
+  /* SÜREN ÇİZGİ — son hd nokta yalnız YÖN okumak içindir, çizilmez. Kenar, sonraki
+     karede de aynı olacağı yerde (iki noktanın ortasında) yuvarlak uçla biter. */
+  if(rawPts.acik&&L>hd+3){fillInkAcik(c,pts,W,DX,DY,kum,L-1-hd);return}
   const lx=i=>pts[i].x-DY[i]*W[i]/2,ly=i=>pts[i].y+DX[i]*W[i]/2;
   const rx=i=>pts[i].x+DY[i]*W[i]/2,ry=i=>pts[i].y-DX[i]*W[i]/2;
   c.beginPath();
@@ -742,8 +750,12 @@ function fillInkStroke(c,rawPts,widthAt){
      kenarı kendi üstüne katlanır: dışta köşe kesik kalır, içte iğne deliği
      açılır. O noktalara aynı yola, AYNI yönde tam daire eklenir; tek dolgu
      olduğu için saydam mürekkepte üst üste binme izi bırakmaz. */
+  keskinDolgu(c,pts,W,DX,DY,kum,L-1);
+  c.fill();
+}
+function keskinDolgu(c,pts,W,DX,DY,kum,SN){
   let son=-1e9;
-  for(let i=1;i<L-1;i++){
+  for(let i=1;i<SN;i++){
     const ds=kum[i+1]-kum[i-1];if(!(ds>0))continue;
     const cr=Math.abs(DX[i-1]*DY[i+1]-DY[i-1]*DX[i+1]),dt=DX[i-1]*DX[i+1]+DY[i-1]*DY[i+1];
     const don=Math.atan2(cr,dt);
@@ -751,7 +763,17 @@ function fillInkStroke(c,rawPts,widthAt){
       const w=W[i]/2;c.moveTo(pts[i].x+w,pts[i].y);c.arc(pts[i].x,pts[i].y,w,0,Math.PI*2,true);son=kum[i];
     }
   }
-  c.fill();
+}
+function fillInkAcik(c,pts,W,DX,DY,kum,E){
+  const X=(i,s)=>pts[i].x-s*DY[i]*W[i]/2,Y=(i,s)=>pts[i].y+s*DX[i]*W[i]/2;
+  c.beginPath();c.moveTo(X(0,1),Y(0,1));
+  for(let i=1;i<E;i++)c.quadraticCurveTo(X(i,1),Y(i,1),(X(i,1)+X(i+1,1))/2,(Y(i,1)+Y(i+1,1))/2);
+  const mx=(pts[E-1].x+pts[E].x)/2,my=(pts[E-1].y+pts[E].y)/2,x1=(X(E-1,1)+X(E,1))/2,y1=(Y(E-1,1)+Y(E,1))/2,x2=(X(E-1,-1)+X(E,-1))/2,y2=(Y(E-1,-1)+Y(E,-1))/2;
+  c.arc(mx,my,Math.hypot(x1-mx,y1-my),Math.atan2(y1-my,x1-mx),Math.atan2(y2-my,x2-mx),true);
+  for(let i=E-1;i>0;i--)c.quadraticCurveTo(X(i,-1),Y(i,-1),(X(i,-1)+X(i-1,-1))/2,(Y(i,-1)+Y(i-1,-1))/2);
+  c.lineTo(X(0,-1),Y(0,-1));
+  {const a=Math.atan2(DY[0],DX[0]);c.arc(pts[0].x,pts[0].y,W[0]/2,a-Math.PI/2,a+Math.PI/2,true)}
+  c.closePath();keskinDolgu(c,pts,W,DX,DY,kum,E);c.fill();
 }
 /* ============ PRO KALEM SANAT KATMANI ============
    Her kalem kendi imzasını kazanır. Tüm efektler DETERMİNİSTİK
@@ -774,6 +796,7 @@ function offsetRail(pts,d){ // yol boyunca ±d ofsetli ray (fosforlu pigment ken
     let dx=b.x-a.x,dy=b.y-a.y;const n=Math.hypot(dx,dy)||1;
     out[i]={x:pts[i].x-dy/n*d,y:pts[i].y+dx/n*d};
   }
+  out.acik=pts.acik;
   return out;
 }
 function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
@@ -963,7 +986,7 @@ function kesikParca(o,P){
       else if(ic){par.push(q);out.push(par);par=null;ic=false;hedef+=bos}
       else{par=[q];ic=true;hedef+=dolu}}
     s+=L;if(ic&&par)par.push(b)}
-  if(ic&&par&&par.length>1)out.push(par);
+  if(ic&&par&&par.length>1){par.acik=P.acik;out.push(par)}     // süren çizginin son parçası da ucunu oynatmadan uzar
   return out;
 }
 /* --- BOYA KOVASI dolgusu: kapalı bölgenin çevresi (delikler köprüyle bağlı) --- */
@@ -1003,7 +1026,7 @@ function drawStroke(c,o){
     if(!KIP){const z=hlBolge(o);if(z.r.length){hlBolgeCiz(c,o,z);return}KIP=z.t}
     if(o._canli)KIP='source-over'}                          // canlıda karışımı kaplama tuvalinin kendisi yapar (drawLive)
   const pts=proInkPts(o);if(!pts||!pts.length)return;
-  if(o.ds&&!o.nk&&pts.length>1){for(const P of kesikParca(o,pts))drawStroke(c,{...o,ds:0,nib:o.nib===0?1:o.nib,points:P,straight:o.straight,nk:P.length<2?1:0,__ready:1});return}
+  if(o.ds&&!o.nk&&pts.length>1){for(const P of kesikParca(o,pts))drawStroke(c,{...o,ds:0,te:0,nib:o.nib===0?1:o.nib,points:P,straight:o.straight,nk:P.length<2?1:0,__ready:1});return}
   if(o.fx&&o.fx.s){drawSpray(c,o);return}                 // Air Brush özel dalı
   if(o.nk){c.save();c.globalAlpha*=o.opacity;c.fillStyle=o.color;if(KIP)c.globalCompositeOperation=KIP;
     c.beginPath();c.arc(pts[0].x,pts[0].y,Math.max(.4,o.size*(o.tool==='hl'?.5:.62)),0,7);c.fill();c.restore();return}
@@ -1030,7 +1053,11 @@ function drawStroke(c,o){
      kısaltabilir. Sivri uçta geçerlidir. */
   const TPW=Math.max(1,o.tp==null?6:o.tp);
   const TPU=Math.max(TPW*.6,o.size*TPW*.16); // nokta → belge birimi; kalın kalemde uç kalınlıkla orantılı uzar
-  const nibEnd=(s,T)=>NIB===0?(d=>.3+.7*d*(2-d))(Math.max(0,Math.min(1,s/TPU,(T-s)/TPU))):1;
+  /* "Son söz" çizgisinde uç incelmesi yalnız kalem kalkarken eklenen son
+     parçada olur (o.te, kalem boyu cinsinden); çizerken uç incelip kalınlaşmaz. */
+  const SON=o.iz===2?Math.max(.5,o.size):0,TE=SON?(o.te||0)*o.size:1e9;
+  const sona=(s,T,u)=>TE>0?(T-s)/Math.min(u,TE):1;
+  const nibEnd=(s,T)=>NIB===0?(d=>.3+.7*d*(2-d))(Math.max(0,Math.min(1,s/TPU,sona(s,T,TPU)))):1;
   if(o.tool==='smart'){const L=pts.length,EG=ENGINE_DEFAULTS,FX=o.fx;
     const PRO=S.proPens?1.12:1;               // Pro: kalınlık tepkisi zenginleşir
     /* TEK RENK, TEK DOLGU. Burada üç "imza" katmanı vardı: kaydırılmış koyu
@@ -1044,7 +1071,7 @@ function drawStroke(c,o){
       let w=Math.max(.4,o.size*NW*nibEnd(sy,T)*(0.45+1.25*pr));
       if(FX&&FX.cp)w=clamp(w,EG.minWidth,EG.maxWidth*Math.max(1,o.size/6)); // motor sınırı — yalnız çark kalemleri
       return w;
-    });
+    },SON);
     const WETX=(FX&&FX.w)||0;
     if(WETX>.12){                                            // çift-ton: koyu ıslak çekirdek
       c.save();c.globalAlpha*=clamp(WETX*.5,.08,.42);
@@ -1062,7 +1089,7 @@ function drawStroke(c,o){
     fillInkStroke(c,pts,(pt,i,n,sy,T)=>{
       const pr=.5+(((pt&&pt.p)??.5)-.5)*PKK;
       return Math.max(.4,o.size*NW*nibEnd(sy,T)*(0.35+1.35*pr));
-    });
+    },SON);
       if(S.proPens){
         c.save();c.globalAlpha*=.26;c.lineWidth=o.size*NW*.52;strokePath(c,pts);c.stroke();c.restore();  // koyu mürekkep çekirdeği
         /* PRO İMZA: ıslak mürekkep parlaklığı — çizginin bir yanında ince ışık şeridi */
@@ -1091,9 +1118,9 @@ function drawStroke(c,o){
        kalınlıkta yazar: yalnız kalkışta, gerçek mesafeyle hafifçe incelir. */
     const uc=Math.min(3,o.size*1.4);
     fillInkStroke(c,pts,(pt,i,n,sy,T)=>{
-      const d=Math.min(1,(T-sy)/uc,(sy+uc*.6)/uc);
+      const d=Math.min(1,sona(sy,T,uc),(sy+uc*.6)/uc);
       return o.size*NW*(.62+.38*d*(2-d))*(1+(((pt&&pt.p)??.9)-.9)*.55*PKK);
-    });
+    },SON);
   }else{c.lineWidth=o.size*NW;
     if(o.straight){c.beginPath();c.moveTo(pts[0].x,pts[0].y);for(let i=1;i<pts.length;i++)c.lineTo(pts[i].x,pts[i].y)}
     else strokePath(c,pts);
@@ -1735,9 +1762,9 @@ function inkFeed(evs){
   }
 }
 /* canlı çizimi kare hızına (rAF) kilitle — pointermove seli overlay'i boğmasın */
-let liveRaf=false,liveEv=null;
+let liveRaf=false,liveEv=null,liveBekle=false;
 function requestLiveDraw(e){liveEv=e;if(liveRaf)return;liveRaf=true;
-  requestAnimationFrame(t=>{liveRaf=false;if(live&&live.type==='stroke'){hizOlc(t);drawLive(liveEv)}})}
+  requestAnimationFrame(t=>{liveRaf=false;if(live&&live.type==='stroke'){hizOlc(t);drawLive(liveEv);if(liveBekle&&live)requestLiveDraw(liveEv)}})}
 /* AKICILIK FRENİ — tarama katı zayıf ekran kartında kare düşürüyorsa, üç çizgi
    üst üste yavaş ölçülünce kat bir kademe iner. Çizgi SIRASINDA değişmez. */
 const _hz={son:0,a:[],kotu:0};
@@ -1772,9 +1799,10 @@ function finishPointer(e){
     if(lp&&dist(lp,pt)>.12/view.s)live.points.push({x:pt.x,y:pt.y,p:p>.01&&live.gb?Math.min(p,lp.p):lp.p,t:Math.max((lp.t||0)+.25,e.timeStamp||0)});
     commitStroke();fwLeave();azOut();return}
 }
-/* CANLI ÇİZGİ — önizleme ile kayıt aynı motordan, aynı diziden gelir
-   (bkz. pro-silk.js · İZ MOTORU). Kalem kalkınca yeniden hesap yapılmaz. */
-function livePts(o){return window.proSilk?window.proSilk.iz(o,false):o.points}
+/* CANLI ÇİZGİ — yalnız KESİNLEŞMİŞ mürekkep gösterilir (bkz. pro-silk.js · İZ
+   MOTORU). Görünen hiçbir nokta sonradan oynamaz; kalem kalkınca yalnız
+   gösterilmemiş son birkaç piksel eklenir. */
+function livePts(o){const r=window.proSilk.canli(o,performance.now());liveBekle=r.bekle;r.pts.acik=r.acik;return r.pts}
 /* Kısacık dokunuş nokta bırakır: i, j, ünlem ve cümle sonu için. */
 function noktaMi(o){
   const P=o.points,a=P[0];if(P.length>40)return false;
@@ -1786,10 +1814,14 @@ function izUcu(o,pts){                           // çark kalemi dinamiği, canl
 }
 function canliOnizleme(o){
   if(o._tut)return{...o._tut};                          // basılı tutunca oluşan düzgün şekil
-  if(noktaMi(o))return{...o,nk:1};
-  const q={...o,points:izUcu(o,livePts(o)),iz:1,__ready:1};
+  if(noktaMi(o)){                                       // el durunca nokta belirir, çizgiye dönüşünce silinmez
+    const r=window.proSilk.nokta(o,performance.now());liveBekle=r.bekle;
+    return{...o,points:o.cp||!PEN_MODEL[o.tool]||o.tool==='pencil'?[]:r.pts,iz:2,__ready:1}}
+  const q={...o,iz:2,__ready:1},P=livePts(o);q.points=izUcu(q,P);q.points.acik=P.acik;if(q.points.length<2)return q;
   /* Düzleştir açıkken düz vurgu, kalem kalkmadan da düz görünür. */
-  return o.tool==='hl'&&S.snapHl?snapStraighten(q):q;
+  if(o.tool!=='hl'||!S.snapHl||o._egri)return q;
+  const d=snapStraighten({...q});if(!d.straight){let L=0;for(let i=1;i<q.points.length;i++)L+=dist(q.points[i-1],q.points[i]);if(L>60/view.s)o._egri=1}   // bir kez kavislenen vurgu geri düzleşmez
+  return d;
 }
 let _kapKip='';
 function kaplamaKip(k){if(k!==_kapKip){_kapKip=k;ovl.style.mixBlendMode=k}}
@@ -1809,7 +1841,8 @@ function drawLive(e){
   /* ÇİZERKEN GÖRÜNEN = BIRAKINCA KALAN — karışım (çarpma, aydınlatma) artık
      kaplama tuvalinin tamamına uygulanır; altındaki sayfayla kayıttaki gibi
      karışır. Eskiden kaplama düz boyaydı, kalem kalkınca renk değişiyordu. */
-  const o=canliOnizleme(live),hl=o.tool==='hl';let kip=o.fx&&o.fx.b||'';
+  liveBekle=false;const o=canliOnizleme(live),hl=o.tool==='hl';ucaTak(o,off);if(!o.points.length){octx.restore();return}
+  let kip=o.fx&&o.fx.b||'';
   if(hl){
     if(window.proDark&&proDark.murekkep&&proDark.murekkep())o.fx={...(o.fx||{}),b:'screen'};
     const L0=layer(),A=altResimler(L0);for(const q of L0.objects)if(q&&q.type==='image')A.push(q);
@@ -1837,30 +1870,27 @@ function drawLive(e){
   }
   if(window.OZEL)for(const T of OZEL.eslesme()){octx.save();octx.transform(...T);drawStroke(octx,o);octx.restore()}
   octx.restore();
-  ucuYaklastir(o);
 }
-/* SON MİLİMETRE — ekranın kendi gecikmesi. Tarayıcı çizilmiş son noktadan
-   kalemin o anki yerine kadarki birkaç pikseli, sayfayı beklemeden kendisi
-   boyar; bir sonraki karede yerini gerçek mürekkep alır. */
-let _ucSunan=null;
-try{if(navigator.ink&&navigator.ink.requestPresenter)navigator.ink.requestPresenter({presentationArea:stage}).then(p=>{_ucSunan=p}).catch(()=>{})}catch(_){}
-function ucuYaklastir(o){
-  if(!_ucSunan||!S.ucYakin||!liveEv||!liveEv.isTrusted||o.tool==='hl'||o.rgb||o.ds||o.fx||o.opacity<.9||live._kn||live._tut)return;
-  if(window.proDark&&proDark.murekkep&&proDark.murekkep())return;      // koyu modda görünen renk başka
-  const renk=o.opacity<1&&/^#[0-9a-f]{6}$/i.test(o.color)?o.color+Math.round(o.opacity*255).toString(16).padStart(2,'0'):o.color;
-  try{_ucSunan.updateInkTrailStartPoint(liveEv,{color:renk,diameter:Math.max(1,o.size*.75*view.s)})}catch(_){}
+/* İMLEÇ MÜREKKEBİN UCUNDA — sistem imleci mürekkepten birkaç kare önde gider ve
+   aradaki boşluk göze titreme gibi gelir. Çizerken imleç figürünü uygulama
+   kendisi, mürekkeple AYNI karede ve tam çizginin bittiği yere koyar. */
+function ucaTak(o,off){
+  const C=window.proImlec;if(!C||!liveEv||liveEv.pointerType==='touch')return;
+  if(live._tut)return C.tak(liveEv.clientX,liveEv.clientY);
+  const P=o.points,p=P.length?P[Math.max(0,P.length-(P.acik?3:1))]:live.points[0],r=stageRect||(stageRect=stage.getBoundingClientRect());
+  C.tak(r.left+view.x+(p.x+off.x)*view.s,r.top+view.y+(p.y+off.y)*view.s);
 }
 function commitStroke(){
-  let o=live;live=null;kaplamaKip('');
+  let o=live;live=null;kaplamaKip('');if(window.proImlec)proImlec.birak();
   if(o.points.length<2&&o.yut){drawOverlay();return}   // açık bir kutuyu kapatan tıklama iz bırakmaz
   const cp=o.cp;delete o.cp; // çark kalemi parametreleri — stroke'a serileştirilmez
-  const y3=v=>Math.round(v*1e3)/1e3,tut=o._tut;delete o._tut;delete o._kn;
+  const y3=v=>Math.round(v*1e3)/1e3,tut=o._tut,egri=o._egri;delete o._tut;delete o._kn;delete o._egri;
   if(tut){o=tut}
   else if(noktaMi(o)){o.points=o.points.slice(0,1);o.nk=1}
-  else{o.points=(window.proSilk?window.proSilk.iz(o,true):o.points).map(q=>({x:y3(q.x),y:y3(q.y),p:y3(q.p??.6),t:q.t==null?undefined:Math.round(q.t*10)/10}));o.iz=1}
-  delete o.__iz;
+  else{o.points=(window.proSilk?window.proSilk.iz(o,true):o.points).map(q=>({x:y3(q.x),y:y3(q.y),p:y3(q.p??.6),t:q.t==null?undefined:Math.round(q.t*10)/10}));o.iz=2;o.te=y3((o.__kal||0)/Math.max(.1,o.size))}
+  delete o.__iz;delete o.__kal;
   if(o.nk||tut);
-  else if(o.tool==='hl'&&S.snapHl)o=snapStraighten(o);
+  else if(o.tool==='hl'&&S.snapHl&&!egri)o=snapStraighten(o);
   else if(cp)o=cpInk(o,cp);                 // Çark kalemi: basınç+hız karışımı, uç inceltme
   /* ŞEKİL DÜZELTME AYRI BİR AŞAMADIR — kalem modelinin alternatifi değil.
      Eskiden bu satır yukarıdaki zincirin son "else if"iydi. Anahtarın
@@ -1938,7 +1968,8 @@ function cpInk(o,cp){
     pts[i].p=ema;
   }
   if(cp.taperS>0){let acc=0;for(let i=0;i<n-1;i++){pts[i].p*=clamp(acc/cp.taperS,.12,1);acc+=dist(pts[i],pts[i+1]);if(acc>=cp.taperS)break}}
-  if(cp.taperE>0){let acc=0;for(let i=n-1;i>0;i--){pts[i].p*=clamp(acc/cp.taperE,.12,1);acc+=dist(pts[i],pts[i-1]);if(acc>=cp.taperE)break}}
+  const tE=o.iz===2?Math.min(cp.taperE||0,(o.te||0)*o.size):cp.taperE;   // çizerken uç incelmez, yalnız kalkışta eklenen parça incelir
+  if(tE>0){let acc=0;for(let i=n-1;i>0;i--){pts[i].p*=clamp(acc/tE,.12,1);acc+=dist(pts[i],pts[i-1]);if(acc>=tE)break}}
   return o;
 }
 /* Matis Akilli Kalem: yavas cizgide murekkep dolgun, hizlanınca incelir.
@@ -4770,7 +4801,7 @@ function impStart(name,onCancel){
     try{if(impCancelFn)impCancelFn()}catch(_){}
   });
   document.body.appendChild(impEl);
-  requestAnimationFrame(()=>impEl.classList.add('in'));
+  requestAnimationFrame(()=>impEl&&impEl.classList.add('in'));
   impNobetKur();
 }
 /* TAKILMA NÖBETÇİSİ — sessiz bekleme yok
@@ -5234,7 +5265,6 @@ function openSettings(tab){openDlg(setDlg);try{syncSettingsUI()}catch(_){}if(tab
   try{if(window.__healLogRefresh)window.__healLogRefresh()}catch(_){}}
 const bindT=(id,key,cb)=>{const n=$(id);if(n)n.addEventListener('change',e=>{S[key]=e.target.checked;cb&&cb();saveOpts();redraw()})};
 const bindR=(id,key,k=1,cb)=>{const n=$(id);if(n)n.addEventListener('input',e=>{S[key]=e.target.value*k;cb&&cb();saveOpts()})};
-bindT('#sPredict','ucYakin');
 bindT('#sShape','shapeFix',renderOpts);bindT('#sSnapHl','snapHl',renderOpts);
 bindT('#sSnapGrid','snapGrid');bindT('#sGuides','guides');bindT('#sAngle','angleSnap',renderOpts);
 bindT('#sApplyDef','applyDefaults');bindT('#sWheelPage','wheelPage');
@@ -6702,7 +6732,7 @@ function pkBuildStroke(raw){
   {const t=clamp((cfg.tx??0)/100,0,1),g=clamp((cfg.gr??0)/100,0,1);
    if(t>0||g>0)o.fx={t,g,n:t*.6,sd:7331};}   // önizlemede sabit seed: titremesin
   /* Önizleme tuvaldeki motorun kendisinden geçer: şeritte gördüğün, çizdiğindir. */
-  if(o.points.length>1&&window.proSilk){o.__zz=1;o.__sb=PK_STABV[cfg.stab??2]??0;o.points=proSilk.iz(o,true);o.points=izUcu(o,o.points);delete o.__iz;delete o.__zz;delete o.__sb}
+  if(o.points.length>1&&window.proSilk){o.__zz=1;o.__sb=PK_STABV[cfg.stab??2]??0;o.points=proSilk.iz(o,true);o.points=izUcu(o,o.points);delete o.__iz;delete o.__kal;delete o.__zz;delete o.__sb}
   const k=clamp((cfg.press??80)/80,0,1.75);        // basınç hassasiyeti
   for(const pt of o.points)pt.p=.6+((pt.p??.6)-.6)*k;
   if(cfg.nib===3)for(const pt of o.points)pt.p=.62;// keski: sabit kalın hat
@@ -7543,7 +7573,6 @@ function init(){
     /* Bu üçü artık Çizim panelinde segment denetimi (yumuşatma) ve
        Kalem panelinde kaleme özel (basınç, titreme) olarak yaşıyor. */
     syncDrawSegs();
-    $('#sPredict').checked=S.ucYakin;
     $('#sMini').checked=S.miniBar;$('#sRing').checked=S.ring;
     $('#sGrain').checked=S.grain;document.body.classList.toggle('nograin',!S.grain);
     syncSettingsUI();

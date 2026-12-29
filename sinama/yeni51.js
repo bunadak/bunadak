@@ -58,6 +58,6 @@ if(G==='C'){
  chk('artı düğmesi turuncu dolgulu değil',await E(()=>getComputedStyle(document.getElementById('ekleBtn')).backgroundColor==='rgba(0, 0, 0, 0)'),await E(()=>getComputedStyle(document.getElementById('ekleBtn')).backgroundColor));
  for(const k of['Keçeli','Teknik','Kaligrafi','Fırça','Püskürtme']){await p.click('#studyoBtn');await p.click('.oz-kalem button:has(b:text-is("'+k+'"))');await ciz([[400,300],[600,360],[800,300]]);chk(k+' çiziyor',await E(()=>!!layer().objects.at(-1).points.length));}
  const im=await E(()=>{setTool('ball');penSize=2;view.s=1;proCursorSync();const a=getComputedStyle(document.documentElement).getPropertyValue('--pro-cur');penSize=20;proCursorSync();const b=getComputedStyle(document.documentElement).getPropertyValue('--pro-cur');const f=x=>atob(x.match(/base64,([^"]+)/)[1]);return[/<circle/.test(f(a)),/<circle/.test(f(b)),+f(b).match(/width="(\d+)"/)[1]]});chk('imleç halkası yalnız kalın kalemde, kesilmeden',!im[0]&&im[1]&&im[2]>=26,im);
- const ar=await E(()=>['sPredict','sTutSekil','sShape'].map(i=>!!document.getElementById(i)));chk('yeni ayarlar yerinde',ar.every(Boolean),ar);
+ const ar=await E(()=>['sTutSekil','sShape'].map(i=>!!document.getElementById(i)));chk('yeni ayarlar yerinde',ar.every(Boolean),ar);
 }
 chk('sayfa hatası yok',!H.length,H.slice(0,3));console.log('\n  '+ok+' geçti, '+bad+' kaldı');await b.close();process.exit(bad?1:0)})().catch(e=>{console.log('  ✗ ÇÖKTÜ '+e.message.slice(0,400));process.exit(1)});

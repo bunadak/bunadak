@@ -126,7 +126,7 @@
       if (base === 'hl' && S.snapHl) oo = snapStraighten(o);
       else if (window.proSilk) { o.points = proSilk.iz(o, true); if (typeof izUcu === 'function') o.points = izUcu(o, o.points) }
     } catch (_) { oo = o }
-    for (const k of ['__iz', '__zz', '__sb']) delete oo[k];
+    for (const k of ['__iz', '__kal', '__zz', '__sb']) delete oo[k];
     return oo;
   }
   /* demo çizgisi: hız değişimli, basınçlı, EL TİTREMELİ (sabit tohumlu) */

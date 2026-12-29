@@ -3,7 +3,7 @@
 const {chromium}=require('playwright');const zlib=require('zlib');
 (async()=>{const P=process.argv[2]||8931,G=process.argv[3];let ok=0,bad=0;const chk=(a,c,x)=>{c?ok++:bad++;console.log((c?'  ✓ ':'  ✗ ')+a+(x?'  '+x:''))};
 const b=await chromium.launch({args:['--no-sandbox']});const p=await b.newPage({viewport:{width:1200,height:760},deviceScaleFactor:1.25});const H=[];p.on('pageerror',e=>H.push(e.message));
-await p.goto('http://127.0.0.1:'+P+'/index.html');await p.waitForTimeout(6200);
+await p.goto('http://127.0.0.1:'+P+'/index.html');await p.waitForTimeout(6200);await p.addStyleTag({content:'#ucFigur{visibility:hidden!important}'});
 const fark=async(a,c)=>p.evaluate(async([a,c])=>{const y=async s=>{const i=new Image();i.src='data:image/png;base64,'+s;await i.decode();const k=document.createElement('canvas');k.width=i.width;k.height=i.height;const g=k.getContext('2d');g.drawImage(i,0,0);return g.getImageData(0,0,k.width,k.height).data};
  const A=await y(a),B=await y(c);let m=0,n=0;for(let i=0;i<A.length;i+=4){const d=Math.max(Math.abs(A[i]-B[i]),Math.abs(A[i+1]-B[i+1]),Math.abs(A[i+2]-B[i+2]));if(d>m)m=d;if(d>10)n++}return[m,n]},[a.toString('base64'),c.toString('base64')]);
 const foto=(ren)=>p.evaluate(async ren=>{const c=document.createElement('canvas');c.width=300;c.height=220;const g=c.getContext('2d');g.fillStyle=ren;g.fillRect(0,0,300,220);g.fillStyle='#3355aa';g.fillRect(60,40,60,60);const im=new Image();im.src=c.toDataURL();await im.decode();layer().objects.push({type:'image',id:'f'+Math.random(),x:180,y:130,w:300,h:220,rot:.12,src:im.src,_img:im,opacity:1});redraw()},ren);
@@ -11,7 +11,8 @@ const ciz=async(ad,hazirla,cp)=>{await p.evaluate(hazirla);await p.waitForTimeou
  await p.evaluate(async cp=>{if(cp!=null){setTool('smart');curCP=CPENS[cp];penSize=curCP.width;penOp=curCP.op}
   const st=stage;let t=performance.now()-900;window.__e=(ty,x,y)=>{const e=new PointerEvent(ty,{pointerId:7,pointerType:'mouse',button:ty==='pointermove'?-1:0,buttons:ty==='pointerup'?0:1,clientX:x,clientY:y,pressure:ty==='pointerup'?0:.5,bubbles:true,cancelable:true});Object.defineProperty(e,'timeStamp',{value:t+=6});e.getCoalescedEvents=()=>[e];st.dispatchEvent(e)};
   const yol=i=>[160+i*4.6,330+Math.sin(i/9)*90+Math.sin(i/3)*8];window.__s=yol(110);__e('pointerdown',...yol(0));for(let i=1;i<=110;i++){__e('pointermove',...yol(i));if(i%9===0)await new Promise(r=>requestAnimationFrame(r))}
-  await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))},cp??null);
+  /* Yalnız kesinleşen mürekkep gösterilir: el durunca (90 ms) çizgi kalemin tam yerine kadar kapanır. */
+  await new Promise(r=>setTimeout(r,220));await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))},cp??null);
  const kl={x:90,y:200,width:640,height:300};const a=await p.screenshot({clip:kl});
  const esit=await p.evaluate(async()=>{const say=()=>{const d=cv.getContext('2d').getImageData(0,0,cv.width,cv.height).data;return d.slice()};__e('pointerup',...__s);const A=say();redraw();const B=say();let m=0;for(let i=0;i<A.length;i++)m=Math.max(m,Math.abs(A[i]-B[i]));await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));return m});
  const c=await p.screenshot({clip:kl});const f=await fark(a,c);const koyu=ad.includes('altta')&&ad.includes('#181C28');chk(ad,f[0]<=(koyu?32:24)&&f[1]<=(koyu?3200:ad.includes('altta')?700:60)&&esit<=2,'görünen fark en çok '+f[0]+' ('+f[1]+' px) · tek basım/tam çizim '+esit)};

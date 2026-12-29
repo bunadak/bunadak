@@ -362,6 +362,8 @@ body.pro-web-live #proWebBar #pwMode { background: var(--acc2); color: #06281F; 
    🖊️ PRO İMLEÇ — kalem figürü (opsiyon; kapalıyken hiçbir kural uygulanmaz)
    ========================================================================== */
 body.pro-cur #cv, body.pro-cur #ovl, body.pro-cur #stage { cursor: var(--pro-cur) !important; }
+body.uc-takili #cv, body.uc-takili #ovl, body.uc-takili #stage { cursor: none !important; }
+#ucFigur { position: fixed; left: 0; top: 0; z-index: 2147483000; pointer-events: none; display: none; will-change: transform; max-width: none; }
 
 /* Pro İmleç — figür kartları */
 /* ========================================================================

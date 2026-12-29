@@ -1,10 +1,10 @@
-/* KALEM KİLİDİ — kullanıcının beğendiği 5.1.0 kaleminin ölçülmüş izi.
-   1) Aynı el hareketi, kayda giren noktalarda 5.1.0 ile birebir aynı sonucu vermeli.
+/* KALEM KİLİDİ — 5.2.0 "son söz" iz motorunun ölçülmüş izi.
+   1) Aynı el hareketi, kayda giren noktalarda birebir aynı sonucu vermeli.
    2) Kalem çizerken çalışan dinleyiciler 5.1.0'dakinden fazla olmamalı; ham hareket
       olayı (pointerrawupdate) hiç dinlenmemeli: tarayıcının kalem akışını değiştirir.
-   Bu sınama kırmızıysa SINAMA değil KOD düzeltilir. */
+   Kalem bilerek değiştirilmedikçe bu sınama kırmızıysa SINAMA değil KOD düzeltilir. */
 const {chromium}=require('playwright'),crypto=require('crypto');const P=process.argv[2]||8931;
-const IZ={smart:'32499857',ball:'e550c028',fountain:'e052ebd2',pencil:'7436a1cf',rgb:'2f12bd26',hl:'114fa956'};
+const IZ={smart:'81f93a8e',ball:'0a8b04c5',fountain:'2542bf04',pencil:'3bf437e7',rgb:'5e60aabb',hl:'405e5124'};
 let ok=0,bad=0;const chk=(a,c,d)=>{c?ok++:bad++;console.log('  '+(c?'✓':'✗')+' '+a+' '+(c?'':JSON.stringify(d)))};
 (async()=>{const b=await chromium.launch({args:['--no-sandbox']});const cx=await b.newContext({viewport:{width:1366,height:768},deviceScaleFactor:1.25}),p=await cx.newPage();
 await p.addInitScript(()=>{const a=EventTarget.prototype.addEventListener;window.__ol={};EventTarget.prototype.addEventListener=function(t,f,o){if(/^pointer(move|rawupdate)$/.test(t)&&typeof f==='function'&&(this===window||this===document||this.id==='stage')){const k=t+(this===window?'@pencere':this===document?'@belge':'@tuval');return a.call(this,t,function(e){if(e.pointerType==='pen'&&window.__say)__ol[k]=(__ol[k]||0)+1;return f.apply(this,arguments)},o)}return a.call(this,t,f,o)}});
@@ -14,7 +14,7 @@ for(const t in IZ){const j=await p.evaluate(async t=>{page().layers.forEach(l=>l
   const f=i=>[300+i*4+18*Math.sin(i/9)+((i*7919)%11-5)*.12,380+70*Math.sin(i/14)+((i*104729)%13-6)*.12],pr=i=>.35+.25*Math.sin(i/20);
   cv.dispatchEvent(ev('pointerdown',...f(0),pr(0)));for(let i=1;i<150;i++){T+=4.17;cv.dispatchEvent(ev('pointermove',...f(i),pr(i)))}cv.dispatchEvent(ev('pointerup',...f(149),0));performance.now=pn;
   await new Promise(r=>setTimeout(r,300));return JSON.stringify(layer().objects.map(({id,...a})=>a))},t);
- const h=crypto.createHash('md5').update(j).digest('hex').slice(0,8);chk(t+': çizgi 5.1.0 ile birebir aynı',h===IZ[t],h)}
+ const h=crypto.createHash('md5').update(j).digest('hex').slice(0,8);chk(t+': çizgi kilitli izle birebir aynı',h===IZ[t],h)}
 const c=await cx.newCDPSession(p),o=(type,x,y,bt)=>c.send('Input.dispatchMouseEvent',{type,x,y,button:bt?'left':'none',buttons:bt,clickCount:1,pointerType:'pen',force:.5});
 await p.evaluate(()=>{setTool('ball')});await o('mouseMoved',300,600,0);await o('mousePressed',300,600,1);await p.evaluate(()=>{window.__say=1});
 for(let i=1;i<200;i++){o('mouseMoved',300+i*2,600+20*Math.sin(i/9),1);await new Promise(r=>setTimeout(r,4))}
