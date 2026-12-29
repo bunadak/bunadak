@@ -3667,17 +3667,6 @@ function buildRail(){const el=$('#rail');el.innerHTML='';
   if(window.OZEL)OZEL.ray();
   markRail();
 }
-/* RAY İPUÇLARI — ray kayan bir kutu olduğu için içindeki ipucu kırpılıyordu
-   (hiç görünmüyordu). Tek ipucu öğesi sayfanın üstünde, düğmenin yanında durur. */
-{const ray=$('#rail');let ip=null,z=0,kim=null;
- const sak=()=>{clearTimeout(z);kim=null;if(ip)ip.classList.remove('on')};
- const goster=b=>{const t=b.querySelector('.tip');if(!t||!b.isConnected)return;
-  if(!ip){ip=document.createElement('div');ip.id='rayIpucu';ip.setAttribute('aria-hidden','true');document.body.appendChild(ip)}
-  ip.innerHTML=t.innerHTML;const r=b.getBoundingClientRect(),sag=r.left>innerWidth/2;
-  ip.style.top=(r.top+r.height/2)+'px';ip.style.left=sag?'auto':r.right+12+'px';ip.style.right=sag?innerWidth-r.left+12+'px':'auto';ip.classList.add('on')};
- ray.addEventListener('pointerover',e=>{const b=e.target.closest('.rtool');if(!b||b===kim||e.pointerType==='touch')return;const acik=ip&&ip.classList.contains('on');kim=b;clearTimeout(z);z=setTimeout(()=>goster(b),acik?0:320)});
- ray.addEventListener('focusin',e=>{const b=e.target.closest('.rtool');if(b&&b.matches(':focus-visible'))goster(b)});
- ray.addEventListener('focusout',sak);ray.addEventListener('pointerleave',sak);window.addEventListener('pointerdown',sak,true);ray.addEventListener('scroll',sak,{passive:true})}
 function toDocCenterLocal(){const r=stage.getBoundingClientRect();const off=curOff();
   return{x:(r.width/2-view.x)/view.s-off.x,y:(r.height/2-view.y)/view.s-off.y}}
 function markRail(){$$('.rtool').forEach(b=>{b.classList.toggle('on',b.dataset.t===tool);
