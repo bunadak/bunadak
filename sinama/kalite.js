@@ -1,0 +1,12 @@
+/* KAYDEDİLEN ÇİZGİ 5.1.0 KALİTESİNDE — kareler akarken çizilen çizgi, aynı el hareketinin
+   5.1.0 motorundan geçmiş hâliyle karşılaştırılır. Çizgi ekranda göründüğü yerde kalır;
+   ondan ayrılması en çok 0,4 px, pürüzü ise motorunkinden fazla olmamalı. */
+let ok=0,bad=0;const chk=(a,c)=>{c?ok++:bad++;console.log('  '+(c?'✓':'✗')+' '+a)};
+const {chromium}=require('playwright');(async()=>{const b=await chromium.launch({args:['--no-sandbox']});const p=await b.newPage({viewport:{width:1200,height:700}});const H=[];p.on('pageerror',e=>H.push(e.message));await p.goto('http://127.0.0.1:'+(process.argv[2]||8931)+'/index.html');await p.waitForTimeout(5500);
+const r=await p.evaluate(async()=>{const O=[];view.s=1;const R=stage.getBoundingClientRect(),raf=()=>new Promise(r=>requestAnimationFrame(r));
+ for(const t of ['smart','ball','fountain','pencil','rgb'])for(const v of [90,420,1300]){setTool(t);await raf();let sd=5;const rn=()=>(sd=sd*16807%2147483647)/2147483647-.5,yol=s=>[R.left+250+s*.42+34*Math.sin(s/31),R.top+330+60*Math.sin(s/47)+22*Math.cos(s/19)];
+  const pn=performance.now.bind(performance);let T=pn();performance.now=()=>T;let ham=null;const b0=proSilk.bitir;proSilk.bitir=o=>{const q={...o,points:o.points.map(a=>({...a}))};delete q.__iz;ham=proSilk.iz(q,true).map(a=>({x:Math.round(a.x*1e3)/1e3,y:Math.round(a.y*1e3)/1e3,p:a.p}));return b0(o)};
+  const ev=(ty,x,y)=>{const e=new PointerEvent(ty,{pointerId:5,pointerType:'pen',isPrimary:true,button:ty==='pointermove'?-1:0,buttons:ty==='pointerup'?0:1,clientX:x,clientY:y,pressure:.5,bubbles:true,cancelable:true});Object.defineProperty(e,'timeStamp',{value:T});cv.dispatchEvent(e)};let s=0;ev('pointerdown',...yol(0));
+  for(let k=0;k<26;k++){for(let j=0;j<4;j++){T+=4.17;s+=v*.00417;const u=yol(s);ev('pointermove',u[0]+rn()*.9,u[1]+rn()*.9)}await raf()}ev('pointerup',...yol(s));performance.now=pn;proSilk.bitir=b0;
+  const S=layer().objects.at(-1).points;let d=0,w=0,say=0;S.forEach((q,i)=>{const e=Math.hypot(q.x-ham[i].x,q.y-ham[i].y);d=Math.max(d,e);w=Math.max(w,Math.abs(q.p-ham[i].p));if(e>.05)say++});
+  const j0=1e3*proSilk.jitter(ham),j1=1e3*proSilk.jitter(S);O.push([S.length===ham.length&&d<=.4&&j1<=j0+1.2,`${t} ${v}: nokta ${S.length}/${ham.length} · en çok sapma ${d.toFixed(2)} px · 0,05 px'ten çok sapan ${say} · kalınlık ${w.toFixed(3)} · pürüz 5.1.0 ${j0.toFixed(1)} → ${j1.toFixed(1)}`])}return O});r.forEach(x=>chk(x[1],x[0]));chk('hata yok '+H.slice(0,2),!H.length);console.log('  '+ok+' geçti, '+bad+' kaldı');await b.close();process.exit(bad?1:0)})()

@@ -686,11 +686,14 @@ function strokePath(c,pts){c.beginPath();if(!pts.length)return;c.moveTo(pts[0].x
    Eski yöntem (segment segment çizim) yarı saydam uçların üst üste binmesiyle
    'noktalı' görünüm yaratıyordu; tek dolguda alfa üniform — tükenmez gibi
    kesintisiz, ama basınca/hıza duyarlı gerçek mürekkep. */
-function fillInkStroke(c,rawPts,widthAt,SON){              // SON: "son söz" motorunun çizgisi (o.iz===2), değeri kalemin boyu
+/* NOM: kalemin olağan kalınlığı. Süzgeç pencereleri eskiden çizginin o ana kadarki
+   en kalın yerine ve ortalama adımına bakıyordu; çizgi uzadıkça pencere 5-6-7 diye
+   değişiyor, arkadaki yazının kalınlığı belli belirsiz soluyordu. */
+function fillInkStroke(c,rawPts,widthAt,SON,NOM,UC){       // UC: sondaki incelme çarpanı (uca uzaklık → 0..1) · SON: "son söz" motorunun çizgisi (o.iz===2), değeri kalemin boyu
   // ardışık çakışık noktaları ele (sıfır yön vektörü kalınlığı söndürür)
-  const pts=[rawPts[0]];
+  const pts=[rawPts[0]],kes=rawPts.kes||0;let KES=0;
   for(let i=1;i<rawPts.length;i++){const q=rawPts[i],l=pts[pts.length-1];
-    if(Math.abs(q.x-l.x)>.01||Math.abs(q.y-l.y)>.01)pts.push(q)}
+    if(Math.abs(q.x-l.x)>.01||Math.abs(q.y-l.y)>.01)pts.push(q);if(i===kes)KES=pts.length-1}
   const L=pts.length;
   if(L===1){const w=widthAt(pts[0],0,1,0,0)/2;c.beginPath();c.arc(pts[0].x,pts[0].y,Math.max(.3,w),0,7);c.fill();return}
   /* Yay uzunluğu: kalınlık kararları NOKTA SIRASINA değil gerçek mesafeye
@@ -698,9 +701,10 @@ function fillInkStroke(c,rawPts,widthAt,SON){              // SON: "son söz" mo
      farklı incelir ve gövdede kısa dalgalı boğumlar oluşur. */
   const kum=new Float64Array(L);
   for(let i=1;i<L;i++)kum[i]=kum[i-1]+Math.hypot(pts[i].x-pts[i-1].x,pts[i].y-pts[i-1].y);
-  const T=kum[L-1],adim=T/(L-1);
+  const T=kum[L-1],a0=Math.min(L-1,NOM?40:1e9),adim=kum[a0]/a0;
   let W=new Float64Array(L),mx=0;
   for(let i=0;i<L;i++){W[i]=Math.max(.4,widthAt(pts[i],i,L,kum[i],T));if(W[i]>mx)mx=W[i]}
+  if(NOM)mx=NOM;
   /* KALINLIK SÜREKLİLİĞİ — basınç sensörünün basamakları ve hız gürültüsü
      burada son kez süzülür. Pencere kalemin kendi kalınlığı kadardır: gözle
      seçilebilen kalınlık geçişleri durur, boğum bırakan kısa dalga gider.
@@ -712,6 +716,7 @@ function fillInkStroke(c,rawPts,widthAt,SON){              // SON: "son söz" mo
     for(let i=0;i<L;i++){const k=Math.min(hw,i,L-1-i);N[i]=(O[i+k+1]-O[i-k])/(2*k+1)}
     W=N;
   }
+  if(UC)for(let i=L-1;i>=0;i--){const u=UC(T-kum[i]);if(u>=1)break;W[i]*=u}   // süzgeçten sonra: incelme geriye yayılmaz
   /* YÖN — kalın çizgide normal, küçük konum gürültüsünü yarıçapla çarpıp
      kenara taşır. Yön, yarıçapın küçük bir kesri boyunca okunur. */
   /* SON: ölçüler çizginin boyuna değil yalnız kaleme bağlıdır; çizgi uzadıkça
@@ -729,8 +734,9 @@ function fillInkStroke(c,rawPts,widthAt,SON){              // SON: "son söz" mo
     if(d<1e-6){const a2=pts[Math.max(0,i-1)],b2=pts[Math.min(L-1,i+1)];dx=b2.x-a2.x;dy=b2.y-a2.y;d=Math.hypot(dx,dy)||1}
     DX[i]=dx/d;DY[i]=dy/d;
   }
-  /* SÜREN ÇİZGİ — son hd nokta yalnız YÖN okumak içindir, çizilmez. Kenar, sonraki
-     karede de aynı olacağı yerde (iki noktanın ortasında) yuvarlak uçla biter. */
+  /* SÜREN ÇİZGİ — kalınlık ve yön çizginin tamamından okundu; kenar, sonraki karede
+     de aynı olacağı yerde (iki noktanın ortasında) yuvarlak uçla biter. */
+  if(KES>1&&KES<L-1){fillInkAcik(c,pts,W,DX,DY,kum,KES);return}
   if(rawPts.acik&&L>hd+3){fillInkAcik(c,pts,W,DX,DY,kum,L-1-hd);return}
   const lx=i=>pts[i].x-DY[i]*W[i]/2,ly=i=>pts[i].y+DX[i]*W[i]/2;
   const rx=i=>pts[i].x+DY[i]*W[i]/2,ry=i=>pts[i].y-DX[i]*W[i]/2;
@@ -1025,8 +1031,10 @@ function drawStroke(c,o){
   if(o.tool==='hl'){KIP=o._kip;
     if(!KIP){const z=hlBolge(o);if(z.r.length){hlBolgeCiz(c,o,z);return}KIP=z.t}
     if(o._canli)KIP='source-over'}                          // canlıda karışımı kaplama tuvalinin kendisi yapar (drawLive)
-  const pts=proInkPts(o);if(!pts||!pts.length)return;
-  if(o.ds&&!o.nk&&pts.length>1){for(const P of kesikParca(o,pts))drawStroke(c,{...o,ds:0,te:0,nib:o.nib===0?1:o.nib,points:P,straight:o.straight,nk:P.length<2?1:0,__ready:1});return}
+  const tam=proInkPts(o);if(!tam||!tam.length)return;
+  /* Süren çizgi: ölçüler TAM çizgiden okunur, boya kesim yerinde (tam.kes) biter. */
+  let pts=tam;if(tam.kes){pts=tam.slice(0,tam.kes+1);pts.acik=true}
+  if(o.ds&&!o.nk&&pts.length>1){/* incelme yalnız çizginin gerçek ucuna: boşlukta biten çizginin son parçası sivrilmez */for(const P of kesikParca(o,pts))drawStroke(c,{...o,iz:o.iz===3&&(pts.acik||P.at(-1)!==pts.at(-1))?1:o.iz,ds:0,te:0,nib:o.nib===0?1:o.nib,points:P,straight:o.straight,nk:P.length<2?1:0,__ready:1});return}
   if(o.fx&&o.fx.s){drawSpray(c,o);return}                 // Air Brush özel dalı
   if(o.nk){c.save();c.globalAlpha*=o.opacity;c.fillStyle=o.color;if(KIP)c.globalCompositeOperation=KIP;
     c.beginPath();c.arc(pts[0].x,pts[0].y,Math.max(.4,o.size*(o.tool==='hl'?.5:.62)),0,7);c.fill();c.restore();return}
@@ -1055,8 +1063,13 @@ function drawStroke(c,o){
   const TPU=Math.max(TPW*.6,o.size*TPW*.16); // nokta → belge birimi; kalın kalemde uç kalınlıkla orantılı uzar
   /* "Son söz" çizgisinde uç incelmesi yalnız kalem kalkarken eklenen son
      parçada olur (o.te, kalem boyu cinsinden); çizerken uç incelip kalınlaşmaz. */
+  const IZ3=o.iz===3,M3=IZ3&&!o.fx&&PEN_MODEL[o.tool],uc3=M3?Math.min(M3.cap,o.size*2.4):0,tm3=M3?ucKat(M3,uc3,o.size):1;
+  const UC=IZ3?u=>{let k=u<uc3?tm3+(1-tm3)*u/uc3:1;
+    if(NIB===0&&u<TPU){const d=u/TPU;k*=.3+.7*d*(2-d)}
+    if(o.tool==='ball'){const b=Math.min(3,o.size*1.4);if(u<b){const d=u/b;k*=.62+.38*d*(2-d)}}
+    return k}:null;
   const SON=o.iz===2?Math.max(.5,o.size):0,TE=SON?(o.te||0)*o.size:1e9;
-  const sona=(s,T,u)=>TE>0?(T-s)/Math.min(u,TE):1;
+  const sona=(s,T,u)=>IZ3?1:TE>0?(T-s)/Math.min(u,TE):1;
   const nibEnd=(s,T)=>NIB===0?(d=>.3+.7*d*(2-d))(Math.max(0,Math.min(1,s/TPU,sona(s,T,TPU)))):1;
   if(o.tool==='smart'){const L=pts.length,EG=ENGINE_DEFAULTS,FX=o.fx;
     const PRO=S.proPens?1.12:1;               // Pro: kalınlık tepkisi zenginleşir
@@ -1066,12 +1079,12 @@ function drawStroke(c,o){
        birikmesi" benekleri de gövdeden taşıp kenarı boğumluyordu. Ölçüm:
        genişlik dalgası 0.148 px → gövdenin kendisi 0.03 px. */
     c.fillStyle=o.color;
-    fillInkStroke(c,pts,(pt,i,n,sy,T)=>{
+    fillInkStroke(c,tam,(pt,i,n,sy,T)=>{
       const pr=.6+(((pt&&pt.p)??.6)-.6)*PKK*PRO;
       let w=Math.max(.4,o.size*NW*nibEnd(sy,T)*(0.45+1.25*pr));
       if(FX&&FX.cp)w=clamp(w,EG.minWidth,EG.maxWidth*Math.max(1,o.size/6)); // motor sınırı — yalnız çark kalemleri
       return w;
-    },SON);
+    },SON,IZ3&&!(FX&&FX.cp)?o.size*NW*1.4:0,UC);
     const WETX=(FX&&FX.w)||0;
     if(WETX>.12){                                            // çift-ton: koyu ıslak çekirdek
       c.save();c.globalAlpha*=clamp(WETX*.5,.08,.42);
@@ -1086,10 +1099,10 @@ function drawStroke(c,o){
        noktadan noktaya sürekli, eklem yok, boncuklanma yok. Kalınlık formülü
        ve basınç tepkisi birebir korunur — yalnızca basma yöntemi değişti. */
     c.fillStyle=o.color;
-    fillInkStroke(c,pts,(pt,i,n,sy,T)=>{
+    fillInkStroke(c,tam,(pt,i,n,sy,T)=>{
       const pr=.5+(((pt&&pt.p)??.5)-.5)*PKK;
       return Math.max(.4,o.size*NW*nibEnd(sy,T)*(0.35+1.35*pr));
-    },SON);
+    },SON,IZ3?o.size*NW*1.75:0,UC);
       if(S.proPens){
         c.save();c.globalAlpha*=.26;c.lineWidth=o.size*NW*.52;strokePath(c,pts);c.stroke();c.restore();  // koyu mürekkep çekirdeği
         /* PRO İMZA: ıslak mürekkep parlaklığı — çizginin bir yanında ince ışık şeridi */
@@ -1117,10 +1130,10 @@ function drawStroke(c,o){
        örneklemede bu ~6 px dalga boylu bir boğum demekti. Bilye sabit
        kalınlıkta yazar: yalnız kalkışta, gerçek mesafeyle hafifçe incelir. */
     const uc=Math.min(3,o.size*1.4);
-    fillInkStroke(c,pts,(pt,i,n,sy,T)=>{
+    fillInkStroke(c,tam,(pt,i,n,sy,T)=>{
       const d=Math.min(1,sona(sy,T,uc),(sy+uc*.6)/uc);
       return o.size*NW*(.62+.38*d*(2-d))*(1+(((pt&&pt.p)??.9)-.9)*.55*PKK);
-    },SON);
+    },SON,IZ3?o.size*NW:0,UC);
   }else{c.lineWidth=o.size*NW;
     if(o.straight){c.beginPath();c.moveTo(pts[0].x,pts[0].y);for(let i=1;i<pts.length;i++)c.lineTo(pts[i].x,pts[i].y)}
     else strokePath(c,pts);
@@ -1799,10 +1812,10 @@ function finishPointer(e){
     if(lp&&dist(lp,pt)>.12/view.s)live.points.push({x:pt.x,y:pt.y,p:p>.01&&live.gb?Math.min(p,lp.p):lp.p,t:Math.max((lp.t||0)+.25,e.timeStamp||0)});
     commitStroke();fwLeave();azOut();return}
 }
-/* CANLI ÇİZGİ — yalnız KESİNLEŞMİŞ mürekkep gösterilir (bkz. pro-silk.js · İZ
-   MOTORU). Görünen hiçbir nokta sonradan oynamaz; kalem kalkınca yalnız
-   gösterilmemiş son birkaç piksel eklenir. */
-function livePts(o){const r=window.proSilk.canli(o,performance.now());liveBekle=r.bekle;r.pts.acik=r.acik;return r.pts}
+/* CANLI ÇİZGİ — önizleme ile kayıt aynı motordan, aynı diziden gelir
+   (bkz. pro-silk.js · İZ MOTORU). Henüz yerine oturmamış son 3-4 piksel
+   gösterilmez (pts.kes); kalem kalkınca yeniden hesap yapılmaz. */
+function livePts(o){return window.proSilk.iz(o,false)}
 /* Kısacık dokunuş nokta bırakır: i, j, ünlem ve cümle sonu için. */
 function noktaMi(o){
   const P=o.points,a=P[0];if(P.length>40)return false;
@@ -1817,7 +1830,9 @@ function canliOnizleme(o){
   if(noktaMi(o)){                                       // el durunca nokta belirir, çizgiye dönüşünce silinmez
     const r=window.proSilk.nokta(o,performance.now());liveBekle=r.bekle;
     return{...o,points:o.cp||!PEN_MODEL[o.tool]||o.tool==='pencil'?[]:r.pts,iz:2,__ready:1}}
-  const q={...o,iz:2,__ready:1},P=livePts(o);q.points=izUcu(q,P);q.points.acik=P.acik;if(q.points.length<2)return q;
+  const r=window.proSilk.canli(o,performance.now());liveBekle=r.bekle;
+  const q={...o,iz:3,__ready:1};if(r.pts.length<2){q.points=o.tool==='pencil'||o.cp?[]:r.pts;return q}
+  q.points=izUcu(q,r.pts).slice();q.points.kes=r.kes;
   /* Düzleştir açıkken düz vurgu, kalem kalkmadan da düz görünür. */
   if(o.tool!=='hl'||!S.snapHl||o._egri)return q;
   const d=snapStraighten({...q});if(!d.straight){let L=0;for(let i=1;i<q.points.length;i++)L+=dist(q.points[i-1],q.points[i]);if(L>60/view.s)o._egri=1}   // bir kez kavislenen vurgu geri düzleşmez
@@ -1877,7 +1892,7 @@ function drawLive(e){
 function ucaTak(o,off){
   const C=window.proImlec;if(!C||!liveEv||liveEv.pointerType==='touch')return;
   if(live._tut)return C.tak(liveEv.clientX,liveEv.clientY);
-  const P=o.points,p=P.length?P[Math.max(0,P.length-(P.acik?3:1))]:live.points[0],r=stageRect||(stageRect=stage.getBoundingClientRect());
+  const P=o.points,p=P.length?P[P.kes||P.length-1]:live.points[0],r=stageRect||(stageRect=stage.getBoundingClientRect());
   C.tak(r.left+view.x+(p.x+off.x)*view.s,r.top+view.y+(p.y+off.y)*view.s);
 }
 function commitStroke(){
@@ -1887,8 +1902,8 @@ function commitStroke(){
   const y3=v=>Math.round(v*1e3)/1e3,tut=o._tut,egri=o._egri;delete o._tut;delete o._kn;delete o._egri;
   if(tut){o=tut}
   else if(noktaMi(o)){o.points=o.points.slice(0,1);o.nk=1}
-  else{o.points=(window.proSilk?window.proSilk.iz(o,true):o.points).map(q=>({x:y3(q.x),y:y3(q.y),p:y3(q.p??.6),t:q.t==null?undefined:Math.round(q.t*10)/10}));o.iz=2;o.te=y3((o.__kal||0)/Math.max(.1,o.size))}
-  delete o.__iz;delete o.__kal;
+  else{o.points=(window.proSilk?window.proSilk.bitir(o):o.points).map(q=>({x:y3(q.x),y:y3(q.y),p:y3(q.p??.6),t:q.t==null?undefined:Math.round(q.t*10)/10}));o.iz=3}
+  delete o.__iz;
   if(o.nk||tut);
   else if(o.tool==='hl'&&S.snapHl&&!egri)o=snapStraighten(o);
   else if(cp)o=cpInk(o,cp);                 // Çark kalemi: basınç+hız karışımı, uç inceltme
@@ -6721,7 +6736,7 @@ function pkBuildStroke(raw){
   {const t=clamp((cfg.tx??0)/100,0,1),g=clamp((cfg.gr??0)/100,0,1);
    if(t>0||g>0)o.fx={t,g,n:t*.6,sd:7331};}   // önizlemede sabit seed: titremesin
   /* Önizleme tuvaldeki motorun kendisinden geçer: şeritte gördüğün, çizdiğindir. */
-  if(o.points.length>1&&window.proSilk){o.__zz=1;o.__sb=PK_STABV[cfg.stab??2]??0;o.points=proSilk.iz(o,true);o.points=izUcu(o,o.points);delete o.__iz;delete o.__kal;delete o.__zz;delete o.__sb}
+  if(o.points.length>1&&window.proSilk){o.__zz=1;o.__sb=PK_STABV[cfg.stab??2]??0;o.points=proSilk.iz(o,true);o.points=izUcu(o,o.points);o.iz=3;delete o.__iz;delete o.__zz;delete o.__sb}
   const k=clamp((cfg.press??80)/80,0,1.75);        // basınç hassasiyeti
   for(const pt of o.points)pt.p=.6+((pt.p??.6)-.6)*k;
   if(cfg.nib===3)for(const pt of o.points)pt.p=.62;// keski: sabit kalın hat
