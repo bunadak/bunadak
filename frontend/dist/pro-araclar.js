@@ -109,7 +109,7 @@
     /* Karanlık modda ekrandaki renk çevrilmiştir: nesnenin kendi rengi alınır. */
     if (window.proDark && proDark.active()) { const o = topHit(localPt(e)), c = o && (o.type === 'stroke' || o.type === 'text') && /^#[0-9a-f]{6}$/i.test(o.color) && o.color; if (c) return { x: Math.round((e.clientX - cv.getBoundingClientRect().left) * DPR), y: Math.round((e.clientY - cv.getBoundingClientRect().top) * DPR), c: c.toUpperCase() } }
     const r = cv.getBoundingClientRect(), x = Math.round((e.clientX - r.left) * cv.width / r.width), y = Math.round((e.clientY - r.top) * cv.height / r.height);
-    try { const d = cv.getContext('2d').getImageData(x, y, 1, 1).data; return { x, y, c: '#' + [d[0], d[1], d[2]].map(v => v.toString(16).padStart(2, '0')).join('').toUpperCase() } } catch (_) { return null }
+    try { const d = tuvalOku(x, y, 1, 1); return { x, y, c: '#' + [d[0], d[1], d[2]].map(v => v.toString(16).padStart(2, '0')).join('').toUpperCase() } } catch (_) { return null }
   }
   function buyutec(g) {
     if (!imlec || !imlec.r) return; const R = 58, n = 11, q = imlec.r; g.save(); g.setTransform(DPR, 0, 0, DPR, 0, 0);
@@ -325,6 +325,8 @@
     basla(o, e) { son = { x: e.clientX, y: e.clientY, t: performance.now() }; const p = o.points[0]; if (cetvelNerede(p) === 'kenar') { o._kn = Math.sign(ic(p).v) || 1; Object.assign(p, kenarla(o, p)) } },
     iptal() { tut = null; if (bantT) { bantT = null; drawOverlay() } }, mesgul: () => !!(tut && (tut.bir || tut.son)),
     kenarla, eslesme, kopyala, cetvel, simetri, oynat, galeri, ray, sigdir, doldur,
+    /* Kaplamaya çizecek bir şey var mı? (notis.js · drawOverlay) */
+    bos: () => !((sim && sim.pg === page().id) || (C && C.pg === page().id) || (bantT && bantT.b) || tool === 'damla'),
     ciz(g) { eksenler(g); cetvelCiz(g); if (bantT && bantT.b) bantCiz(g, bantNesne(bantT.b)); if (tool === 'damla') buyutec(g) },
     secenek(box, A) {
       const sg = (l, d, f) => { const w = E('<div class="pk-seg secim"></div>'); for (const [k, a] of l) { const b = E('<button type="button"' + (k === d ? ' class="on"' : '') + '>' + a + '</button>'); b.onclick = () => { f(k); saveOpts(); renderOpts() }; w.appendChild(b) } box.appendChild(w); return w };

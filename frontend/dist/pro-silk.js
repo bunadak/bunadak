@@ -156,7 +156,7 @@
         out[2 * i + 1] = { x: (-A.x + 9 * B.x + 9 * C.x - E.x) / 16, y: (-A.y + 9 * B.y + 9 * C.y - E.y) / 16, t: (B.t + C.t) / 2 }; }
     }
     /* baş: kalemin ucu gibi kısa ve sabit boylu; gövdeye dokunmaz. Sondaki incelme
-       boyarken, kalınlık süzgecinden SONRA uygulanır (notis.js · fillInkStroke). */
+       boyarken uygulanır (notis.js · drawStroke · sonP). */
     var M = PEN_MODEL[o.tool], T = h[n - 1].s, uc = 0, tm = 1;
     if (M && !o.cp) { uc = Math.min(M.cap, o.size * 2.4, T * .3); tm = ucKat(M, uc, o.size); }
     var bas = uc !== st.uc ? 0 : Math.max(0, Math.min(pi, k0, st.ucBas == null ? 0 : st.ucBas) - 2);
@@ -171,73 +171,86 @@
     return out;
   }
 
-  /* ÇİZERKEN GÖSTERİLEN — çizginin kendisi yukarıdaki motordan, olduğu gibi.
-     Ölçüm: bir nokta ekrana düştükten sonra yalnız kalemin son 3 pikselindeyken
-     oynuyor (1,4 px, kalınlık %17); 3 pikselin gerisinde oynama 0,15 px. O kısacık
-     parça (kalemin uç incelmesi daha uzunsa o kadarı) gösterilmez: kalem durunca ya da kalkınca yerine oturmuş hâliyle açılır.
-     Dönen: { pts, kes: gösterilecek son noktanın sırası, bekle: gelecek kare gerekli } */
-  var DUR = 120;
-  function canli(o, simdi) {
-    var pts = iz(o, false), st = o.__iz, h = st && st.h, n = h ? h.length : 0;
-    if (n < 2) return nokta(o, simdi, true);
-    var T = h[n - 1].s, M = PEN_MODEL[o.tool],
-        H = Math.max(3.5, Math.min(8, Math.max(1.7 * o.size, M && !o.cp && (o.tool === "smart" || o.tool === "fountain") ? Math.min(M.cap, 2.4 * o.size) : 0, o.nib === 0 ? (o.tp || 6) * Math.max(.6, .16 * o.size) : 0) * st.z)) / st.z, e = o.points[o.points.length - 1];
-    if (simdi - e.t > DUR) st.ac = (st.ac || 0) + .7 / st.z; else st.ac = 0;
-    var g = st.gos = Math.min(T, Math.max(st.gos || 0, T - H + st.ac)), k = g >= T ? 2 * n - 2 : 2 * Math.floor(g / st.adim);
-    if (k < 6) return nokta(o, simdi, true);
-    /* Keskin kavisin ötesi görülünce motor, ekrandaki birkaç noktayı bir karede
-       0,3-0,4 px kaydırabiliyor. Kayma karelere yayılır: göz sıçrama görmez,
-       varılan yer yine motorun verdiği yerdir. */
-    var G = st.gor || (st.gor = []), a = st.gz || 0, yer = Math.min(G.length, k + 1), sabit = 2 * Math.min(st.don, st.pdon) - 8, ilk = -1, j, q, e0, ox, oy, op;
-    var pts0 = pts; pts = pts.slice();
-    for (j = a; j < yer; j++) {
-      q = pts[j]; e0 = G[j]; ox = (e0.x - q.x) * .84; oy = (e0.y - q.y) * .84; op = (e0.p - q.p) * .84;
-      if (Math.abs(ox) + Math.abs(oy) < .012 / st.z && Math.abs(op) < .004) { G[j] = q; if (j >= sabit && ilk < 0) ilk = j; continue; }
-      if (ilk < 0) ilk = j;
-      pts[j] = G[j] = { x: q.x + ox, y: q.y + oy, p: q.p + op, t: q.t };
-    }
-    uyumla(G, pts, yer, k, pts0);
-    st.gz = ilk < 0 ? Math.max(a, Math.min(yer, Math.max(0, sabit))) : ilk;
-    return { pts: pts, kes: k < 2 * n - 2 ? k : 0, bekle: g < T || ilk >= 0 && ilk < sabit };
-  }
-  /* Yeni açılan noktalar, son gösterilen noktanın payından başlayıp 16 noktada
-     motorun yerine iner: arada kırık kalmaz. m: motorun verdiği yerler. */
-  function uyumla(G, pts, yer, k, m) {
-    var g = yer ? G[yer - 1] : null, q = yer ? m[yer - 1] : null, x = g ? g.x - q.x : 0, y = g ? g.y - q.y : 0, p = g ? g.p - q.p : 0;
-    for (var j = yer; j <= k; j++) {
-      var u = 1 - (j - yer + 1) / 16;
-      if (g && u > 0 && (x || y || p)) { u = u * u * (3 - 2 * u); q = m[j]; pts[j] = { x: q.x + x * u, y: q.y + y * u, p: q.p + p * u, t: q.t }; }
-      G[j] = pts[j];
-    }
-  }
-  /* KALEM KALKTI — ekranda ne görünüyorsa o kalır: gösterilmiş noktalar yerinden
-     oynamaz, gizli kalan son birkaç piksel onlara bağlanır. */
-  function bitir(o) {
-    var G = o.__iz && o.__iz.gor, a = o.__iz && o.__iz.gz || 0, m = iz(o, true);
-    if (!G || !G.length) return m;
-    var pts = m.slice(), n = Math.min(G.length, m.length);
-    for (var j = a; j < n; j++) pts[j] = G[j];
-    uyumla(G, pts, n, m.length - 1, m);
-    /* Kareden kareye yayılan pay, komşu noktalar arasında 0,01 px'lik basamaklar
-       bırakır. Pay süzülür: çizgi yerinde kalır, yüzeyi motorunki kadar pürüzsüz olur. */
-    var L = m.length, F = ["x", "y", "p"], D = F.map(function (f) {
-      var d = new Float64Array(L), tur, i, R = 3;
-      for (i = a; i < L; i++) d[i] = pts[i][f] - m[i][f];
-      for (tur = 0; tur < 3; tur++) {
-        var t = new Float64Array(L + 1), s = new Float64Array(L);
-        for (i = 0; i < L; i++) t[i + 1] = t[i] + d[i];
-        for (i = 0; i < L; i++) { var u = Math.min(L - 1, i + R), v = Math.max(0, i - R); s[i] = (t[u + 1] - t[v]) / (u - v + 1); }
-        d = s;
+  /* ÇİZERKEN GÖSTERİLEN — mürekkep kalemin ucuna KADAR gelir ve yalnız uzar.
+     Motor, arkadaki örnekler geldikçe son birkaç pikselin yerini yeniden bulur;
+     5.1.0 bunu olduğu gibi gösteriyordu (karede 1 px'i geçen oynama: uçtaki
+     titreme). Burada motorun yeri HEDEFTİR; ekrandaki çizginin hedefe uzaklığı
+     ("pay") karelere yayılarak kapanır:
+       · her karede payın KAL kadarı kalır; kalem hızlıysa daha azı (göz seçemez),
+       · yeni mürekkep, önceki karede çizginin bittiği yerden aynı payla başlar,
+         BAG ekran pikselinde motorun yerine iner: kopma ve sıçrama olmaz,
+       · komşu paylar birbirine yaklaştırılır: ekleme yeri kırık durmaz,
+       · el durunca hiçbir şey oynamaz; kalem kalkınca görünen kaydedilir.
+     kes: son noktadan bir önceki — açık uçlu boyama (fillInkAcik) kenarı sonraki
+     karede de duracağı yere koyar, uç kalemden en çok yarım piksel geride biter.
+     bekle: çizgi sürerken hep gelecek kareyi ister. Kareyi yalnız kalem olayı
+     isteyince tarayıcı kare atlıyordu (ölçüm: 28 ms yerine 50 ms). */
+  var KAL = .84, BAG = 6, DUR = 120;
+  function yer(h, j) { return j & 1 ? (h[j >> 1].s + h[(j >> 1) + 1].s) / 2 : h[j >> 1].s; }
+  function pay(st, m, kal) {
+    var h = st.h, G = st.gor || (st.gor = []), N = m.length, y = Math.min(G.length, N), a = Math.min(st.gz || 0, y), n = N - a;
+    var D = [new Float64Array(n), new Float64Array(n), new Float64Array(n)], X = D[0], Y = D[1], Z = D[2], S = st.son, j, f, q, g;
+    for (j = a; j < y; j++) { q = m[j]; g = G[j]; X[j - a] = (g.x - q.x) * kal; Y[j - a] = (g.y - q.y) * kal; Z[j - a] = (g.p - q.p) * kal; }
+    if (S && y < N) {
+      var i = Math.max(0, y - 1), k0 = y - 1 - a, s0 = y ? yer(h, y - 1) : 0, s1 = Math.max(S.s, s0), b = BAG / st.z, u, v, w, d0, d1;
+      while (i < N - 2 && yer(h, i + 1) < s1) i++;
+      u = yer(h, i); v = yer(h, i + 1) - u; v = v > 0 ? Math.max(0, Math.min(1, (s1 - u) / v)) : 0;
+      for (f = 0; f < 3; f++) {
+        q = "xyp".charAt(f); d0 = k0 >= 0 ? D[f][k0] : 0; d1 = (S[q] - m[i][q] - (m[i + 1][q] - m[i][q]) * v) * kal;
+        for (j = y; j < N; j++) {
+          u = yer(h, j);
+          if (u <= s1) D[f][j - a] = d0 + (d1 - d0) * (s1 > s0 ? (u - s0) / (s1 - s0) : 1);
+          else { w = 1 - (u - s1) / b; if (w <= 0) break; D[f][j - a] = d1 * w * w * (3 - 2 * w); }
+        }
       }
-      return d;
-    });
-    /* Göze görünecek kadar büyük pay (0,1 px) süzülmez, ekrandaki yerinde kalır. */
-    var z = o.__iz.z || 1;
-    for (j = a; j < L; j++) {
-      var ex = pts[j].x - m[j].x, ey = pts[j].y - m[j].y, w = Math.max(0, Math.min(1, (Math.hypot(ex, ey) * z - .03) / .07));
-      if (w) { D[0][j] += (ex - D[0][j]) * w; D[1][j] += (ey - D[1][j]) * w; D[2][j] += (pts[j].p - m[j].p - D[2][j]) * w; }
     }
-    for (j = 0; j < L; j++) if (D[0][j] || D[1][j] || D[2][j]) pts[j] = { x: m[j].x + D[0][j], y: m[j].y + D[1][j], p: m[j].p + D[2][j], t: m[j].t };
+    return D;
+  }
+  function suz(d, R, tur, tek) {                 // kutu süzgeci; uçta pencere iki yandan ya da (tek) yalnız dıştan daralır
+    var L = d.length, i, a, b;
+    while (tur--) {
+      var t = new Float64Array(L + 1), s = new Float64Array(L);
+      for (i = 0; i < L; i++) t[i + 1] = t[i] + d[i];
+      for (i = 0; i < L; i++) { a = Math.min(R, i); b = Math.min(R, L - 1 - i); if (!tek) a = b = Math.min(a, b); s[i] = (t[i + b + 1] - t[i - a]) / (a + b + 1); }
+      d = s;
+    }
+    return d;
+  }
+  function canli(o, simdi) {
+    var R = o.points, st = o.__iz;
+    if (st && st.gos && st.rn === R.length) {           // el durdu: çizgi oynamaz, yalnız son yarım piksel kapanır
+      var ac = simdi - R[R.length - 1].t > DUR; return { pts: st.gos, kes: ac || o.ds ? 0 : st.gos.length - 2, bekle: !ac };
+    }
+    var m = iz(o, false), h, n; st = o.__iz; h = st && st.h; n = h ? h.length : 0;
+    if (n < 4) return nokta(o, simdi, true);
+    var D = pay(st, m, KAL * Math.exp(-(st.son ? h[n - 1].s - st.son.s : 0) * st.z / 500)), G = st.gor, a = Math.min(st.gz || 0, G.length), N = m.length, X = suz(D[0], 3, 3), Y = suz(D[1], 3, 3), Z = suz(D[2], 2, 2), pts = m.slice(), i, j, q, dx, dy, dp, ilk = -1, es = .01 / st.z;
+    for (j = a; j < N; j++) {
+      i = j - a; dx = X[i]; dy = Y[i]; dp = Z[i];
+      if (Math.abs(dx) + Math.abs(dy) < es && Math.abs(dp) < .004) { G[j] = m[j]; continue; }
+      if (ilk < 0) ilk = j;
+      q = m[j]; G[j] = pts[j] = { x: q.x + dx, y: q.y + dy, p: q.p + dp, t: q.t };
+    }
+    /* kalemin şu anki yeri geçici örnektir: gelecek karede sırası başka yere düşer */
+    q = pts[N - 1]; st.son = { s: h[n - 1].s, x: q.x, y: q.y, p: q.p }; if (st.gec) G.length = N - 2;
+    var sabit = Math.min(G.length, Math.max(0, 2 * Math.min(st.don, st.pdon) - 8));
+    st.gz = ilk < 0 ? sabit : Math.min(ilk, sabit);
+    st.gos = pts; st.rn = R.length;
+    return { pts: pts, kes: o.ds ? 0 : N - 2, bekle: true };
+  }
+  /* KALEM KALKTI — ekranda ne görünüyorsa o kalır. Pay son kez süzülür ki çizginin
+     yüzeyi motorunki kadar pürüzsüz olsun; süzgeç bir yeri SINIR pikselden çok
+     oynatacaksa orada yavaşça geri çekilir. Hızlı çizgide sınır daha da küçüktür:
+     orada pürüz zaten seçilmez, kalkıştaki kımıltı seçilir. */
+  var SINIR = .065, RB = 3;
+  function bitir(o) {
+    var st = o.__iz, m = iz(o, true); if (!st || !st.gos) return m;
+    var D = pay(st, m, 1), a = Math.min(st.gz || 0, st.gor.length), n = m.length - a, X = suz(D[0], RB, 3, true), Y = suz(D[1], RB, 3, true), pts = m.slice(), W = new Float64Array(n), j, k, q, r, h = st.h, i = h.length - 1, son = h[i];
+    while (i > 0 && son.t - h[i].t < 80) i--;
+    var sn = SINIR * Math.min(1, .5 * (son.t - h[i].t) / Math.max(1e-6, (son.s - h[i].s) * st.z));
+    if (o.fx && o.fx.s) sn = 0;   // püskürtme: damlalar noktalara bağlıdır, hiçbiri kımıldamasın
+    for (j = 0; j < n; j++) { r = Math.hypot(D[0][j] - X[j], D[1][j] - Y[j]) * st.z; if (r > sn) { r = 1 - sn / r; for (k = Math.max(0, j - 10); k < n && k <= j + 10; k++) if (W[k] < r) W[k] = r; } }
+    W = suz(W, 5, 2);
+    for (j = 0; j < n; j++) { q = m[a + j]; r = W[j]; pts[a + j] = { x: q.x + X[j] + (D[0][j] - X[j]) * r, y: q.y + Y[j] + (D[1][j] - Y[j]) * r, p: q.p + D[2][j], t: q.t }; }
     return pts;
   }
   /* Kalem değdi, henüz kıpırdamadı: el durunca çizginin başı kadar bir nokta belirir,

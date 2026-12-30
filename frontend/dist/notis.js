@@ -504,7 +504,7 @@ let DPR=Math.min(2,window.devicePixelRatio||1);
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-kapat]');if(b){const d=document.getElementById(b.dataset.kapat);if(d)d.close()}});
 /* Uyku ya da ekran kartı sıfırlanması tuvalin piksellerini siler: geri gelince
    kendiliğinden yeniden çizilir. */
-for(const c of [cv,ovl])c.addEventListener('contextrestored',()=>{try{doc.pages.forEach(p=>{p._th=null});redraw();drawOverlay()}catch(_){}});
+for(const c of [cv,ovl])c.addEventListener('contextrestored',()=>{try{doc.pages.forEach(p=>{p._th=null});_ovlBos=false;if(window.proKaro)proKaro.yenile();redraw();drawOverlay()}catch(_){}});
 let stageRect=null;
 /* Tuval tamponu TAM SAYI aygıt pikseli olmalı ve CSS boyutu buna birebir
    karşılık gelmeli. canvas.width kesirli değeri aşağı kırptığı için eskiden
@@ -689,7 +689,7 @@ function strokePath(c,pts){c.beginPath();if(!pts.length)return;c.moveTo(pts[0].x
 /* NOM: kalemin olağan kalınlığı. Süzgeç pencereleri eskiden çizginin o ana kadarki
    en kalın yerine ve ortalama adımına bakıyordu; çizgi uzadıkça pencere 5-6-7 diye
    değişiyor, arkadaki yazının kalınlığı belli belirsiz soluyordu. */
-function fillInkStroke(c,rawPts,widthAt,SON,NOM,UC){       // UC: sondaki incelme çarpanı (uca uzaklık → 0..1) · SON: "son söz" motorunun çizgisi (o.iz===2), değeri kalemin boyu
+function fillInkStroke(c,rawPts,widthAt,SON,NOM){       // SON: "son söz" motorunun çizgisi (o.iz===2), değeri kalemin boyu
   // ardışık çakışık noktaları ele (sıfır yön vektörü kalınlığı söndürür)
   const pts=[rawPts[0]],kes=rawPts.kes||0;let KES=0;
   for(let i=1;i<rawPts.length;i++){const q=rawPts[i],l=pts[pts.length-1];
@@ -716,7 +716,6 @@ function fillInkStroke(c,rawPts,widthAt,SON,NOM,UC){       // UC: sondaki incelm
     for(let i=0;i<L;i++){const k=Math.min(hw,i,L-1-i);N[i]=(O[i+k+1]-O[i-k])/(2*k+1)}
     W=N;
   }
-  if(UC)for(let i=L-1;i>=0;i--){const u=UC(T-kum[i]);if(u>=1)break;W[i]*=u}   // süzgeçten sonra: incelme geriye yayılmaz
   /* YÖN — kalın çizgide normal, küçük konum gürültüsünü yarıçapla çarpıp
      kenara taşır. Yön, yarıçapın küçük bir kesri boyunca okunur. */
   /* SON: ölçüler çizginin boyuna değil yalnız kaleme bağlıdır; çizgi uzadıkça
@@ -811,6 +810,12 @@ function drawSpray(c,o){
   const pts=o.points,fx=o.fx,rnd=mulberry32(fx.sd),R=fx.s.r,step=Math.max(2,o.size*fx.s.sp*30);
   c.save();c.fillStyle=o.color;c.globalAlpha*=o.opacity;
   const dots=Math.round(6+fx.s.d*12);
+  /* e: küme, yolun tam 'step' katlarına konur. Noktanın sırasına bağlıyken yolun kıl payı
+     oynaması bir kümeyi kaydırıyor, ondan sonraki bütün damlalar yerini değiştiriyordu. */
+  if(fx.s.e){let top=0,n=1;for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i],d=dist(a,b);
+      for(;d>0&&n*step<=top+d;n++){const u=(n*step-top)/d,x=a.x+(b.x-a.x)*u,y=a.y+(b.y-a.y)*u,rr=R*(.55+.9*((a.p??.6)*(1-u)+(b.p??.6)*u));
+        for(let k=0;k<dots;k++){const w=rnd()*Math.PI*2,r=Math.sqrt(rnd())*rr,sz=.5+rnd()*1.6;c.beginPath();c.arc(x+Math.cos(w)*r,y+Math.sin(w)*r,sz,0,7);c.fill()}}
+      top+=d}c.restore();return}
   let acc=0;
   for(let i=1;i<pts.length;i++){
     const p0=pts[i-1],p1=pts[i],d=dist(p0,p1);acc+=d;
@@ -1063,13 +1068,13 @@ function drawStroke(c,o){
   const TPU=Math.max(TPW*.6,o.size*TPW*.16); // nokta → belge birimi; kalın kalemde uç kalınlıkla orantılı uzar
   /* "Son söz" çizgisinde uç incelmesi yalnız kalem kalkarken eklenen son
      parçada olur (o.te, kalem boyu cinsinden); çizerken uç incelip kalınlaşmaz. */
-  const IZ3=o.iz===3,M3=IZ3&&!o.fx&&PEN_MODEL[o.tool],uc3=M3?Math.min(M3.cap,o.size*2.4):0,tm3=M3?ucKat(M3,uc3,o.size):1;
-  const UC=IZ3?u=>{let k=u<uc3?tm3+(1-tm3)*u/uc3:1;
-    if(NIB===0&&u<TPU){const d=u/TPU;k*=.3+.7*d*(2-d)}
-    if(o.tool==='ball'){const b=Math.min(3,o.size*1.4);if(u<b){const d=u/b;k*=.62+.38*d*(2-d)}}
-    return k}:null;
+  /* SONDAKİ İNCELME (5.1.0 biçimi): basınç incelir, kalınlık süzgeci SONRA geçer; incelme
+     gövdeye yumuşak bağlanır, omuz (kırık) yapmaz. Boyu çizginin %30'unu geçmez: ü'nün
+     noktaları kıl gibi kalmaz. Çizerken de aynı hesap: kalkışta kalınlık oynamaz. */
+  const IZ3=o.iz===3,M3=IZ3&&!o.fx&&PEN_MODEL[o.tool];
+  const sonP=(p,s,T)=>{const uc=M3?Math.min(M3.cap,o.size*2.4,T*.3):0,u=T-s;if(!(u<uc))return p;const m=ucKat(M3,uc,o.size);return p*(m+(1-m)*u/uc)};
   const SON=o.iz===2?Math.max(.5,o.size):0,TE=SON?(o.te||0)*o.size:1e9;
-  const sona=(s,T,u)=>IZ3?1:TE>0?(T-s)/Math.min(u,TE):1;
+  const sona=(s,T,u)=>TE>0?(T-s)/Math.min(u,TE):1;
   const nibEnd=(s,T)=>NIB===0?(d=>.3+.7*d*(2-d))(Math.max(0,Math.min(1,s/TPU,sona(s,T,TPU)))):1;
   if(o.tool==='smart'){const L=pts.length,EG=ENGINE_DEFAULTS,FX=o.fx;
     const PRO=S.proPens?1.12:1;               // Pro: kalınlık tepkisi zenginleşir
@@ -1080,11 +1085,11 @@ function drawStroke(c,o){
        genişlik dalgası 0.148 px → gövdenin kendisi 0.03 px. */
     c.fillStyle=o.color;
     fillInkStroke(c,tam,(pt,i,n,sy,T)=>{
-      const pr=.6+(((pt&&pt.p)??.6)-.6)*PKK*PRO;
+      const pr=.6+(sonP((pt&&pt.p)??.6,sy,T)-.6)*PKK*PRO;
       let w=Math.max(.4,o.size*NW*nibEnd(sy,T)*(0.45+1.25*pr));
       if(FX&&FX.cp)w=clamp(w,EG.minWidth,EG.maxWidth*Math.max(1,o.size/6)); // motor sınırı — yalnız çark kalemleri
       return w;
-    },SON,IZ3&&!(FX&&FX.cp)?o.size*NW*1.4:0,UC);
+    },SON,IZ3&&!(FX&&FX.cp)?o.size*NW*1.4:0);
     const WETX=(FX&&FX.w)||0;
     if(WETX>.12){                                            // çift-ton: koyu ıslak çekirdek
       c.save();c.globalAlpha*=clamp(WETX*.5,.08,.42);
@@ -1100,9 +1105,9 @@ function drawStroke(c,o){
        ve basınç tepkisi birebir korunur — yalnızca basma yöntemi değişti. */
     c.fillStyle=o.color;
     fillInkStroke(c,tam,(pt,i,n,sy,T)=>{
-      const pr=.5+(((pt&&pt.p)??.5)-.5)*PKK;
+      const pr=.5+(sonP((pt&&pt.p)??.5,sy,T)-.5)*PKK;
       return Math.max(.4,o.size*NW*nibEnd(sy,T)*(0.35+1.35*pr));
-    },SON,IZ3?o.size*NW*1.75:0,UC);
+    },SON,IZ3?o.size*NW*1.75:0);
       if(S.proPens){
         c.save();c.globalAlpha*=.26;c.lineWidth=o.size*NW*.52;strokePath(c,pts);c.stroke();c.restore();  // koyu mürekkep çekirdeği
         /* PRO İMZA: ıslak mürekkep parlaklığı — çizginin bir yanında ince ışık şeridi */
@@ -1132,8 +1137,8 @@ function drawStroke(c,o){
     const uc=Math.min(3,o.size*1.4);
     fillInkStroke(c,tam,(pt,i,n,sy,T)=>{
       const d=Math.min(1,sona(sy,T,uc),(sy+uc*.6)/uc);
-      return o.size*NW*(.62+.38*d*(2-d))*(1+(((pt&&pt.p)??.9)-.9)*.55*PKK);
-    },SON,IZ3?o.size*NW:0,UC);
+      return o.size*NW*(.62+.38*d*(2-d))*(1+(sonP((pt&&pt.p)??.9,sy,T)-.9)*.55*PKK);
+    },SON,IZ3?o.size*NW:0);
   }else{c.lineWidth=o.size*NW;
     if(o.straight){c.beginPath();c.moveTo(pts[0].x,pts[0].y);for(let i=1;i<pts.length;i++)c.lineTo(pts[i].x,pts[i].y)}
     else strokePath(c,pts);
@@ -1806,15 +1811,17 @@ function finishPointer(e){
     if(e.pointerId!==strokePid){ // yabancı işaretçinin kalkışı çizgiyi bitiremez…
       if(strokePid==null||!pointers.has(strokePid))sealOrphanLive(true); // …ama çizen işaretçi kayıtlardan düşmüşse çizgiyi mühürler
       return}
-    // sabitleyicinin geride bıraktığı ucu tamamla: çizgi tam kalemin kalktığı noktada bitsin
+    /* Kalkış olayı son hareketten bir pikselden az ayrıysa çizgi ekrandaki yerinde biter:
+       o kırıntı çizgiyi uzatmaz, yalnız ucunu gözün önünde kımıldatırdı. */
     const pt=ucNokta(e),p=S.pressure?(e.pressure||0.5):0.5;
     const lp=live.points.at(-1);
-    if(lp&&dist(lp,pt)>.12/view.s)live.points.push({x:pt.x,y:pt.y,p:p>.01&&live.gb?Math.min(p,lp.p):lp.p,t:Math.max((lp.t||0)+.25,e.timeStamp||0)});
+    if(lp&&dist(lp,pt)>1/view.s)live.points.push({x:pt.x,y:pt.y,p:p>.01&&live.gb?Math.min(p,lp.p):lp.p,t:Math.max((lp.t||0)+.25,e.timeStamp||0)});
     commitStroke();fwLeave();azOut();return}
 }
 /* CANLI ÇİZGİ — önizleme ile kayıt aynı motordan, aynı diziden gelir
-   (bkz. pro-silk.js · İZ MOTORU). Henüz yerine oturmamış son 3-4 piksel
-   gösterilmez (pts.kes); kalem kalkınca yeniden hesap yapılmaz. */
+   (bkz. pro-silk.js · İZ MOTORU). Mürekkep kalemin ucuna kadar gösterilir;
+   sistem imleci çizerken de görünür kalır: donanım imleci elin gecikmesiz
+   tek karşılığıdır, gizlenince bütün çizim hattının payı göze görünür. */
 function livePts(o){return window.proSilk.iz(o,false)}
 /* Kısacık dokunuş nokta bırakır: i, j, ünlem ve cümle sonu için. */
 function noktaMi(o){
@@ -1846,17 +1853,19 @@ function cpFx(o){
     const fx={};
     if(cp.blend)fx.b=cp.blend;
     if(cp.tx)fx.t=cp.tx; if(cp.gr)fx.g=cp.gr; if(cp.ns)fx.n=cp.ns; if(cp.wet)fx.w=cp.wet;
-    if(cp.spray)fx.s={r:cp.sprayR||18,d:clamp(cp.sprayD||.7,.05,1),sp:Math.max(.005,cp.sp||.01)};
+    if(cp.spray)fx.s={r:cp.sprayR||18,d:clamp(cp.sprayD||.7,.05,1),sp:Math.max(.005,cp.sp||.01),e:1};
     if(Object.keys(fx).length){fx.cp=1;fx.sd=(Math.random()*0x7fffffff)|0;o.fx=fx}
 }
 function drawLive(e){
-  drawOverlay();
-  const off=curOff();
-  octx.save();octx.setTransform(DPR*view.s,0,0,DPR*view.s,Math.round(DPR*(view.x+off.x*view.s)),Math.round(DPR*(view.y+off.y*view.s)));
+  /* Kaplamada kılavuz yoksa süren çizgi küçük karolara basılır (pro-karo.js):
+     dev tuval her karede yeniden sunulmaz. Karoya sığmayan her durum eski yoldan gider. */
+  let karo=!!window.proKaro&&kaplamaBos();if(karo){if(!_ovlBos)drawOverlay()}else drawOverlay();
+  const off=curOff(),kx=Math.round(DPR*(view.x+off.x*view.s)),ky=Math.round(DPR*(view.y+off.y*view.s));
+  octx.save();octx.setTransform(DPR*view.s,0,0,DPR*view.s,kx,ky);
   /* ÇİZERKEN GÖRÜNEN = BIRAKINCA KALAN — karışım (çarpma, aydınlatma) artık
      kaplama tuvalinin tamamına uygulanır; altındaki sayfayla kayıttaki gibi
      karışır. Eskiden kaplama düz boyaydı, kalem kalkınca renk değişiyordu. */
-  liveBekle=false;const o=canliOnizleme(live),hl=o.tool==='hl';ucaTak(o,off);if(!o.points.length){octx.restore();return}
+  liveBekle=false;const o=canliOnizleme(live),hl=o.tool==='hl';if(!o.points.length){if(karo)proKaro.kapat();octx.restore();return}
   let kip=o.fx&&o.fx.b||'';
   if(hl){
     if(window.proDark&&proDark.murekkep&&proDark.murekkep())o.fx={...(o.fx||{}),b:'screen'};
@@ -1864,15 +1873,32 @@ function drawLive(e){
     o._alt=A;const z=hlBolge(o);kip=z.r.length?'':z.t;
   }
   if(kip==='source-over')kip='';
+  /* Kromatik kip sayfanın ışığıyla TOPLANIR: kaplama boşken toplanacak bir şey yoktu,
+     kalem kalkınca renk değişiyordu. Yarı saydam katmanda da çizgi baştan saydamdır. */
+  const TOPLA=o.rgb==='kromatik',LO=layer().opacity??1,bas=(c,q=o)=>{c.save();c.globalAlpha=LO;drawStroke(c,q);c.restore()};
+  if(karo&&!live._ag&&!(hl&&hlBolge(o).r.length)){
+    o._canli=1;const T=window.OZEL?OZEL.eslesme():[],L=hl&&S.hlUnder?layer().objects:null;let ust=null;
+    if(L){                                                // "yazının altında": aşağıdaki oymanın karoya düşen kısmı
+      const b=objBB(o),g=live.size*1.2+4,Q=[];let i=L.length-1;while(i>=0&&!(L[i]&&L[i].type==='image'))i--;
+      for(i++;i<L.length;i++){const q=L[i];if(q.hu||q.tool==='hl'||q.rgb||(q.fx&&q.fx.b))continue;
+        const k=objBB(q);if(!k||k.x1<b.x0-g||k.x0>b.x1+g||k.y1<b.y0-g||k.y0>b.y1+g)continue;Q.push(q,k)}
+      if(Q.length)ust=(c,x,y,n)=>{const s=DPR*view.s;c.setTransform(s,0,0,s,kx-x,ky-y);c.globalCompositeOperation='destination-out';
+        const X0=(x-kx)/s-g,X1=(x+n-kx)/s+g,Y0=(y-ky)/s-g,Y1=(y+n-ky)/s+g;
+        for(let j=0;j<Q.length;j+=2){const k=Q[j+1];if(k.x1<X0||k.x0>X1||k.y1<Y0||k.y0>Y1)continue;drawObj(c,Q[j])}};
+    }
+    if(proKaro.cizdir({a:DPR*view.s,b:0,c:0,d:DPR*view.s,e:kx,f:ky},c=>{bas(c);for(const m of T){c.save();c.transform(...m);bas(c);c.restore()}},kip,ust,TOPLA)){octx.restore();return}
+    if(proKaro.agir)live._ag=1;
+  }
+  _ovlBos=false;if(window.proKaro)proKaro.kapat();
   let kopya=false;
-  if(hl&&hlBolge(o).r.length){kopya=true;
+  if(TOPLA||hl&&hlBolge(o).r.length){kopya=true;
     /* İki ayrı karışım tek kaplamaya sığmaz: sayfanın o parçası kaplamaya
        kopyalanır, vurgu onun üstünde kayıttaki kipleriyle karıştırılır. */
-    kaplamaKip('');const b=objBB(o),g=o.size*2+4,m=octx.getTransform();
+    kaplamaKip('');const b=TOPLA&&window.OZEL&&OZEL.eslesme().length?{x0:-1e6,y0:-1e6,x1:1e6,y1:1e6}:objBB(o),g=o.size*(TOPLA?4:2)+4,m=octx.getTransform();
     const x0=Math.max(0,Math.floor((b.x0-g)*m.a+m.e)),y0=Math.max(0,Math.floor((b.y0-g)*m.d+m.f)),x1=Math.min(cv.width,Math.ceil((b.x1+g)*m.a+m.e)),y1=Math.min(cv.height,Math.ceil((b.y1+g)*m.d+m.f));
-    if(x1>x0&&y1>y0){octx.save();octx.setTransform(1,0,0,1,0,0);octx.drawImage(cv,x0,y0,x1-x0,y1-y0,x0,y0,x1-x0,y1-y0);octx.restore()}
-    drawStroke(octx,o);
-  }else{o._canli=1;kaplamaKip(kip);drawStroke(octx,o)}
+    if(x1>x0&&y1>y0){octx.save();octx.setTransform(1,0,0,1,0,0);octx.globalCompositeOperation='destination-over';octx.drawImage(cv,x0,y0,x1-x0,y1-y0,x0,y0,x1-x0,y1-y0);octx.restore()}
+    bas(octx);
+  }else{o._canli=1;kaplamaKip(kip);bas(octx)}
   /* "Yazının altında": kâğıttaki yazı vurgunun üstünde kalacak → önizlemede
      yazının olduğu yer vurgudan OYULUR, alttaki yazı olduğu gibi görünür.
      Yalnız gerçekten örtüşen nesnelere bakılır; maliyet sayfayla büyümez. */
@@ -1883,23 +1909,16 @@ function drawLive(e){
       const k=objBB(q);if(!k||k.x1<b.x0-g||k.x0>b.x1+g||k.y1<b.y0-g||k.y0>b.y1+g)continue;drawObj(octx,q)}
     octx.restore();
   }
-  if(window.OZEL)for(const T of OZEL.eslesme()){octx.save();octx.transform(...T);drawStroke(octx,o);octx.restore()}
+  /* kromatik kaymanın yönü sayfaya göredir: ayna, renkleri değil yalnız çizgiyi çevirir */
+  if(TOPLA&&window.OZEL)for(const q of OZEL.kopyala(o)){q.points.kes=o.points.kes;bas(octx,q)}
+  else if(window.OZEL)for(const T of OZEL.eslesme()){octx.save();octx.transform(...T);bas(octx);octx.restore()}
   octx.restore();
 }
-/* İMLEÇ MÜREKKEBİN UCUNDA — sistem imleci mürekkepten birkaç kare önde gider ve
-   aradaki boşluk göze titreme gibi gelir. Çizerken imleç figürünü uygulama
-   kendisi, mürekkeple AYNI karede ve tam çizginin bittiği yere koyar. */
-function ucaTak(o,off){
-  const C=window.proImlec;if(!C||!liveEv||liveEv.pointerType==='touch')return;
-  if(live._tut)return C.tak(liveEv.clientX,liveEv.clientY);
-  const P=o.points,p=P.length?P[P.kes||P.length-1]:live.points[0],r=stageRect||(stageRect=stage.getBoundingClientRect());
-  C.tak(r.left+view.x+(p.x+off.x)*view.s,r.top+view.y+(p.y+off.y)*view.s);
-}
 function commitStroke(){
-  let o=live;live=null;kaplamaKip('');if(window.proImlec)proImlec.birak();
+  let o=live;live=null;kaplamaKip('');
   if(o.points.length<2&&o.yut){drawOverlay();return}   // açık bir kutuyu kapatan tıklama iz bırakmaz
   const cp=o.cp;delete o.cp; // çark kalemi parametreleri — stroke'a serileştirilmez
-  const y3=v=>Math.round(v*1e3)/1e3,tut=o._tut,egri=o._egri;delete o._tut;delete o._kn;delete o._egri;
+  const y3=v=>Math.round(v*1e3)/1e3,tut=o._tut,egri=o._egri;delete o._tut;delete o._kn;delete o._egri;delete o._ag;
   if(tut){o=tut}
   else if(noktaMi(o)){o.points=o.points.slice(0,1);o.nk=1}
   else{o.points=(window.proSilk?window.proSilk.bitir(o):o.points).map(q=>({x:y3(q.x),y:y3(q.y),p:y3(q.p??.6),t:q.t==null?undefined:Math.round(q.t*10)/10}));o.iz=3}
@@ -2854,7 +2873,12 @@ function renderSelInfo(){secimDenetim();const el=$('#selInfo');if(!el)return;if(
 /* ============================================================
    ÜSTKATMAN — kılavuz, HUD, iletki, lazer, spot, tekerlek
 ============================================================ */
+/* Kaplama tuvali boşken yeniden silinmez: silmek bile bütün tuvali yeniden sundurur. */
+let _ovlBos=false;
+function kaplamaBos(){return!(drag||solveDraft||lineDraft||compassDraft||protractor||(window.OZEL&&!(OZEL.bos&&OZEL.bos())))}
 function drawOverlay(){
+  if(window.proKaro)proKaro.kapat();
+  const bos=kaplamaBos();if(bos&&_ovlBos)return;_ovlBos=bos;
   octx.setTransform(DPR,0,0,DPR,0,0);octx.clearRect(0,0,ovl.width,ovl.height);
   const off=curOff();
   octx.setTransform(DPR*view.s,0,0,DPR*view.s,Math.round(DPR*(view.x+off.x*view.s)),Math.round(DPR*(view.y+off.y*view.s)));
@@ -2984,7 +3008,7 @@ function laserLoop(){
   const OMR=Math.max(120,+S.laserT||550), KAL=Math.max(2,+S.laserW||7);
   const now=performance.now();laserTrail=laserTrail.filter(p=>now-p.t<OMR);
   if(laserTrail.length){
-    drawOverlay();
+    drawOverlay();_ovlBos=false;
     octx.setTransform(DPR,0,0,DPR,0,0);octx.save();octx.lineCap='round';octx.lineJoin='round';
     const par=S.laserGlow!==false;
     for(let i=1;i<laserTrail.length;i++){const a=laserTrail[i-1],b=laserTrail[i];const age=(now-b.t)/OMR;
@@ -6314,6 +6338,11 @@ function hlBolgeCiz(c,o,z){
     ic._kip=q.m;drawStroke(c,ic);c.restore();
   });
 }
+/* Ana tuvalden küçük bir parça okur. getImageData ana tuvale DOĞRUDAN sorulmaz: Chromium
+   ikinci okumadan sonra o tuvali kalıcı olarak ekran kartından işlemciye alır, sonraki her
+   çizim yavaşlar. Parça geçici küçük bir tuvale kopyalanıp oradan okunur; pikseller aynıdır. */
+function tuvalOku(x,y,w,h){const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');
+  g.drawImage(cv,x,y,w,h,0,0,w,h);return g.getImageData(0,0,w,h).data}
 function hlAltKarisim(e,size){
   const tahta=hlKarisim();
   /* Karanlık modda ekrandaki piksel, kâğıdın gerçek rengi değildir. */
@@ -6337,7 +6366,7 @@ function hlAltKarisim(e,size){
     const x0=Math.max(0,cx-r), y0=Math.max(0,cy-r);
     const x1=Math.min(cv.width,cx+r+1), y1=Math.min(cv.height,cy+r+1);
     if(x1<=x0||y1<=y0)return tahta;
-    const d=cv.getContext('2d').getImageData(x0,y0,x1-x0,y1-y0).data;
+    const d=tuvalOku(x0,y0,x1-x0,y1-y0);
     let top=0,say=0;
     for(let i=0;i<d.length;i+=4){
       if(d[i+3]===0)continue;

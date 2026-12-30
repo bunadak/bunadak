@@ -167,7 +167,7 @@ dialog::backdrop { background: rgba(4, 8, 20, .5); backdrop-filter: blur(6px); }
 /* ---------- Pro Opsiyonlar ---------- */
 /* 🌡️ Gece Işığı — yalnızca tuvale uygulanır, arayüz renkleri bozulmaz */
 :root { --pro-warm: none; }
-#cv, #ovl { filter: var(--pro-warm); }
+#cv, #ovl, .karo { filter: var(--pro-warm); }
 
 /* 📺 Yayın Modu — video kaydında okunurluk: belirgin kenarlar, net yazılar */
 body.pro-stream #topbar,
@@ -213,7 +213,7 @@ body.pro-oled {
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
-body.pro-oled #cv, body.pro-oled #ovl { image-rendering: high-quality; }
+body.pro-oled #cv, body.pro-oled #ovl, body.pro-oled .karo { image-rendering: high-quality; }
 /* koyu temalarda zemin gerçek OLED siyahına iner, paneller zeminden kopar */
 :root:not([data-theme="light"]):not([data-theme="paper"]) body.pro-oled {
   --bg: #000000;
@@ -315,7 +315,7 @@ body.pro-web:not(.pro-web-yt) #proWebFrame { left: var(--pw-l, 0px);
 /* Üst paneldeki 🌐 düğmesi web katmanı açıkken vurgulanır */
 #webBtn.on2 { color: var(--acc); }
 body.pro-web #cv  { z-index: 2; }
-body.pro-web #ovl { z-index: 3; }
+body.pro-web #ovl, body.pro-web .karo { z-index: 3; }
 body.pro-web-live #cv, body.pro-web-live #ovl { pointer-events: none !important; }
 
 /* Kapsül gövdeye eklenir (bkz. pro-web.js — yığınlama tuzağı): sabit
@@ -362,8 +362,6 @@ body.pro-web-live #proWebBar #pwMode { background: var(--acc2); color: #06281F; 
    🖊️ PRO İMLEÇ — kalem figürü (opsiyon; kapalıyken hiçbir kural uygulanmaz)
    ========================================================================== */
 body.pro-cur #cv, body.pro-cur #ovl, body.pro-cur #stage { cursor: var(--pro-cur) !important; }
-body.uc-takili #cv, body.uc-takili #ovl, body.uc-takili #stage { cursor: none !important; }
-#ucFigur { position: fixed; left: 0; top: 0; z-index: 2147483000; pointer-events: none; display: none; will-change: transform; max-width: none; }
 
 /* Pro İmleç — figür kartları */
 /* ========================================================================
