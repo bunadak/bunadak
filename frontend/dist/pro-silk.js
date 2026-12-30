@@ -158,7 +158,7 @@
     /* baş: kalemin ucu gibi kısa ve sabit boylu; gövdeye dokunmaz. Sondaki incelme
        boyarken uygulanır (notis.js · drawStroke · sonP). */
     var M = PEN_MODEL[o.tool], T = h[n - 1].s, uc = 0, tm = 1;
-    if (M && !o.cp) { uc = Math.min(M.cap, o.size * 2.4, T * .3); tm = ucKat(M, uc, o.size); }
+    if (M && !o.cp) { uc = Math.min(M.cap / (o.zk || 1), o.size * 2.4, T * .3); tm = ucKat(M, uc, o.size); }
     var bas = uc !== st.uc ? 0 : Math.max(0, Math.min(pi, k0, st.ucBas == null ? 0 : st.ucBas) - 2);
     st.uc = uc; st.ucBas = n;
     for (i = bas; i < n; i++) {

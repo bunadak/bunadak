@@ -138,7 +138,7 @@
      belirgindir; oraya halka koymak yalnız ucu kapatıyordu. */
   function halka(fig) {
     if (!P.ring || fig === "cross" || fig === "dot") return 0;
-    try { var r = (penSize || 3) * .6 * (view && view.s || 1); return r < 3.2 ? 0 : Math.min(26, r); } catch (_) { return 0; }
+    try { var r = (typeof kalemBoy === "function" ? kalemBoy() : penSize || 3) * .6 * (view && view.s || 1); return r < 3.2 ? 0 : Math.min(26, r); } catch (_) { return 0; }
   }
   function ringSVG(fig, edge, ink) {
     var g = glowColor(), k = 32 / Math.max(18, Math.min(64, P.size | 0)), r = halka(fig) * k;

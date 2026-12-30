@@ -608,7 +608,7 @@ function fit(){const p=page(),r=stage.getBoundingClientRect(),fr=fitRect();
         else{bb.x0=Math.min(bb.x0,b.x0);bb.y0=Math.min(bb.y0,b.y0);bb.x1=Math.max(bb.x1,b.x1);bb.y1=Math.max(bb.y1,b.y1)}}}
     if(bb&&bb.x1-bb.x0>1){
       const pad=56;
-      const s=clamp(Math.min((fr.width-pad*2)/(bb.x1-bb.x0),(fr.height-pad*2)/Math.max(1,bb.y1-bb.y0)),.12,1.5);
+      const s=clamp(Math.min((fr.width-pad*2)/(bb.x1-bb.x0),(fr.height-pad*2)/Math.max(1,bb.y1-bb.y0)),.12,1);      // en çok %100: açılan tahtada kalem boş tahtadakinden kalın yazmasın
       view={s,x:fr.left+(fr.width-(bb.x0+bb.x1)*s)/2,y:fr.top+(fr.height-(bb.y0+bb.y1)*s)/2};
     }else view={x:fr.left+fr.width/2,y:fr.top+fr.height/3,s:1};
   }
@@ -640,6 +640,21 @@ function ortalaYatay(){
   $('#zoomLbl').textContent=Math.round(view.s*100)+'%';
   redraw();
 }
+/* KALEM HER ZEMİNDE AYNI — kaydırıcıdaki sayı, yüzey kendi açılış görünümündeyken EKRANDAKİ
+   kalınlıktır. PDF ve sayfa genişliğe sığsın diye büyütülerek, sunum küçültülerek açılır;
+   kalınlık sayfa biriminde tutulduğu için aynı kalem PDF'te 1.65 kat kalın, sunumda 0.58 kat
+   ince yazıyordu. kalemKat: yüzeyin açılış yakınlığı (sonsuz tahtada 1). Çizginin sayfadaki
+   boyu buna bölünür; yakınlaştırınca çizgi yine sayfayla birlikte büyür.
+   Sağ çekmece hesaba katılmaz: açılıp kapanınca aynı sayfadaki yazıların boyu ayrılmasın. */
+function kalemKat(){
+  try{
+    if(boardMode())return 1;
+    const p=page(),fr=fitRect(),en=clamp(Math.max(80,fr.full-(document.body.classList.contains('solak')?0:fr.left))/p.w,.05,6);
+    if(presenting||(window.proSlideActive&&proSlideActive())){const t=Math.min(fr.width/p.w,fr.height/p.h)*.97;return clamp(view.s,Math.min(t,en),Math.max(t,en))}
+    return en;
+  }catch(_){return 1}
+}
+function kalemBoy(v){return Math.round((v??penSize)/kalemKat()*1e3)/1e3}
 function fitPresent(){const p=page(),fr=fitRect();
   const s=Math.min(fr.width/p.w,fr.height/p.h)*.97;const off=curOff();
   view={x:fr.left+(fr.width-p.w*s)/2,y:fr.top+(fr.height-p.h*s)/2-off.y*s,s};
@@ -807,14 +822,14 @@ function offsetRail(pts,d){ // yol boyunca ±d ofsetli ray (fosforlu pigment ken
 function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 /* Air Brush: yol boyunca deterministik püskürtme — seed'li, her redraw'da aynı görüntü */
 function drawSpray(c,o){
-  const pts=o.points,fx=o.fx,rnd=mulberry32(fx.sd),R=fx.s.r,step=Math.max(2,o.size*fx.s.sp*30);
+  const pts=o.points,fx=o.fx,rnd=mulberry32(fx.sd),R=fx.s.r,ZK=o.zk||1,step=Math.max(2/ZK,o.size*fx.s.sp*30);
   c.save();c.fillStyle=o.color;c.globalAlpha*=o.opacity;
   const dots=Math.round(6+fx.s.d*12);
   /* e: küme, yolun tam 'step' katlarına konur. Noktanın sırasına bağlıyken yolun kıl payı
      oynaması bir kümeyi kaydırıyor, ondan sonraki bütün damlalar yerini değiştiriyordu. */
   if(fx.s.e){let top=0,n=1;for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i],d=dist(a,b);
       for(;d>0&&n*step<=top+d;n++){const u=(n*step-top)/d,x=a.x+(b.x-a.x)*u,y=a.y+(b.y-a.y)*u,rr=R*(.55+.9*((a.p??.6)*(1-u)+(b.p??.6)*u));
-        for(let k=0;k<dots;k++){const w=rnd()*Math.PI*2,r=Math.sqrt(rnd())*rr,sz=.5+rnd()*1.6;c.beginPath();c.arc(x+Math.cos(w)*r,y+Math.sin(w)*r,sz,0,7);c.fill()}}
+        for(let k=0;k<dots;k++){const w=rnd()*Math.PI*2,r=Math.sqrt(rnd())*rr,sz=(.5+rnd()*1.6)/ZK;c.beginPath();c.arc(x+Math.cos(w)*r,y+Math.sin(w)*r,sz,0,7);c.fill()}}
       top+=d}c.restore();return}
   let acc=0;
   for(let i=1;i<pts.length;i++){
@@ -977,18 +992,18 @@ function proInkPts(o){
    hangi kalem olursa olsun kalem kartındaki Doku/Tane değerleriyle çalışır. */
 function inkTexture(c,o,pts){
   const FX=o.fx; if(!FX||!(FX.t||FX.g||FX.n)||!pts||pts.length<2)return;
-  const gz=Math.max(1,INK.z),rnd=mulberry32(FX.sd||1),k=(FX.t||0)+(FX.g||0);
+  const gz=Math.max(1,INK.z)*(o.zk||1),rnd=mulberry32(FX.sd||1),k=(FX.t||0)+(FX.g||0);
   const jit=.4+(FX.n||0)*1.4;
   for(let pass=0;pass<(k>.4?2:1);pass++){
     c.save();c.globalAlpha*=clamp(.16+k*.4,.1,.5);
     c.translate((rnd()*2-1)*jit/gz,(rnd()*2-1)*jit/gz);
-    c.lineWidth=Math.max(.3,o.size*(.4+rnd()*.25));strokePath(c,pts);c.stroke();c.restore()}
+    c.lineWidth=Math.max(.3/(o.zk||1),o.size*(.4+rnd()*.25));strokePath(c,pts);c.stroke();c.restore()}
 }
 let _kirpNo=1;
 /* --- ÇİZGİ BİÇİMİ: kesik ve noktalı. Kalemin kendi kalınlık tepkisi korunur;
    çizgi baştan ölçülür, bu yüzden çizerken geride kalan parçalar yürümez. --- */
 function kesikParca(o,P){
-  const w=Math.max(1,o.size),dolu=o.ds===2?0:w*3.2+5,bos=o.ds===2?w*1.9+3:w*2.3+4,out=[];
+  const z=o.zk||1,w=Math.max(1/z,o.size),dolu=o.ds===2?0:w*3.2+5/z,bos=o.ds===2?w*1.9+3/z:w*2.3+4/z,out=[];
   let s=0,hedef=0,ic=o.ds!==2,par=ic?[P[0]]:null;if(o.ds===2){out.push([P[0]]);hedef=bos}else hedef=dolu;
   for(let i=1;i<P.length;i++){let a=P[i-1];const b=P[i];let L=Math.hypot(b.x-a.x,b.y-a.y);
     while(s+L>=hedef&&L>0){const u=(hedef-s)/L,q={x:a.x+(b.x-a.x)*u,y:a.y+(b.y-a.y)*u,p:a.p==null?b.p:a.p+((b.p??a.p)-a.p)*u};
@@ -1065,14 +1080,14 @@ function drawStroke(c,o){
      eski sabit davranışla birebir aynıdır, yalnız kullanıcı isterse uzatıp
      kısaltabilir. Sivri uçta geçerlidir. */
   const TPW=Math.max(1,o.tp==null?6:o.tp);
-  const TPU=Math.max(TPW*.6,o.size*TPW*.16); // nokta → belge birimi; kalın kalemde uç kalınlıkla orantılı uzar
+  const ZK=o.zk||1,TPU=Math.max(TPW*.6/ZK,o.size*TPW*.16); // nokta → belge birimi; kalın kalemde uç kalınlıkla orantılı uzar
   /* "Son söz" çizgisinde uç incelmesi yalnız kalem kalkarken eklenen son
      parçada olur (o.te, kalem boyu cinsinden); çizerken uç incelip kalınlaşmaz. */
   /* SONDAKİ İNCELME (5.1.0 biçimi): basınç incelir, kalınlık süzgeci SONRA geçer; incelme
      gövdeye yumuşak bağlanır, omuz (kırık) yapmaz. Boyu çizginin %30'unu geçmez: ü'nün
      noktaları kıl gibi kalmaz. Çizerken de aynı hesap: kalkışta kalınlık oynamaz. */
   const IZ3=o.iz===3,M3=IZ3&&!o.fx&&PEN_MODEL[o.tool];
-  const sonP=(p,s,T)=>{const uc=M3?Math.min(M3.cap,o.size*2.4,T*.3):0,u=T-s;if(!(u<uc))return p;const m=ucKat(M3,uc,o.size);return p*(m+(1-m)*u/uc)};
+  const sonP=(p,s,T)=>{const uc=M3?Math.min(M3.cap/ZK,o.size*2.4,T*.3):0,u=T-s;if(!(u<uc))return p;const m=ucKat(M3,uc,o.size);return p*(m+(1-m)*u/uc)};
   const SON=o.iz===2?Math.max(.5,o.size):0,TE=SON?(o.te||0)*o.size:1e9;
   const sona=(s,T,u)=>TE>0?(T-s)/Math.min(u,TE):1;
   const nibEnd=(s,T)=>NIB===0?(d=>.3+.7*d*(2-d))(Math.max(0,Math.min(1,s/TPU,sona(s,T,TPU)))):1;
@@ -1086,8 +1101,8 @@ function drawStroke(c,o){
     c.fillStyle=o.color;
     fillInkStroke(c,tam,(pt,i,n,sy,T)=>{
       const pr=.6+(sonP((pt&&pt.p)??.6,sy,T)-.6)*PKK*PRO;
-      let w=Math.max(.4,o.size*NW*nibEnd(sy,T)*(0.45+1.25*pr));
-      if(FX&&FX.cp)w=clamp(w,EG.minWidth,EG.maxWidth*Math.max(1,o.size/6)); // motor sınırı — yalnız çark kalemleri
+      let w=Math.max(.4/ZK,o.size*NW*nibEnd(sy,T)*(0.45+1.25*pr));
+      if(FX&&FX.cp)w=clamp(w,EG.minWidth/ZK,Math.max(EG.maxWidth/ZK,EG.maxWidth*o.size/6)); // motor sınırı — yalnız çark kalemleri
       return w;
     },SON,IZ3&&!(FX&&FX.cp)?o.size*NW*1.4:0);
     const WETX=(FX&&FX.w)||0;
@@ -1120,7 +1135,7 @@ function drawStroke(c,o){
        grain büyüyüp bulanmak yerine gerçek kalem dokusu gibi incelikli kalır. */
     const gz=Math.max(1,INK.z);
     c.globalAlpha*=.82;c.lineWidth=o.size*NW;strokePath(c,pts);c.stroke();
-    c.globalAlpha*=.35;c.lineWidth=o.size*.55;c.save();c.translate(.7/gz,.5/gz);strokePath(c,pts);c.stroke();c.restore();
+    c.globalAlpha*=.35;c.lineWidth=o.size*.55;c.save();c.translate(.7/gz/ZK,.5/gz/ZK);strokePath(c,pts);c.stroke();c.restore();
     if(INK.z>1.8){c.globalAlpha*=.5;c.lineWidth=o.size*.3;c.save();c.translate(-.45/gz,.32/gz);strokePath(c,pts);c.stroke();c.restore()}
     if(S.proPens){                            // PRO İMZA Kurşun: gerçek grafit dokusu
       const rnd=mulberry32(strokeSeed(pts));
@@ -1134,7 +1149,7 @@ function drawStroke(c,o){
     /* Eskiden kalınlık nokta sırasına bağlı bir sinüsle ±%5 oynuyordu; yoğun
        örneklemede bu ~6 px dalga boylu bir boğum demekti. Bilye sabit
        kalınlıkta yazar: yalnız kalkışta, gerçek mesafeyle hafifçe incelir. */
-    const uc=Math.min(3,o.size*1.4);
+    const uc=Math.min(3/ZK,o.size*1.4);
     fillInkStroke(c,tam,(pt,i,n,sy,T)=>{
       const d=Math.min(1,sona(sy,T,uc),(sy+uc*.6)/uc);
       return o.size*NW*(.62+.38*d*(2-d))*(1+(sonP((pt&&pt.p)??.9,sy,T)-.9)*.55*PKK);
@@ -1701,11 +1716,11 @@ stage.addEventListener('pointerdown',e=>{
      açıldı diye değişmez, RGB ile yazılanlar kip sonradan değiştirilse bile
      çizildikleri hâlde kalır ve dosyaya da öyle kaydedilir. */
   const rgbKip=(tool==='rgb'&&window.proNeon)?window.proNeon.mode():null;
-  live={type:'stroke',tool,color:tool==='hl'?(S.hlColor||'#FFE066'):penColor,size:penSize,
+  live={type:'stroke',tool,color:tool==='hl'?(S.hlColor||'#FFE066'):penColor,size:kalemBoy(),
     /* Fosforluda alttaki zemine göre karışım: karar BURADA, çizgi başına bir
        kez verilir ve nesnede taşınır. commitStroke aynı nesneyi kaydettiği
        için önizleme ile kayıt birebir aynı kalır. */
-    hb:(tool==='hl'?hlAltKarisim(e,penSize):undefined),
+    hb:(tool==='hl'?hlAltKarisim(e,kalemBoy()):undefined),
     rgb:rgbKip||undefined,
     opacity:(tool==='hl'?Math.min(penOp,.6):penOp)*(typeof pkFlowK==='function'?pkFlowK():1)*(curCP&&curCP.flow!=null?curCP.flow:1),
     pk:(typeof pkPressK==='function'?pkPressK():.8),nib:(typeof pkNibK==='function'?pkNibK():1),
@@ -1715,6 +1730,7 @@ stage.addEventListener('pointerdown',e=>{
   /* Gerçek basınç kararı çizgi BAŞINDA verilir ve değişmez: ortasında dönmesi
      geride kalan kalınlığı oynatırdı. Fare hep 0.5 bildirir. */
   if(S.pressure&&e.pointerType!=='mouse'&&e.pressure>0&&Math.abs(e.pressure-.5)>.004&&e.pressure<1)live.gb=1;
+  {const k=kalemKat();if(Math.abs(k-1)>.001)live.zk=Math.round(k*1e3)/1e3}   // sabit ölçüler (uç boyu, kesik arası, damla) de ekranda aynı kalsın
   cpFx(live);if(S.cizgiB&&tool!=='hl'&&!(live.fx&&live.fx.s))live.ds=S.cizgiB;
   if(window.OZEL)OZEL.basla(live,e);strokePid=e.pointerId;requestLiveDraw(e);
   fwEnter();azIn(e); // opsiyonlar: Odaklı Yazım Modu + Otomatik Odak Zoom
@@ -1853,7 +1869,7 @@ function cpFx(o){
     const fx={};
     if(cp.blend)fx.b=cp.blend;
     if(cp.tx)fx.t=cp.tx; if(cp.gr)fx.g=cp.gr; if(cp.ns)fx.n=cp.ns; if(cp.wet)fx.w=cp.wet;
-    if(cp.spray)fx.s={r:cp.sprayR||18,d:clamp(cp.sprayD||.7,.05,1),sp:Math.max(.005,cp.sp||.01),e:1};
+    if(cp.spray)fx.s={r:(cp.sprayR||18)/(o.zk||1),d:clamp(cp.sprayD||.7,.05,1),sp:Math.max(.005,cp.sp||.01),e:1};
     if(Object.keys(fx).length){fx.cp=1;fx.sd=(Math.random()*0x7fffffff)|0;o.fx=fx}
 }
 function drawLive(e){
@@ -2001,8 +2017,8 @@ function cpInk(o,cp){
     ema=ema*inertia+w*(1-inertia);
     pts[i].p=ema;
   }
-  if(cp.taperS>0){let acc=0;for(let i=0;i<n-1;i++){pts[i].p*=clamp(acc/cp.taperS,.12,1);acc+=dist(pts[i],pts[i+1]);if(acc>=cp.taperS)break}}
-  const tE=o.iz===2?Math.min(cp.taperE||0,(o.te||0)*o.size):cp.taperE;   // çizerken uç incelmez, yalnız kalkışta eklenen parça incelir
+  const zk=o.zk||1,tS=cp.taperS/zk;if(tS>0){let acc=0;for(let i=0;i<n-1;i++){pts[i].p*=clamp(acc/tS,.12,1);acc+=dist(pts[i],pts[i+1]);if(acc>=tS)break}}
+  const tE=o.iz===2?Math.min(cp.taperE||0,(o.te||0)*o.size):cp.taperE/zk;   // çizerken uç incelmez, yalnız kalkışta eklenen parça incelir
   if(tE>0){let acc=0;for(let i=n-1;i>0;i--){pts[i].p*=clamp(acc/tE,.12,1);acc+=dist(pts[i],pts[i-1]);if(acc>=tE)break}}
   return o;
 }
@@ -2043,11 +2059,11 @@ function hasRealPressure(pts){
   return pts.length>4&&(mx-mn)>.06;
 }
 /* Yay uzunluğuna göre uç inceltme — nokta sayısından bağımsız */
-function inkTaper(pts,M,boy){
+function inkTaper(pts,M,boy,zk){
   const n=pts.length,kum=new Array(n).fill(0);
   for(let i=1;i<n;i++)kum[i]=kum[i-1]+dist(pts[i-1],pts[i]);
   const L=kum[n-1]; if(!(L>1e-6))return;
-  const uc=Math.min(L*M.taper,M.cap); if(!(uc>1e-6))return;
+  const uc=Math.min(L*M.taper,M.cap/(zk||1)); if(!(uc>1e-6))return;
   const tm=ucKat(M,uc,boy);
   for(let i=0;i<n;i++){const d=Math.min(kum[i],L-kum[i]);
     if(d<uc)pts[i].p*=tm+(1-tm)*(d/uc)}
@@ -2059,7 +2075,7 @@ function penInk(o){
   const M=PEN_MODEL[o.tool]; if(!M)return o;
   const pts=o.points,n=pts.length;
   if(n<3){pts.forEach(p=>p.p=M.mid);return o}
-  if(hasRealPressure(pts)){inkTaper(pts,M,o.size);return o}   // kalem varsa kaleme karışılmaz
+  if(hasRealPressure(pts)){inkTaper(pts,M,o.size,o.zk);return o}   // kalem varsa kaleme karışılmaz
   const zam=pts.every(q=>typeof q.t==='number'&&isFinite(q.t));
   const v=new Array(n).fill(0);
   for(let i=1;i<n;i++){const dt=zam?Math.max(1,pts[i].t-pts[i-1].t):1;
@@ -2077,7 +2093,7 @@ function penInk(o){
     const g=1/(1+Math.pow(Math.max(v[i]/vMed,0)/R0,M.exp));
     pts[i].p=clamp(M.base+(1-M.base)*g,M.base,1);
   }
-  inkTaper(pts,M,o.size);
+  inkTaper(pts,M,o.size,o.zk);
   return o;
 }
 
@@ -2411,10 +2427,10 @@ function applyAngleSnap(a,b,force){
   return{x:a.x+Math.cos(sn)*L,y:a.y+Math.sin(sn)*L};
 }
 function commitLine(){const d=lineDraft;lineDraft=null;if(dist(d.a,d.b)*view.s<3){drawOverlay();return}
-  snapshot();const o={type:'stroke',tool:'ball',straight:true,color:penColor,size:penSize,opacity:penOp,points:[{...d.a,p:.5},{...d.b,p:.5}]};layer().objects.push(o,...(window.OZEL?OZEL.kopyala(o):[]));redraw();drawOverlay()}
+  snapshot();const o={type:'stroke',tool:'ball',straight:true,color:penColor,size:kalemBoy(),opacity:penOp,points:[{...d.a,p:.5},{...d.b,p:.5}]};layer().objects.push(o,...(window.OZEL?OZEL.kopyala(o):[]));redraw();drawOverlay()}
 function commitCompass(){const d=compassDraft;compassDraft=null;if(!d||d.r*view.s<4){drawOverlay();return}
   const np=[];for(let a=0;a<=72;a++){const t=a/72*Math.PI*2;np.push({x:d.c.x+Math.cos(t)*d.r,y:d.c.y+Math.sin(t)*d.r,p:.5})}
-  snapshot();const o={type:'stroke',tool:'ball',straight:true,color:penColor,size:penSize,opacity:penOp,points:np};layer().objects.push(o,...(window.OZEL?OZEL.kopyala(o):[]));redraw();drawOverlay()}
+  snapshot();const o={type:'stroke',tool:'ball',straight:true,color:penColor,size:kalemBoy(),opacity:penOp,points:np};layer().objects.push(o,...(window.OZEL?OZEL.kopyala(o):[]));redraw();drawOverlay()}
 
 /* Silgi, grubu boş yerinden değil çizgisinden siler. */
 function grupDeger(g,pt,rad){return(g.children||[]).some(c=>c.type==='group'?grupDeger(c,pt,rad):hitTest(c,pt,rad))}
@@ -2797,7 +2813,7 @@ function styleSelection(patch){
     if(patch.opacity!=null)o.opacity=patch.opacity;
     if(patch.size!=null){
       if(o.type==='text'){o.size=patch.size*2.6;o._bb=null}
-      else if(o.size!=null)o.size=patch.size;
+      else if(o.size!=null)o.size=kalemBoy(patch.size);
     }
     o._bb=null;if(typeof _inkCache!=='undefined')_inkCache.delete(o);
   };
@@ -2865,7 +2881,7 @@ function secimDenetim(){
   $('#colorWrap').style.display=v?'flex':'none';$('#opCtrl').style.display=v?'flex':'none';
   const ilk=o=>o.type==='group'&&o.children?o.children.map(ilk).find(Boolean):o.type==='stroke'||o.type==='text'?o:null,o=selection.map(ilk).find(Boolean);
   $('#sizeCtrl').style.display=v&&o?'flex':'none';if(!v){olcuYaz();return}
-  if(o){const s=Math.round((o.type==='text'?o.size/2.6:o.size)*10)/10;$('#sizeRng').value=s;$('#sizeOut').textContent=s}
+  if(o){const s=Math.round((o.type==='text'?o.size/2.6:o.size*kalemKat())*10)/10;$('#sizeRng').value=s;$('#sizeOut').textContent=s}
   const op=Math.round((((o||selection[0]).opacity)??1)*100);$('#opRng').value=op;$('#opOut').textContent=op}
 function renderSelInfo(){secimDenetim();const el=$('#selInfo');if(!el)return;if(!selection.length){el.innerHTML='Seçili nesne yok.<br>Seçim aracıyla (V) tıkla veya alan çiz.';return}
   const b=selBBox();el.innerHTML=`<b style="color:var(--tx)">${selection.length} nesne seçili</b><br>Konum: ${Math.round(b.x0)}, ${Math.round(b.y0)}<br>Boyut: ${Math.round(b.x1-b.x0)} × ${Math.round(b.y1-b.y0)} px`}
@@ -2898,7 +2914,7 @@ function drawOverlay(){
     octx.strokeStyle='#845EF7';octx.lineWidth=2/view.s;octx.setLineDash([7/view.s,5/view.s]);
     octx.strokeRect(x0,y0,w,h);octx.setLineDash([]);octx.restore();
     if(w>40)hudLabel(x0+w/2,y0-16/view.s,'Soru alanı — bırakınca taşınır')}
-  if(lineDraft){const{a,b}=lineDraft;octx.strokeStyle=penColor;octx.lineWidth=penSize;octx.lineCap='round';
+  if(lineDraft){const{a,b}=lineDraft;octx.strokeStyle=penColor;octx.lineWidth=kalemBoy();octx.lineCap='round';
     octx.beginPath();octx.moveTo(a.x,a.y);octx.lineTo(b.x,b.y);octx.stroke();
     const L=dist(a,b),ang=(Math.atan2(b.y-a.y,b.x-a.x)*180/Math.PI+360)%360;
     hudLabel((a.x+b.x)/2,(a.y+b.y)/2-18/view.s,`${fmtLen(L)} · ${ang.toFixed(1)}°`)}
@@ -2906,7 +2922,7 @@ function drawOverlay(){
      Artık araç seçilince tuvale yerleşir, sürüklenerek taşınır. */
   if(protractor)drawProtractor();
   if(window.OZEL)OZEL.ciz(octx);
-  if(compassDraft&&compassDraft.r>2){const d=compassDraft;octx.strokeStyle=penColor;octx.lineWidth=penSize;
+  if(compassDraft&&compassDraft.r>2){const d=compassDraft;octx.strokeStyle=penColor;octx.lineWidth=kalemBoy();
     octx.beginPath();octx.arc(d.c.x,d.c.y,d.r,0,7);octx.stroke();
     octx.setLineDash([4/view.s,4/view.s]);octx.lineWidth=1/view.s;octx.beginPath();octx.moveTo(d.c.x,d.c.y);
     octx.lineTo(d.c.x+d.r,d.c.y);octx.stroke();octx.setLineDash([]);
@@ -3469,7 +3485,7 @@ function viewCenterLocal(){const r=stage.getBoundingClientRect(),off=curOff();
   return{x:(r.width/2-view.x)/view.s-off.x,y:(r.height/2-view.y)/view.s-off.y}}
 function insertShape(polys){
   if(!yazilabilir())return;snapshot();const c=viewCenterLocal(),K=2.2;
-  const children=polys.map(pl=>({type:'stroke',tool:'ball',straight:true,color:penColor,size:clamp(penSize,2,6),opacity:1,
+  const children=polys.map(pl=>({type:'stroke',tool:'ball',straight:true,color:penColor,size:kalemBoy(clamp(penSize,2,6)),opacity:1,
     points:pl.map(([x,y])=>({x:c.x+(x-50)*K,y:c.y+(y-50)*K,p:.5}))}));
   const g={type:'group',children,opacity:1};
   layer().objects.push(g);selection=[g];setTool('select');redraw();renderSelInfo();

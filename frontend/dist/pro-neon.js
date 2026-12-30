@@ -76,7 +76,7 @@
 
   function yaricap(o) {
     const q = (typeof INK !== 'undefined' && INK.q) ? INK.q : 1;
-    const taban = Math.max(1.2, (o.size || 2) * 0.9);
+    const taban = Math.max(1.2 / (o.zk || 1), (o.size || 2) * 0.9);
     return taban * (0.35 + (P.parlak / 100) * 1.75) * q;
   }
   function bbox(o) {
@@ -124,7 +124,7 @@
           c.restore();
           orig.call(this, c, { ...o, rgb: 0 });
           const k = 0.30 + (1 - P.cekirdek / 100) * 0.30;
-          orig.call(this, c, { ...o, rgb: 0, color: acik(renk, 0.25 + (P.cekirdek / 100) * 0.7), size: Math.max(0.4, (o.size || 2) * k) });
+          orig.call(this, c, { ...o, rgb: 0, color: acik(renk, 0.25 + (P.cekirdek / 100) * 0.7), size: Math.max(0.4 / (o.zk || 1), (o.size || 2) * k) });
           return;
         }
         if (kip === 'akis' || kip === 'canli') {
@@ -140,8 +140,8 @@
           return;
         }
         if (kip === 'kromatik') {
-          const taban = Math.max(2, o.size || 2);
-          const d = Math.max(1.4, taban * 0.5 * (0.45 + P.parlak / 100));
+          const taban = Math.max(2 / (o.zk || 1), o.size || 2);
+          const d = Math.max(1.4 / (o.zk || 1), taban * 0.5 * (0.45 + P.parlak / 100));
           const kal = taban * 1.1;
           c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha *= 0.85 * par;
           c.translate(-d, 0); orig.call(this, c, { ...o, rgb: 0, color: '#00D5FF', size: kal }); c.restore();
@@ -155,7 +155,7 @@
         if (kip === 'cift') {
           const dis = acik(isikli(renk), 0.35 + (P.cekirdek / 100) * 0.45);
           orig.call(this, c, { ...o, rgb: 0, color: dis, size: (o.size || 2) * (1.25 + par * 0.5) });
-          orig.call(this, c, { ...o, rgb: 0, color: renk, size: Math.max(0.4, (o.size || 2) * 0.55) });
+          orig.call(this, c, { ...o, rgb: 0, color: renk, size: Math.max(0.4 / (o.zk || 1), (o.size || 2) * 0.55) });
           return;
         }
       } catch (_) { /* efekt hiçbir koşulda çizimi engellemez */ }
