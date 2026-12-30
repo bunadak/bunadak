@@ -106,25 +106,25 @@
              geniş ve sönük bir ayla başlar, merkeze doğru hızla toplanır. */
           const g = isikli(renk);
           c.save(); c.shadowColor = g;
-          c.shadowBlur = R * 2.2; c.globalAlpha *= 0.55 * par; orig.call(this, c, { ...o, color: g, rgb: 0 });
+          c.shadowBlur = R * 2.2; c.globalAlpha *= 0.55 * par; orig.call(this, c, { ...o, color: g, rgb: 0, _kok: o });
           c.restore();
           c.save(); c.shadowColor = g; c.shadowBlur = R * 1.1;
-          orig.call(this, c, { ...o, rgb: 0 }); orig.call(this, c, { ...o, rgb: 0 });
+          orig.call(this, c, { ...o, rgb: 0, _kok: o }); orig.call(this, c, { ...o, rgb: 0, _kok: o });
           c.restore();
           c.save(); c.shadowColor = g; c.shadowBlur = R * 0.45;
-          orig.call(this, c, { ...o, rgb: 0 });
+          orig.call(this, c, { ...o, rgb: 0, _kok: o });
           c.restore();
-          orig.call(this, c, { ...o, rgb: 0 });
+          orig.call(this, c, { ...o, rgb: 0, _kok: o });
           return;
         }
         if (kip === 'tup') {
           const g = isikli(renk);
           c.save(); c.shadowColor = g; c.shadowBlur = R * 1.7; c.globalAlpha *= par;
-          orig.call(this, c, { ...o, color: g, rgb: 0 }); orig.call(this, c, { ...o, color: g, rgb: 0 });
+          orig.call(this, c, { ...o, color: g, rgb: 0, _kok: o }); orig.call(this, c, { ...o, color: g, rgb: 0, _kok: o });
           c.restore();
-          orig.call(this, c, { ...o, rgb: 0 });
+          orig.call(this, c, { ...o, rgb: 0, _kok: o });
           const k = 0.30 + (1 - P.cekirdek / 100) * 0.30;
-          orig.call(this, c, { ...o, rgb: 0, color: acik(renk, 0.25 + (P.cekirdek / 100) * 0.7), size: Math.max(0.4 / (o.zk || 1), (o.size || 2) * k) });
+          orig.call(this, c, { ...o, rgb: 0, _kok: o, _ces: 't', color: acik(renk, 0.25 + (P.cekirdek / 100) * 0.7), size: Math.max(0.4 / (o.zk || 1), (o.size || 2) * k) });
           return;
         }
         if (kip === 'akis' || kip === 'canli') {
@@ -134,9 +134,9 @@
           const n = 6;
           for (let i = 0; i <= n; i++) gr.addColorStop(i / n, hsl(t0 + i * (360 / n), 92, 58));
           c.save(); c.shadowColor = hsl(t0 + 60, 95, 60); c.shadowBlur = R * 0.9; c.globalAlpha *= par;
-          orig.call(this, c, { ...o, rgb: 0, color: gr });
+          orig.call(this, c, { ...o, rgb: 0, color: gr, _kok: o });
           c.restore();
-          orig.call(this, c, { ...o, rgb: 0, color: gr });
+          orig.call(this, c, { ...o, rgb: 0, color: gr, _kok: o });
           return;
         }
         if (kip === 'kromatik') {
@@ -144,18 +144,18 @@
           const d = Math.max(1.4 / (o.zk || 1), taban * 0.5 * (0.45 + P.parlak / 100));
           const kal = taban * 1.1;
           c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha *= 0.85 * par;
-          c.translate(-d, 0); orig.call(this, c, { ...o, rgb: 0, color: '#00D5FF', size: kal }); c.restore();
+          c.translate(-d, 0); orig.call(this, c, { ...o, rgb: 0, _kok: o, _ces: 'k', color: '#00D5FF', size: kal }); c.restore();
           c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha *= 0.85 * par;
-          c.translate(d, 0); orig.call(this, c, { ...o, rgb: 0, color: '#FF1E8E', size: kal }); c.restore();
+          c.translate(d, 0); orig.call(this, c, { ...o, rgb: 0, _kok: o, _ces: 'k', color: '#FF1E8E', size: kal }); c.restore();
           c.save(); c.shadowColor = isikli(renk); c.shadowBlur = R * 0.5;
-          orig.call(this, c, { ...o, rgb: 0 });
+          orig.call(this, c, { ...o, rgb: 0, _kok: o });
           c.restore();
           return;
         }
         if (kip === 'cift') {
           const dis = acik(isikli(renk), 0.35 + (P.cekirdek / 100) * 0.45);
-          orig.call(this, c, { ...o, rgb: 0, color: dis, size: (o.size || 2) * (1.25 + par * 0.5) });
-          orig.call(this, c, { ...o, rgb: 0, color: renk, size: Math.max(0.4 / (o.zk || 1), (o.size || 2) * 0.55) });
+          orig.call(this, c, { ...o, rgb: 0, _kok: o, _ces: 'd', color: dis, size: (o.size || 2) * (1.25 + par * 0.5) });
+          orig.call(this, c, { ...o, rgb: 0, _kok: o, _ces: 'i', color: renk, size: Math.max(0.4 / (o.zk || 1), (o.size || 2) * 0.55) });
           return;
         }
       } catch (_) { /* efekt hiçbir koşulda çizimi engellemez */ }

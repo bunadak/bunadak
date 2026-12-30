@@ -431,7 +431,9 @@ function restore(snap){
   if(!p.layers.find(l=>l.id===curLayerId))curLayerId=p.layers[p.layers.length-1].id;
   selection=[];redraw();renderLayers();updUndoBtns();if(window.LIB)LIB.dirty();
 }
-function hydrate(o){if(o.type==='image'&&o.src&&!(o._img instanceof HTMLImageElement)){const im=new Image();im.onload=redraw;im.src=o.src;o._img=im}if(o.type==='group')o.children.forEach(hydrate)}
+/* Fotoğraf önce arka planda çözülür, sonra çizilir; art arda gelen fotoğraflar tek kerede çizilir. */
+function coz(im){return im.decode?im.decode().catch(()=>{}):Promise.resolve()}
+function hydrate(o){if(o.type==='image'&&o.src&&!(o._img instanceof HTMLImageElement)){const im=new Image();im.onload=()=>coz(im).then(requestRedraw);im.src=o.src;o._img=im}if(o.type==='group')o.children.forEach(hydrate)}
 /* Karşı yığına alınan görüntü AYNI türdendir: derin adım geri alınırken o anki
    içerik de saklanır, yineleme onu nesnelerin kendisine geri yazar. */
 const sonu=a=>a[a.length-1];
@@ -694,7 +696,7 @@ function paperPattern(c,pp,x0,y0,x1,y1){
 ============================================================ */
 /* Yol HER durumda sıfırlanır: eskiden tek noktada hiçbir şey yapmadan dönüyor,
    ardından gelen stroke() bir önceki çizginin yolunu yeniden basıyordu. */
-function strokePath(c,pts){c.beginPath();if(!pts.length)return;c.moveTo(pts[0].x,pts[0].y);if(pts.length<2){c.lineTo(pts[0].x,pts[0].y);return}
+function strokePath(c,pts){yolBasla(c);if(!pts.length)return;c.moveTo(pts[0].x,pts[0].y);if(pts.length<2){c.lineTo(pts[0].x,pts[0].y);return}
   for(let i=1;i<pts.length-1;i++){const mx=(pts[i].x+pts[i+1].x)/2,my=(pts[i].y+pts[i+1].y)/2;c.quadraticCurveTo(pts[i].x,pts[i].y,mx,my)}
   if(!pts.acik)c.lineTo(pts.at(-1).x,pts.at(-1).y)}          // süren çizgi son iki noktanın ortasında biter: oradan sonrası da aynı eğriyle devam eder
 /* KALİTELİ MÜREKKEP: değişken kalınlıklı stroke'u TEK dolgu poligonu olarak çizer.
@@ -704,13 +706,38 @@ function strokePath(c,pts){c.beginPath();if(!pts.length)return;c.moveTo(pts[0].x
 /* NOM: kalemin olağan kalınlığı. Süzgeç pencereleri eskiden çizginin o ana kadarki
    en kalın yerine ve ortalama adımına bakıyordu; çizgi uzadıkça pencere 5-6-7 diye
    değişiyor, arkadaki yazının kalınlığı belli belirsiz soluyordu. */
-function fillInkStroke(c,rawPts,widthAt,SON,NOM){       // SON: "son söz" motorunun çizgisi (o.iz===2), değeri kalemin boyu
+/* YOL ÖNBELLEĞİ — bitmiş bir çizginin kenarı her karede baştan hesaplanıyordu: 1500 çizgilik
+   sayfada kaydırmanın ve silginin takılması buradandı. Kenar, _inkCache girdisinde hazır yol
+   (Path2D) olarak durur; girdi zaten çizgi taşınınca, yeniden boyutlanınca ya da yakınlaştırma
+   değişince düşer. Aynı yol aynı dolguyla basılır, görüntü tek piksel değişmez. İlk basışta yol
+   kurulmaz (süren çizgi ve tek seferlik çizimler boşuna kurmasın); bellek _yolN ile sınırlıdır. */
+let _yolNesil=1,_yolN=0;const YOL_SINIR=2.4e6;
+function yolGirdi(c,o,tam){
+  if(tam.kes||tam.acik||o._canli||o.__ready||typeof CanvasRenderingContext2D==='undefined'||!(c instanceof CanvasRenderingContext2D))return null;
+  const e=inkGirdi(o);if(!e||e.pts!==tam)return null;
+  const E=ENGINE_DEFAULTS,k=[o.tool,o.size,o.pk,o.nib,o.tp,o.zk,o.te,o.iz,o.fx?(o.fx.cp?2:1):0,S.proPens,E.minWidth,E.maxWidth].join();
+  if(e.yk!==k||e.yn!==_yolNesil){e.yk=k;e.yn=_yolNesil;e.y=null;return null}
+  if(!e.y){e.y={};_yolN+=tam.length;if(_yolN>YOL_SINIR){_yolN=tam.length;e.yn=++_yolNesil}}
+  return e.y;
+}
+/* strokePath + stroke, hazır yolla. ad: aynı çizginin farklı yolları (gövde, ray...) */
+function yolBas(c,pts,Y,ad,uret){
+  if(!Y){strokePath(c,uret?uret():pts);c.stroke();return}
+  let p=Y[ad];if(!p){p=new Path2D();strokePath(p,uret?uret():pts);Y[ad]=p}
+  c.stroke(p);
+}
+function fillInkStroke(c,rawPts,widthAt,SON,NOM,Y){
+  if(Y){if(!Y.f){Y.f=new Path2D();inkKenar(Y.f,rawPts,widthAt,SON,NOM)}c.fill(Y.f);return}
+  inkKenar(c,rawPts,widthAt,SON,NOM);c.fill();
+}
+function yolBasla(c){if(c.beginPath)c.beginPath()}
+function inkKenar(c,rawPts,widthAt,SON,NOM){       // SON: "son söz" motorunun çizgisi (o.iz===2), değeri kalemin boyu
   // ardışık çakışık noktaları ele (sıfır yön vektörü kalınlığı söndürür)
   const pts=[rawPts[0]],kes=rawPts.kes||0;let KES=0;
   for(let i=1;i<rawPts.length;i++){const q=rawPts[i],l=pts[pts.length-1];
     if(Math.abs(q.x-l.x)>.01||Math.abs(q.y-l.y)>.01)pts.push(q);if(i===kes)KES=pts.length-1}
   const L=pts.length;
-  if(L===1){const w=widthAt(pts[0],0,1,0,0)/2;c.beginPath();c.arc(pts[0].x,pts[0].y,Math.max(.3,w),0,7);c.fill();return}
+  if(L===1){const w=widthAt(pts[0],0,1,0,0)/2;yolBasla(c);c.arc(pts[0].x,pts[0].y,Math.max(.3,w),0,7);return}
   /* Yay uzunluğu: kalınlık kararları NOKTA SIRASINA değil gerçek mesafeye
      dayanır. Sıraya dayalı olunca aynı çizgi, örnekleme sıklığına göre
      farklı incelir ve gövdede kısa dalgalı boğumlar oluşur. */
@@ -754,7 +781,7 @@ function fillInkStroke(c,rawPts,widthAt,SON,NOM){       // SON: "son söz" motor
   if(rawPts.acik&&L>hd+3){fillInkAcik(c,pts,W,DX,DY,kum,L-1-hd);return}
   const lx=i=>pts[i].x-DY[i]*W[i]/2,ly=i=>pts[i].y+DX[i]*W[i]/2;
   const rx=i=>pts[i].x+DY[i]*W[i]/2,ry=i=>pts[i].y-DX[i]*W[i]/2;
-  c.beginPath();
+  yolBasla(c);
   let ax=lx(0),ay=ly(0);c.moveTo(ax,ay);
   if(L>2){ax=lx(1);ay=ly(1)}
   for(let i=1;i<L-1;i++){const nx=lx(i+1),ny=ly(i+1);c.quadraticCurveTo(ax,ay,(ax+nx)/2,(ay+ny)/2);ax=nx;ay=ny}
@@ -771,7 +798,6 @@ function fillInkStroke(c,rawPts,widthAt,SON,NOM){       // SON: "son söz" motor
      açılır. O noktalara aynı yola, AYNI yönde tam daire eklenir; tek dolgu
      olduğu için saydam mürekkepte üst üste binme izi bırakmaz. */
   keskinDolgu(c,pts,W,DX,DY,kum,L-1);
-  c.fill();
 }
 function keskinDolgu(c,pts,W,DX,DY,kum,SN){
   let son=-1e9;
@@ -786,14 +812,14 @@ function keskinDolgu(c,pts,W,DX,DY,kum,SN){
 }
 function fillInkAcik(c,pts,W,DX,DY,kum,E){
   const X=(i,s)=>pts[i].x-s*DY[i]*W[i]/2,Y=(i,s)=>pts[i].y+s*DX[i]*W[i]/2;
-  c.beginPath();c.moveTo(X(0,1),Y(0,1));
+  yolBasla(c);c.moveTo(X(0,1),Y(0,1));
   for(let i=1;i<E;i++)c.quadraticCurveTo(X(i,1),Y(i,1),(X(i,1)+X(i+1,1))/2,(Y(i,1)+Y(i+1,1))/2);
   const mx=(pts[E-1].x+pts[E].x)/2,my=(pts[E-1].y+pts[E].y)/2,x1=(X(E-1,1)+X(E,1))/2,y1=(Y(E-1,1)+Y(E,1))/2,x2=(X(E-1,-1)+X(E,-1))/2,y2=(Y(E-1,-1)+Y(E,-1))/2;
   c.arc(mx,my,Math.hypot(x1-mx,y1-my),Math.atan2(y1-my,x1-mx),Math.atan2(y2-my,x2-mx),true);
   for(let i=E-1;i>0;i--)c.quadraticCurveTo(X(i,-1),Y(i,-1),(X(i,-1)+X(i-1,-1))/2,(Y(i,-1)+Y(i-1,-1))/2);
   c.lineTo(X(0,-1),Y(0,-1));
   {const a=Math.atan2(DY[0],DX[0]);c.arc(pts[0].x,pts[0].y,W[0]/2,a-Math.PI/2,a+Math.PI/2,true)}
-  c.closePath();keskinDolgu(c,pts,W,DX,DY,kum,E);c.fill();
+  c.closePath();keskinDolgu(c,pts,W,DX,DY,kum,E);
 }
 /* ============ PRO KALEM SANAT KATMANI ============
    Her kalem kendi imzasını kazanır. Tüm efektler DETERMİNİSTİK
@@ -936,11 +962,11 @@ function inkFair(a,iter){
     out[i].x+=ex*f;out[i].y+=ey*f}
   return out;
 }
-function proInkPasses(a,rad){
-  const n=a.length; if(n<2) return 2;
-  let s=0;
-  for(let i=1;i<n;i++)s+=Math.hypot(a[i].x-a[i-1].x,a[i].y-a[i-1].y);
-  const avg=s/(n-1); if(!(avg>0)) return 2;
+function kirisOrt(a){const n=a.length;let s=0;for(let i=1;i<n;i++)s+=Math.hypot(a[i].x-a[i-1].x,a[i].y-a[i-1].y);return n<2?0:s/(n-1)}
+let _sonOrt=0,_sonN=0;
+function proInkPasses(a,rad){_sonN=a.length;_sonOrt=kirisOrt(a);return gecisSay(_sonN,_sonOrt,rad)}
+function gecisSay(n,avg,rad){
+  if(n<2||!(avg>0)) return 2;
   const tgt=proInkChord(rad);
   let k=Math.ceil(Math.log2(avg/tgt));
   if(!isFinite(k))k=2;
@@ -957,15 +983,25 @@ function proInkPasses(a,rad){
 }
 /* İz motorunun çizgisi zaten son hâlidir: yakınlaştırınca yalnız ARASI doldurulur.
    Dört noktalı bölme bütün noktaların içinden geçer, eğri yerinden oynamaz. */
+function izGecis(ort,ch){return Math.min(4,Math.ceil(Math.log2(ort/ch)-.15))}
 function izIncelt(P,ch){
-  let L=0;for(let i=1;i<P.length;i++)L+=Math.hypot(P[i].x-P[i-1].x,P[i].y-P[i-1].y);
-  let k=Math.ceil(Math.log2(L/(P.length-1)/ch)-.15);
-  for(k=Math.min(4,k);k>0&&P.length*2<60000;k--){const N=P.length,O=new Array(2*N-1);
+  let k=izGecis(_sonOrt=kirisOrt(P),ch);
+  for(;k>0&&P.length*2<60000;k--){const N=P.length,O=new Array(2*N-1);
     for(let i=0;i<N;i++){const b=O[2*i]=P[i];if(i<N-1){const a=P[i?i-1:0],c=P[i+1],e=P[i+2<N?i+2:N-1];
       O[2*i+1]={x:(9*(b.x+c.x)-a.x-e.x)/16,y:(9*(b.y+c.y)-a.y-e.y)/16,p:(b.p+c.p)/2}}}
     P=O}
   return P;
 }
+/* RGB kalem aynı çizgiyi başka renk ve kalınlıkta birkaç kez basar; bunlar asıl nesnenin geçici
+   kopyalarıdır (_kok: asıl nesne, _ces: kalınlığı farklı kopyanın adı). Hesap asıl nesnenin
+   girdisinde durur: hem her karede yenilenmez hem de asıl nesne değişince hepsi birden düşer. */
+/* _kucukCizim: kapak ve küçük resimler başka ölçekte örülür; ekrandaki çizginin hesabını bozmasınlar. */
+let _kucukCizim=0;
+const girdiAd=o=>(_kucukCizim?'~':'')+(o._ces||'');
+function inkGirdi(o){const b=_inkCache.get(o._kok||o),a=girdiAd(o);return b&&(a?b.alt&&b.alt[a]:b)}
+function inkGirdiKoy(o,e){const k=o._kok||o,a=girdiAd(o);let b=_inkCache.get(k);
+  if(!a){e.alt=b&&b.alt;_inkCache.set(k,e);return}
+  if(!b)_inkCache.set(k,b={n:-1});(b.alt||(b.alt={}))[a]=e}
 function proInkPts(o){
   const src=o.points;
   /* Canlı önizleme kendi kirişini zaten hedefe indirdi (bkz. liveFaired):
@@ -982,9 +1018,16 @@ function proInkPts(o){
      çözünürlüklü dışa aktarımda) mürekkep daha ince kirişlerle yeniden
      örülsün, uzaklaşınca boşuna nokta üretilmesin. */
   const rad=Math.max(.3,(o.size||2.2)*.5), ch=proInkChord(rad);
-  let e=_inkCache.get(o);
-  if(e&&e.n===src.length&&e.v===v&&e.ch===ch&&e.hx===h.x&&e.hy===h.y&&e.tx===t.x&&e.ty===t.y) return e.pts;
-  const pts=o.iz?izIncelt(src,ch):proInkSmooth(src,rad); _inkCache.set(o,{n:src.length,v,ch,pts,hx:h.x,hy:h.y,tx:t.x,ty:t.y}); return pts;
+  let e=inkGirdi(o);
+  const pf=INK_PERFECT+'|'+INK_KMAX+'|'+INK_BUDGET+'|'+(o.iz?1:0);
+  if(e&&e.n===src.length&&e.v===v&&e.pf===pf&&e.hx===h.x&&e.hy===h.y&&e.tx===t.x&&e.ty===t.y){
+    if(e.ch===ch) return e.pts;
+    /* Yakınlaştırma hedef kirişi değiştirdi. Noktalar yalnız BÖLME SAYISINA bağlıdır; o aynı
+       çıkıyorsa sonuç da aynıdır — her tekerlek adımında bütün çizgiler baştan kurulmaz. */
+    if((o.iz?Math.max(0,izGecis(e.ort,ch)):gecisSay(e.on,e.ort,rad))===e.k){e.ch=ch;return e.pts}
+  }
+  const pts=o.iz?izIncelt(src,ch):proInkSmooth(src,rad),ort=_sonOrt;
+  inkGirdiKoy(o,{n:src.length,v,ch,pts,pf,ort,on:_sonN,k:o.iz?Math.max(0,izGecis(ort,ch)):gecisSay(_sonN,ort,rad),hx:h.x,hy:h.y,tx:t.x,ty:t.y}); return pts;
 }
 /* Grafit / keçe dokusu — seed'li deterministik ofset geçişleri; silmez, katman ekler.
    Eskiden yalnız akıllı kalem dalının içindeydi ve o.fx'i de yalnız çark kalemleri
@@ -1056,6 +1099,7 @@ function drawStroke(c,o){
   let pts=tam;if(tam.kes){pts=tam.slice(0,tam.kes+1);pts.acik=true}
   if(o.ds&&!o.nk&&pts.length>1){/* incelme yalnız çizginin gerçek ucuna: boşlukta biten çizginin son parçası sivrilmez */for(const P of kesikParca(o,pts))drawStroke(c,{...o,iz:o.iz===3&&(pts.acik||P.at(-1)!==pts.at(-1))?1:o.iz,ds:0,te:0,nib:o.nib===0?1:o.nib,points:P,straight:o.straight,nk:P.length<2?1:0,__ready:1});return}
   if(o.fx&&o.fx.s){drawSpray(c,o);return}                 // Air Brush özel dalı
+  const Y=yolGirdi(c,o,tam);
   if(o.nk){c.save();c.globalAlpha*=o.opacity;c.fillStyle=o.color;if(KIP)c.globalCompositeOperation=KIP;
     c.beginPath();c.arc(pts[0].x,pts[0].y,Math.max(.4,o.size*(o.tool==='hl'?.5:.62)),0,7);c.fill();c.restore();return}
   c.save();c.lineCap='round';c.lineJoin='round';c.strokeStyle=o.color;c.globalAlpha*=o.opacity;
@@ -1104,11 +1148,11 @@ function drawStroke(c,o){
       let w=Math.max(.4/ZK,o.size*NW*nibEnd(sy,T)*(0.45+1.25*pr));
       if(FX&&FX.cp)w=clamp(w,EG.minWidth/ZK,Math.max(EG.maxWidth/ZK,EG.maxWidth*o.size/6)); // motor sınırı — yalnız çark kalemleri
       return w;
-    },SON,IZ3&&!(FX&&FX.cp)?o.size*NW*1.4:0);
+    },SON,IZ3&&!(FX&&FX.cp)?o.size*NW*1.4:0,Y);
     const WETX=(FX&&FX.w)||0;
     if(WETX>.12){                                            // çift-ton: koyu ıslak çekirdek
       c.save();c.globalAlpha*=clamp(WETX*.5,.08,.42);
-      c.lineWidth=o.size*.5;strokePath(c,pts);c.stroke();c.restore();
+      c.lineWidth=o.size*.5;yolBas(c,pts,Y,'g');c.restore();
     }
   }else if(o.tool==='fountain'){const L=pts.length;
     /* Dolma kalem eskiden her kirişi AYRI bir çizgi olarak basıyordu: kalınlık
@@ -1122,27 +1166,27 @@ function drawStroke(c,o){
     fillInkStroke(c,tam,(pt,i,n,sy,T)=>{
       const pr=.5+(sonP((pt&&pt.p)??.5,sy,T)-.5)*PKK;
       return Math.max(.4,o.size*NW*nibEnd(sy,T)*(0.35+1.35*pr));
-    },SON,IZ3?o.size*NW*1.75:0);
+    },SON,IZ3?o.size*NW*1.75:0,Y);
       if(S.proPens){
-        c.save();c.globalAlpha*=.26;c.lineWidth=o.size*NW*.52;strokePath(c,pts);c.stroke();c.restore();  // koyu mürekkep çekirdeği
+        c.save();c.globalAlpha*=.26;c.lineWidth=o.size*NW*.52;yolBas(c,pts,Y,'g');c.restore();  // koyu mürekkep çekirdeği
         /* PRO İMZA: ıslak mürekkep parlaklığı — çizginin bir yanında ince ışık şeridi */
         c.save();c.globalAlpha*=.16;c.strokeStyle='#FFFFFF';
         c.lineWidth=Math.max(.5,o.size*NW*.14);
-        strokePath(c,offsetRail(pts,o.size*NW*.22));c.stroke();c.restore();
+        yolBas(c,pts,Y,'r',()=>offsetRail(pts,o.size*NW*.22));c.restore();
       }
 }else if(o.tool==='pencil'){
     /* Living Ink açıkken doku ofseti zoom'a göre yeniden hesaplanır — yakınlaşınca
        grain büyüyüp bulanmak yerine gerçek kalem dokusu gibi incelikli kalır. */
     const gz=Math.max(1,INK.z);
-    c.globalAlpha*=.82;c.lineWidth=o.size*NW;strokePath(c,pts);c.stroke();
-    c.globalAlpha*=.35;c.lineWidth=o.size*.55;c.save();c.translate(.7/gz/ZK,.5/gz/ZK);strokePath(c,pts);c.stroke();c.restore();
-    if(INK.z>1.8){c.globalAlpha*=.5;c.lineWidth=o.size*.3;c.save();c.translate(-.45/gz,.32/gz);strokePath(c,pts);c.stroke();c.restore()}
+    c.globalAlpha*=.82;c.lineWidth=o.size*NW;yolBas(c,pts,Y,'g');
+    c.globalAlpha*=.35;c.lineWidth=o.size*.55;c.save();c.translate(.7/gz/ZK,.5/gz/ZK);yolBas(c,pts,Y,'g');c.restore();
+    if(INK.z>1.8){c.globalAlpha*=.5;c.lineWidth=o.size*.3;c.save();c.translate(-.45/gz,.32/gz);yolBas(c,pts,Y,'g');c.restore()}
     if(S.proPens){                            // PRO İMZA Kurşun: gerçek grafit dokusu
       const rnd=mulberry32(strokeSeed(pts));
       for(let k=0;k<2;k++){c.save();
         c.globalAlpha*=.16+rnd()*.08;
         c.translate((rnd()*2-1)*.9/gz,(rnd()*2-1)*.9/gz);
-        c.lineWidth=o.size*(.28+rnd()*.2);strokePath(c,pts);c.stroke();c.restore()}
+        c.lineWidth=o.size*(.28+rnd()*.2);yolBas(c,pts,Y,'g');c.restore()}
     }
   }else if(o.tool==='ball'&&S.proPens){      // PRO İMZA Tükenmez: ipek 'nefes alan' çizgi
     c.fillStyle=o.color;
@@ -1153,15 +1197,15 @@ function drawStroke(c,o){
     fillInkStroke(c,tam,(pt,i,n,sy,T)=>{
       const d=Math.min(1,sona(sy,T,uc),(sy+uc*.6)/uc);
       return o.size*NW*(.62+.38*d*(2-d))*(1+(sonP((pt&&pt.p)??.9,sy,T)-.9)*.55*PKK);
-    },SON,IZ3?o.size*NW:0);
+    },SON,IZ3?o.size*NW:0,Y);
   }else{c.lineWidth=o.size*NW;
     if(o.straight){c.beginPath();c.moveTo(pts[0].x,pts[0].y);for(let i=1;i<pts.length;i++)c.lineTo(pts[i].x,pts[i].y)}
-    else strokePath(c,pts);
-    c.stroke();
+    else yolBas(c,pts,Y,'g');
+    if(o.straight)c.stroke();
     if(HLPRO){ // PRO İMZA Fosforlu: kenarlarda pigment toplanması
       c.save();c.globalAlpha*=.28;c.lineWidth=Math.max(.6,o.size*NW*.10);
-      strokePath(c,offsetRail(pts, o.size*NW*.42));c.stroke();
-      strokePath(c,offsetRail(pts,-o.size*NW*.42));c.stroke();
+      yolBas(c,pts,Y,'a',()=>offsetRail(pts, o.size*NW*.42));
+      yolBas(c,pts,Y,'b',()=>offsetRail(pts,-o.size*NW*.42));
       c.restore();
     }}
   inkTexture(c,o,pts);        // doku katmanı — tüm kalemler için ortak
@@ -1316,7 +1360,7 @@ function cizimSirasi(l){
     vur.length=0; mur.length=0;
   };
   for(const o of L){
-    if(o&&o.type==='image'){ bosalt(); out.push(o); continue }
+    if(o&&resimliMi(o)){ bosalt(); out.push(o); continue }
     (o&&o.hu?vur:mur).push(o);
   }
   bosalt();
@@ -1381,15 +1425,48 @@ function seamlessBg(){
   try{return !boardMode()&&doc.pages.length>0}
   catch(e){return false}
 }
-function redraw(){ctx.imageSmoothingQuality='high';
+/* KAYDIRMA — görünüm yalnız yer değiştirdiyse ekrandaki resim o kadar kaydırılır, yeni açılan
+   kenar şeridi boyanır; eskiden her karede bütün sayfa baştan boyanıyordu. Çevirme her zaman tam
+   aygıt pikselidir, kayan resim yeniden boyanmışıyla aynıdır. Başka HERHANGİ bir değişiklikte
+   (içerik, ölçek, sayfa, pencere) tam boyama yapılır; kaydırma durunca da bir kez tam boyanır. */
+let _sonBoya=null,_kayT=0,_serit=null;
+function kaydirSerit(){
+  const b=_sonBoya,p=page();_serit=null;
+  if(!b||b.p!==p||b.d!==doc||b.cur!==cur||b.s!==view.s||b.D!==DPR||b.w!==cv.width||b.h!==cv.height||(boardMode()&&p.paper==='coord'))return null;
+  const dx=Math.round(DPR*view.x)-b.x,dy=Math.round(DPR*view.y)-b.y,W=cv.width,H=cv.height;
+  if(Math.abs(dx)>=W*.8||Math.abs(dy)>=H*.8)return null;
+  const R=[];if(dy)R.push([0,dy>0?0:H+dy,W,Math.abs(dy)]);
+  if(dx)R.push([dx>0?0:W+dx,dy>0?dy:0,Math.abs(dx),H-Math.abs(dy)]);
+  return{dx,dy,R};
+}
+/* Çizgi şeride değiyor mu: ışıklı ve püskürtme kalemler kutularının dışına taşar */
+function seritte(bb,o,ox,oy){
+  if(!_serit)return true;
+  const k=DPR*view.s,X=Math.round(DPR*view.x)+ox*k,Y=Math.round(DPR*view.y)+oy*k,m=(o.type==='stroke'&&!o.rgb&&!o.fx?8:170)*k+4;
+  for(const r of _serit)if(bb.x1*k+X>=r[0]-m&&bb.x0*k+X<=r[0]+r[2]+m&&bb.y1*k+Y>=r[1]-m&&bb.y0*k+Y<=r[1]+r[3]+m)return true;
+  return false;
+}
+function redraw(){
+  const kay=_bakis?kaydirSerit():null;clearTimeout(_kayT);
+  try{redrawIc(kay)}finally{_serit=null}
+  if(kay)_kayT=setTimeout(()=>{if(live||drag){requestBakis();return}_sonBoya=null;_bakis=true;window.redraw()},140);
+}
+function redrawIc(kay){ctx.imageSmoothingQuality='high';
   const p=page();if(!p)return;
   if(_bakis){_bakis=false;layoutCache=null}else invalidateLayout();const L=layout();
-  ctx.setTransform(DPR,0,0,DPR,0,0);ctx.clearRect(0,0,cv.width,cv.height);
+  if(kay){
+    ctx.save();ctx.setTransform(1,0,0,1,0,0);
+    if(kay.dx||kay.dy){ctx.globalCompositeOperation='copy';ctx.drawImage(cv,kay.dx,kay.dy);ctx.globalCompositeOperation='source-over'}
+    ctx.beginPath();for(const q of kay.R)ctx.rect(...q);ctx.clip();ctx.clearRect(0,0,cv.width,cv.height);_serit=kay.R;
+  }else{ctx.setTransform(DPR,0,0,DPR,0,0);ctx.clearRect(0,0,cv.width,cv.height)}
+  _sonBoya={p,d:doc,cur,s:view.s,D:DPR,w:cv.width,h:cv.height,x:Math.round(DPR*view.x),y:Math.round(DPR*view.y)};
   ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
   // Piksel hizalama: kesirli çevirmelerin yol açtığı metin titremesini önler
   ctx.setTransform(DPR*view.s,0,0,DPR*view.s,Math.round(DPR*view.x),Math.round(DPR*view.y));
   const r=stageRect||(stageRect=stage.getBoundingClientRect());
-  const vx0=-view.x/view.s,vy0=-view.y/view.s,vx1=(r.width-view.x)/view.s,vy1=(r.height-view.y)/view.s;
+  /* Görünen alan, tuvalin kendi pikselleriyle ölçülür: yuvarlanmamış konumla ölçülünce zemin son
+     piksel sütununu yarım boyuyor, kaydırırken o yarım sütun içeri taşınıp iz bırakıyordu. */
+  const _k=DPR*view.s,vx0=-Math.round(DPR*view.x)/_k,vy0=-Math.round(DPR*view.y)/_k,vx1=vx0+cv.width/_k,vy1=vy0+cv.height/_k;
   INK.z=S.livingInk?view.s:1; INK.q=DPR*view.s; // Living Ink: mürekkep bu zoom'a göre yeniden hesaplanır
   if(boardMode()){
     ctx.fillStyle=boardBg();ctx.fillRect(vx0,vy0,vx1-vx0,vy1-vy0);
@@ -1398,7 +1475,7 @@ function redraw(){ctx.imageSmoothingQuality='high';
     drawBoardStyle(ctx,vx0,vy0,vx1,vy1);
     drawGridHint(p,vx0,vy0,vx1,vy1);
     for(const l of p.layers){if(!l.visible)continue;ctx.save();ctx.globalAlpha=l.opacity;
-      for(const o of cizimSirasi(l)){const bb=objBB(o);if(bb.x1<vx0||bb.x0>vx1||bb.y1<vy0||bb.y0>vy1)continue;drawObj(ctx,o)}ctx.restore()}
+      for(const o of cizimSirasi(l)){const bb=objBB(o);if(bb.x1<vx0||bb.x0>vx1||bb.y1<vy0||bb.y0>vy1||!seritte(bb,o,0,0))continue;drawObj(ctx,o)}ctx.restore()}
   }else{
     /* İKİ GEÇİŞLİ ÇİZİM — kritik:
        Önce TÜM sayfa zeminleri, sonra TÜM çizimler çizilir. Tek geçişte
@@ -1463,7 +1540,7 @@ function redraw(){ctx.imageSmoothingQuality='high';
       ctx.save();ctx.translate(off.x,off.y);
       const lx0=vx0-off.x,ly0=vy0-off.y,lx1=vx1-off.x,ly1=vy1-off.y;
       for(const l of pg.layers){if(!l.visible)continue;ctx.save();ctx.globalAlpha=l.opacity;
-        for(const o of cizimSirasi(l)){const bb=objBB(o);if(bb.x1<lx0||bb.x0>lx1||bb.y1<ly0||bb.y0>ly1)continue;drawObj(ctx,o)}ctx.restore()}
+        for(const o of cizimSirasi(l)){const bb=objBB(o);if(bb.x1<lx0||bb.x0>lx1||bb.y1<ly0||bb.y0>ly1||!seritte(bb,o,off.x,off.y))continue;drawObj(ctx,o)}ctx.restore()}
       ctx.restore();
     };
     // görünmeyen bir önceki/sonraki sayfadan taşan çizimler de görünsün
@@ -1477,6 +1554,7 @@ function redraw(){ctx.imageSmoothingQuality='high';
       if(i!==cur){cur=i;selection=[];fixLayer();markPages();renderLayers();updUndoBtns();updCornerPg();if(window.LIB)LIB.dirty()}}
   }
   if(selection.length){const off=curOff();ctx.save();ctx.translate(off.x,off.y);drawSelection();ctx.restore()}
+  if(kay)ctx.restore();
   syncTextEditPos();
   if(window.proPdfHD)proPdfHD.cizildi();
   if(window.cizimSonu)for(const f of cizimSonu)f();
@@ -1885,7 +1963,7 @@ function drawLive(e){
   let kip=o.fx&&o.fx.b||'';
   if(hl){
     if(window.proDark&&proDark.murekkep&&proDark.murekkep())o.fx={...(o.fx||{}),b:'screen'};
-    const L0=layer(),A=altResimler(L0);for(const q of L0.objects)if(q&&q.type==='image')A.push(q);
+    const L0=layer(),A=altResimler(L0);for(const q of L0.objects)resimTopla(q,A);
     o._alt=A;const z=hlBolge(o);kip=z.r.length?'':z.t;
   }
   if(kip==='source-over')kip='';
@@ -1895,7 +1973,7 @@ function drawLive(e){
   if(karo&&!live._ag&&!(hl&&hlBolge(o).r.length)){
     o._canli=1;const T=window.OZEL?OZEL.eslesme():[],L=hl&&S.hlUnder?layer().objects:null;let ust=null;
     if(L){                                                // "yazının altında": aşağıdaki oymanın karoya düşen kısmı
-      const b=objBB(o),g=live.size*1.2+4,Q=[];let i=L.length-1;while(i>=0&&!(L[i]&&L[i].type==='image'))i--;
+      const b=objBB(o),g=live.size*1.2+4,Q=[];let i=L.length-1;while(i>=0&&!(L[i]&&resimliMi(L[i])))i--;
       for(i++;i<L.length;i++){const q=L[i];if(q.hu||q.tool==='hl'||q.rgb||(q.fx&&q.fx.b))continue;
         const k=objBB(q);if(!k||k.x1<b.x0-g||k.x0>b.x1+g||k.y1<b.y0-g||k.y0>b.y1+g)continue;Q.push(q,k)}
       if(Q.length)ust=(c,x,y,n)=>{const s=DPR*view.s;c.setTransform(s,0,0,s,kx-x,ky-y);c.globalCompositeOperation='destination-out';
@@ -1919,7 +1997,7 @@ function drawLive(e){
      yazının olduğu yer vurgudan OYULUR, alttaki yazı olduğu gibi görünür.
      Yalnız gerçekten örtüşen nesnelere bakılır; maliyet sayfayla büyümez. */
   if(hl&&S.hlUnder){
-    const L=layer().objects,b=objBB(o),g=live.size*1.2+4;let i=L.length-1;while(i>=0&&!(L[i]&&L[i].type==='image'))i--;
+    const L=layer().objects,b=objBB(o),g=live.size*1.2+4;let i=L.length-1;while(i>=0&&!(L[i]&&resimliMi(L[i])))i--;
     octx.save();octx.beginPath();octx.rect(b.x0-g,b.y0-g,b.x1-b.x0+2*g,b.y1-b.y0+2*g);octx.clip();if(!kopya)octx.globalCompositeOperation='destination-out';   // kopyada yazı da var: üstüne yeniden basılır
     for(i++;i<L.length;i++){const q=L[i];if(q.hu||q.tool==='hl'||q.rgb||(q.fx&&q.fx.b))continue;
       const k=objBB(q);if(!k||k.x1<b.x0-g||k.x0>b.x1+g||k.y1<b.y0-g||k.y0>b.y1+g)continue;drawObj(octx,q)}
@@ -2483,12 +2561,12 @@ function splitEraseAt(pt,rad){
          açılır ve sonrası normal kısmi silme yoludur. */
       if(o.dol||o.bant){if(hitTest(o,pt,o.dol?0:rad)){layerChanged=degisti=true}else out.push(o);continue}   // dolgu ve bant bütün silinir
       if(o.straight&&o.points.length>1){
-        const b3=bboxOf(o);
+        const b3=objBB(o);
         if(pt.x<b3.x0-rad||pt.x>b3.x1+rad||pt.y<b3.y0-rad||pt.y>b3.y1+rad){out.push(o);continue}
         o.points=siklastir(o.points,Math.max(1.2,rad*0.35));
         o._bb=null;
       }
-      const b=bboxOf(o);
+      const b=objBB(o);
       if(pt.x<b.x0-rad||pt.x>b.x1+rad||pt.y<b.y0-rad||pt.y>b.y1+rad){out.push(o);continue}
       const P=o.points;
       let vurdu=false;
@@ -2538,7 +2616,8 @@ function eraserAllowed(o){
 }
 function hitTest(o,pt,rad){
   if(o.dol)return icindeMi(o.points,pt);
-  if(o.type==='stroke'){for(let i=1;i<o.points.length;i++)if(segDist(pt,o.points[i-1],o.points[i])<rad+o.size/2)return true;
+  if(o.type==='stroke'){{const b=objBB(o),g=rad+o.size/2;if(pt.x<b.x0-g||pt.x>b.x1+g||pt.y<b.y0-g||pt.y>b.y1+g)return false}
+    for(let i=1;i<o.points.length;i++)if(segDist(pt,o.points[i-1],o.points[i])<rad+o.size/2)return true;
     if(o.points.length===1)return dist(pt,o.points[0])<rad+o.size/2;return false}
   if(o.rot)pt=duzNokta(o,pt);
   const b=o.type==='text'?metinKutu(o):o.type==='image'?{x0:o.x,y0:o.y,x1:o.x+o.w,y1:o.y+o.h}:bboxOf(o);return pt.x>=b.x0-rad&&pt.x<=b.x1+rad&&pt.y>=b.y0-rad&&pt.y<=b.y1+rad;
@@ -4002,11 +4081,32 @@ function paintThumb(c,p){
     kucukCiz(c,p,thumbKey(p));
   }catch(_){}
 }
+/* PARÇALI ÇİZİM — kapak ve küçük resim, kalabalık sayfada yüzlerce ms sürüyor ve o sırada uygulama
+   donuyordu. İş birkaç ms'lik dilimlere bölünür; arada kalem, kaydırma ve ekran çalışır. İlk dilim
+   hemen koşar: hafif sayfa eskisi gibi tek seferde biter. Uygulama arka plandaysa bölünmez. */
+function* sayfaAdim(g,p,scale){
+  g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,g.canvas.width,g.canvas.height);
+  g.setTransform(scale,0,0,scale,0,0);g.fillStyle=kagitRengi();g.fillRect(0,0,p.w,p.h);
+  if(p.bgImg&&p.bgImg.complete)drawPageBg(g,p,p.w,p.h);
+  paperPattern(g,p.paper,0,0,p.w,p.h,p);yield;
+  yield* katmanAdim(g,p)}
+function* katmanAdim(g,p){for(const l of p.layers.slice()){if(!l.visible)continue;g.save();g.globalAlpha=l.opacity;for(const o of cizimSirasi(l).slice()){drawObj(g,o);yield}g.restore()}}
+function dilim(it,q,ms){
+  const oz=INK.z,oq=INK.q,t=performance.now();INK.z=1;INK.q=q;_kucukCizim++;
+  try{do{if(it.next().done)return true}while(performance.now()-t<ms);return false}finally{_kucukCizim--;INK.z=oz;INK.q=oq}}
+/* true: hemen bitti; yoksa bitince çözülen söz */
+function parcali(it,q){
+  if(dilim(it,q,document.hidden?1e9:6))return true;
+  return(async()=>{for(;;){await new Promise(r=>setTimeout(r,0));if(dilim(it,q,document.hidden?1e9:live||drag||panning||pinch?3:9))return true}})()}
+let _kucukSira=Promise.resolve();
 function kucukCiz(c,p,K){
-    renderPageTo(c,p,c.width/p.w);
-    const cache=document.createElement('canvas');cache.width=c.width;cache.height=c.height;
-    cache.getContext('2d').drawImage(c,0,0);
-    p._th=cache;p._thK=K;
+  const cache=document.createElement('canvas');cache.width=c.width;cache.height=c.height;
+  const it=sayfaAdim(cache.getContext('2d'),p,c.width/p.w);
+  const bitti=()=>{if(thumbKey(p)===K){p._th=cache;p._thK=K}
+    if(c.__pg&&c.__pg!==p)return;const g=c.getContext('2d');g.clearRect(0,0,c.width,c.height);g.drawImage(cache,0,0)};
+  if(dilim(it,c.width/p.w,document.hidden?1e9:6)){bitti();return}
+  {const g=c.getContext('2d');if(p._th)g.drawImage(p._th,0,0,c.width,c.height);else{g.fillStyle=kagitRengi();g.fillRect(0,0,c.width,c.height)}}
+  _kucukSira=_kucukSira.then(()=>parcali(it,c.width/p.w)).then(bitti).catch(()=>{});
 }
 function thumbKey(p){
   let n=0;for(const l of p.layers)n+=l.objects.length;
@@ -4325,13 +4425,13 @@ function placeImportedRect(iw,ih){
 }
 function importImageFile(f,sira){if(!yazilabilir())return;if(window.LIB&&!doc.pages.some(p=>p.bg))LIB.tag('image',f.name);const r=new FileReader();
   r.onerror=()=>toast.kritik('Dosya okunamadı: '+(f.name||''));
-  r.onload=()=>{const im=new Image();im.onerror=()=>toast.kritik('“'+(f.name||'dosya')+'” açılamadı — dosya bozuk ya da görsel değil.');im.onload=()=>{
-    snapshot();
+  r.onload=()=>{const im=new Image();im.onerror=()=>toast.kritik('“'+(f.name||'dosya')+'” açılamadı — dosya bozuk ya da görsel değil.');im.onload=()=>coz(im).then(()=>{
+    if(!yazilabilir())return;snapshot();
     const g=placeImportedRect(im.width||300,im.height||200);   // referans yerleşim: sol-üst, orana göre boyut
     g.x+=(sira||0)*36/view.s;g.y+=(sira||0)*36/view.s;
     const o={type:'image',x:g.x,y:g.y,w:g.w,h:g.h,rot:0,src:r.result,_img:im,opacity:1};
     layer().objects.push(o);selection=[o];setTool('select');redraw();
-  };im.src=r.result};
+  });im.src=r.result};
   r.readAsDataURL(f)}
 let _yap=0;
 function metinYapistir(t){
@@ -6309,10 +6409,24 @@ function isikAgi(im){
 function hlResimKip(im,P,pay){
   const g=im._img&&im._img.complete!==false&&(im._img.naturalWidth||im._img.width)?isikAgi(im._img):null;if(!g)return null;
   const cx=im.x+im.w/2,cy=im.y+im.h/2,co=Math.cos(-(im.rot||0)),si=Math.sin(-(im.rot||0));
-  let t=0,k=0,az=1,cok=0;const ad=Math.max(1,P.length/90|0);
-  for(let i=0;i<P.length;i+=ad){const dx=P[i].x-cx,dy=P[i].y-cy,u=(dx*co-dy*si)/im.w+.5,v=(dx*si+dy*co)/im.h+.5;
-    if(u<-pay/im.w||u>1+pay/im.w||v<-pay/im.h||v>1+pay/im.h)continue;
-    const l=g[Math.max(0,Math.min(23,v*24|0))*24+Math.max(0,Math.min(23,u*24|0))];t+=l;k++;if(l<az)az=l;if(l>cok)cok=l}
+  /* Yalnız noktalara değil, aralarındaki YOLA bakılır: "Düzleştir" çizgiyi iki uca indirir; ikisi de
+     fotoğrafın dışındaysa fotoğraf hiç görülmüyor, vurgu koyu fotoğrafın altında kalmış gibi kararıyordu. */
+  let t=0,k=0,az=1,cok=0;const ad=Math.max(1,P.length/90|0),pu=pay/im.w,pv=pay/im.h;
+  const al=(u,v)=>{const l=g[Math.max(0,Math.min(23,v*24|0))*24+Math.max(0,Math.min(23,u*24|0))];t+=l;k++;if(l<az)az=l;if(l>cok)cok=l};
+  let a=0,b=0;
+  for(let i=0,son=P.length-1;i<=son;i=i<son?Math.min(son,i+ad):son+1){
+    const dx=P[i].x-cx,dy=P[i].y-cy,u=(dx*co-dy*si)/im.w+.5,v=(dx*si+dy*co)/im.h+.5;
+    if(i){ // parçanın fotoğrafın içinde kalan aralığı: [q0,q1]
+      const du=u-a,dv=v-b;let q0=0,q1=1;
+      for(const[d,alt,ust]of[[du,-pu-a,1+pu-a],[dv,-pv-b,1+pv-b]]){
+        if(Math.abs(d)<1e-9){if(alt>0||ust<0)q1=-1}
+        else{const m=alt/d,n=ust/d;q0=Math.max(q0,Math.min(m,n));q1=Math.min(q1,Math.max(m,n))}}
+      if(q1>=q0){const n=Math.min(48,Math.ceil(Math.max(Math.abs(du),Math.abs(dv))*(q1-q0)*24));
+        for(let r=0;r<n;r++){const f=q0+(q1-q0)*r/n;if(f>0)al(a+du*f,b+dv*f)}}
+    }
+    if(u>=-pu&&u<=1+pu&&v>=-pv&&v<=1+pv)al(u,v);
+    a=u;b=v;
+  }
   if(!k)return null;
   return az<.3&&cok>.62?'source-over':t/k<.42?'screen':'multiply';   // hem çok koyu hem çok açık: ikisinde de görünen düz boya
 }
@@ -6327,17 +6441,20 @@ function hlBolge(o){
   const r=[];for(const im of A){const m=hlResimKip(im,P,o.size*.6);if(m)r.push({im,m})}
   return r.every(q=>q.m===t)?{t,r:[]}:{t,r};
 }
+/* Gruplanmış fotoğraf da fotoğraftır: vurgu onun da altına inmez, rengine göre karışır */
+function resimliMi(o){return o.type==='image'||(o.type==='group'&&o.children.some(resimliMi))}
+function resimTopla(o,A){if(!o)return;if(o.type==='image')A.push(o);else if(o.type==='group')for(const q of o.children)resimTopla(q,A)}
 /* Bir katmandaki vurguların altında kalan fotoğraflar (alt katmanlar dahil) */
 function altResimler(l){
   let pg=null;for(const p of doc.pages)if(p.layers.includes(l)){pg=p;break}
   if(!pg&&typeof scratch!=='undefined'&&scratch&&scratch.page.layers.includes(l))pg=scratch.page;
-  const A=[];if(pg)for(const k of pg.layers){if(k===l)break;if(k.visible)for(const o of k.objects)if(o&&o.type==='image')A.push(o)}
+  const A=[];if(pg)for(const k of pg.layers){if(k===l)break;if(k.visible)for(const o of k.objects)resimTopla(o,A)}
   A.pg=pg;return A;
 }
 function altBagla(l,L){
   let A=null;
   for(const o of L){if(!o)continue;
-    if(o.type==='image'){if(!A)A=altResimler(l);const y=A.concat(o);y.pg=A.pg;A=y}
+    if(resimliMi(o)){if(!A)A=altResimler(l);const y=A.slice();resimTopla(o,y);y.pg=A.pg;A=y}
     else if(o.tool==='hl'){if(!A)A=altResimler(l);o._alt=A}}
   return L;
 }
@@ -6962,20 +7079,19 @@ const LIB=(()=>{
     pages:doc.pages.map(p=>serializePage(p))},jsonSafe)}
   /* Kapak: ilk sayfa. Sonsuz tahtada sabit bir köşe değil, İÇERİĞİN kendisi;
      PDF'in ilk sayfası bellekte değilse null (eski kapak korunur). */
-  function thumb(){try{const p=doc.pages[0];
+  function kapak(p,tahta){try{
     if(pdfSanal(p)&&!p.bgImg)return null;
     const c=document.createElement('canvas'),w=440;let kx=0,ky=0,kw=p.w,kh=p.h;
-    if(boardMode()){let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
-      for(const l of p.layers)if(l.visible)for(const o of l.objects){const b=bboxOf(o);x0=Math.min(x0,b.x0);y0=Math.min(y0,b.y0);x1=Math.max(x1,b.x1);y1=Math.max(y1,b.y1)}
+    if(tahta){let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
+      for(const l of p.layers)if(l.visible)for(const o of l.objects){const b=objBB(o);x0=Math.min(x0,b.x0);y0=Math.min(y0,b.y0);x1=Math.max(x1,b.x1);y1=Math.max(y1,b.y1)}
       if(x1>x0){const pay=Math.max(30,(x1-x0)*.06);kx=x0-pay;ky=y0-pay;kw=Math.max(300,x1-x0+2*pay);kh=Math.max(kw*.62,Math.min(kw*1.4,y1-y0+2*pay))}}
     c.width=w;c.height=Math.max(120,Math.min(660,Math.round(w*kh/kw)));
-    c.getContext('2d').imageSmoothingQuality='high'; // kapaktaki PDF yazısı kırılmasın
-    if(boardMode()){const oz=INK.z,oq=INK.q,k=w/kw,g=c.getContext('2d');INK.z=1;INK.q=k;g.setTransform(k,0,0,k,-kx*k,-ky*k);g.fillStyle=boardBg();g.fillRect(kx,ky,kw,c.height/k);
-      if(p.bgImg&&p.bgImg.complete)drawPageBg(g,p,p.w,p.h);
-      for(const l of p.layers){if(!l.visible)continue;g.save();g.globalAlpha=l.opacity;for(const o of cizimSirasi(l))drawObj(g,o);g.restore()}
-      INK.z=oz;INK.q=oq}
-    else{const oz=INK.z,oq=INK.q;renderPageTo(c,p,w/p.w);INK.z=oz;INK.q=oq}
-    return c.toDataURL('image/jpeg',.8)}catch{return ''}}
+    const g=c.getContext('2d'),k=w/kw;g.imageSmoothingQuality='high'; // kapaktaki PDF yazısı kırılmasın
+    const it=tahta?(function*(){g.setTransform(k,0,0,k,-kx*k,-ky*k);g.fillStyle=boardBg();g.fillRect(kx,ky,kw,c.height/k);
+      if(p.bgImg&&p.bgImg.complete)drawPageBg(g,p,p.w,p.h);yield;yield* katmanAdim(g,p)})():sayfaAdim(g,p,k);
+    const son=()=>c.toDataURL('image/jpeg',.8),r=parcali(it,k);
+    return r===true?son():r.then(son,()=>'')}catch{return ''}}
+  const thumb=()=>kapak(doc.pages[0],boardMode());
   /* KAYIT — anlık görüntü ilkesi
      Kimlik, sayfalar ve metin İLK beklemeden önce alınır. Eskiden kimlik
      yazma sırasında okunuyordu: kayıt sürerken yeni tahta ya da başka bir
@@ -6984,8 +7100,77 @@ const LIB=(()=>{
      süren yazmanın BİTMESİNİ bekler, kapanış kaydı bu yüzden yarım kalmaz. */
   let yazim=Promise.resolve(true),kayitliId='';     // kayitliId: bu oturumun kütüphanede kaydı var
   const otoKayit=()=>AS()&&!(kind==='board'&&localStorage.getItem('notis_board_save')==='0');   // varsayılan AÇIK: çizilen hiçbir şey kaybolmaz
-  const cursuz=j=>j.replace(/"cur":\d+/,'');
-  const inceJson=()=>JSON.stringify({title:doc.title,cur,pages:doc.pages.map(p=>serializePage(p,true))},jsonSafe);
+  /* KAYIT METNİ PARÇALIDIR — her kayıtta bütün belge (1500 çizgi ve dört fotoğrafta 30 MB) baştan
+     yazıya çevriliyor, uygulama yarım saniyeden uzun donuyordu. Çizginin noktaları ve fotoğrafın verisi
+     bir kez çevrilir, sonra hazır parça kullanılır. Parça yalnız noktaların sayıları TEK TEK aynıysa
+     geçerlidir: çizgi yerinde değişse de eski hâli kayda giremez. Metin JSON.stringify'ınkiyle aynıdır. */
+  const _nokta=new WeakMap(),_kaynak=new WeakMap(),yaz=v=>JSON.stringify(v,jsonSafe);
+  function noktaYaz(P){
+    const n=P.length,e=_nokta.get(P);
+    if(e&&e.n===n){const b=e.b;let i=0,k=0;
+      for(;i<n;i++,k+=4){const q=P[i];if(q.x!==b[k]||q.y!==b[k+1]||(q.p===undefined?b[k+2]===b[k+2]:q.p!==b[k+2])||(q.t===undefined?b[k+3]===b[k+3]:q.t!==b[k+3]))break}
+      if(i===n)return e.j}
+    const j=yaz(P),b=new Float64Array(n*4);let k=0;
+    for(const q of P){
+      if(!q||typeof q!=='object')return j;
+      for(const a in q)if(a!=='x'&&a!=='y'&&a!=='p'&&a!=='t')return j;
+      if(!Number.isFinite(q.x)||!Number.isFinite(q.y)||(q.p!==undefined&&!Number.isFinite(q.p))||(q.t!==undefined&&!Number.isFinite(q.t)))return j;
+      b[k++]=q.x;b[k++]=q.y;b[k++]=q.p===undefined?NaN:q.p;b[k++]=q.t===undefined?NaN:q.t}
+    _nokta.set(P,{n,b,j});return j}
+  function kaynakYaz(o){const e=_kaynak.get(o);if(e&&e.s===o.src)return e.j;const j=yaz(o.src);_kaynak.set(o,{s:o.src,j});return j}
+  /* Açılan çalışmanın parçaları, o daha ekrana gelmeden dilim dilim hazırlanır */
+  async function parcaHazirla(pages){let t=performance.now();
+    const gez=async L=>{for(const o of L){if(o.children)await gez(o.children);if(o.points&&o.points.length>8)noktaYaz(o.points);if(typeof o.src==='string'&&o.src.length>512)kaynakYaz(o);
+      if(performance.now()-t>9&&!document.hidden){await new Promise(r=>setTimeout(r,0));t=performance.now()}}};
+    for(const p of pages)for(const l of p.layers)await gez(l.objects)}
+  /* L: parçalar. Son parça büyüyen kısa metindir; hazır parça ayrı durur, böylece iki kayıt işaretçiyle kıyaslanır. */
+  function ekle(L,s){L[L.length-1]+=s}
+  function nesneYaz(L,o,ozel){
+    if(!o||typeof o!=='object'||Array.isArray(o)||typeof o.toJSON==='function'){ekle(L,yaz(o)??'null');return}
+    let b='{';
+    for(const k in o){if(!Object.prototype.hasOwnProperty.call(o,k)||(k.charAt(0)==='_'&&k!=='_undo'&&k!=='_redo'))continue;const v=o[k];
+      const oz=ozel&&Array.isArray(v)&&(k==='layers'||k==='objects'||k==='children'),nk=!oz&&k==='points'&&Array.isArray(v)&&v.length>8,ky=k==='src'&&typeof v==='string'&&v.length>512;
+      if(!oz&&!nk&&!ky){const j=yaz(v);if(j!==undefined){ekle(L,b+JSON.stringify(k)+':'+j);b=','}continue}
+      ekle(L,b+JSON.stringify(k)+':');b=',';
+      if(oz){ekle(L,'[');v.forEach((q,i)=>{if(i)ekle(L,',');if(k!=='layers')L.push('');nesneYaz(L,q,1)});ekle(L,']')}
+      else L.push(nk?noktaYaz(v):kaynakYaz(o),'')}
+    ekle(L,b==='{'?'{}':'}')}
+  function inceJson(c=cur){
+    const t=yaz(doc.title),L=['{'+(t===undefined?'':'"title":'+t+',')+'"cur":',yaz(c)??'null',',"pages":['];
+    doc.pages.forEach((p,i)=>{if(i)ekle(L,',');L.push('');nesneYaz(L,serializePage(p,true),1)});ekle(L,']}');return L}
+  /* BÜYÜK KAYIT ARKA PLANDA YAZILIR — 30 MB'lık metni birleştirip depoya vermek tek başına 200 ms
+     sürüyordu. İşçi parçaları tutar, her kayıtta yalnız DEĞİŞENLER gider; birleştirme ve yazma orada
+     olur. Yazılan kayıt aynıdır. İşçi hata verir ya da susarsa kapatılır ve eski yoldan yazılır. */
+  const ISCI=`const T=new Map();onmessage=e=>{const m=e.data;if(m.p){T.set(m.p,m.s);return}
+    const bit=h=>postMessage({no:m.no,hata:h||''});let json;
+    try{const kul=new Set();json=m.sira.map(q=>{if(typeof q==='string')return q;kul.add(q);if(!T.has(q))throw new Error('parça yok');return T.get(q)}).join('');for(const k of [...T.keys()])if(!kul.has(k))T.delete(k)}catch(x){return bit(String(x))}
+    const q=indexedDB.open(m.db);q.onupgradeneeded=()=>{q.transaction.abort()};q.onerror=()=>bit('açılmadı');
+    q.onsuccess=()=>{const d=q.result;d.onversionchange=()=>d.close();try{const t=d.transaction('data','readwrite');t.objectStore('data').put({id:m.id,json,thin:1});json=null;
+      t.oncomplete=()=>{d.close();bit()};t.onabort=t.onerror=()=>{d.close();bit(String(t.error||'yazılamadı'))}}catch(x){d.close();bit(String(x))}}}`;
+  let isci=null,isNo=0,parNo=0;const gitti=new Map();
+  function isciKapat(){if(isci)isci.terminate();isci=null;gitti.clear()}
+  async function isciYaz(id,L){
+    try{
+      if(!isci){const u=URL.createObjectURL(new Blob([ISCI],{type:'text/javascript'}));isci=new Worker(u);URL.revokeObjectURL(u)}
+      const w=isci,no=++isNo,kul=new Set(),sira=[];let t=performance.now();
+      for(const q of L){
+        if(q.length<4000){sira.push(q);continue}
+        let n=gitti.get(q);if(n===undefined){gitti.set(q,n=++parNo);w.postMessage({p:n,s:q});
+          if(performance.now()-t>6&&!document.hidden){await new Promise(r=>setTimeout(r,0));t=performance.now()}}
+        kul.add(n);sira.push(n)}
+      for(const [q,n] of gitti)if(!kul.has(n))gitti.delete(q);
+      await new Promise((r,x)=>{const s=setTimeout(()=>x(new Error('işçi yanıt vermedi')),30000);
+        w.onerror=e=>{clearTimeout(s);x(new Error(e.message||'işçi'))};
+        w.onmessage=e=>{if(e.data.no!==no)return;clearTimeout(s);e.data.hata?x(new Error(e.data.hata)):r()};
+        w.postMessage({no,id,db:DBN,sira})});
+      return true;
+    }catch(e){console.warn('arka plan kaydı, eski yola dönülüyor:',e);isciKapat();return false}
+  }
+  async function metinKoy(id,L){let n=0;for(const q of L)n+=q.length;
+    if(n>2.5e6&&typeof Worker==='function'){if(await isciYaz(id,L))return}else isciKapat();
+    await tx('data','readwrite',s=>s.put({id,json:L.join(''),thin:1}))}
+  /* sayfasiz: yalnız hangi sayfada durulduğu değiştiyse de aynı say */
+  const ayniKayit=(a,b,sayfasiz)=>!!a&&!!b&&a.length===b.length&&a.every((q,i)=>q===b[i]||(sayfasiz&&i===1));
   /* Dönen söz: true = diskte, false = yazılamadı. elle = Ctrl+S (kayıt kapalıyken de yazar). */
   /* Belgede yalnız '@keep' yazdığı için zemin görselinin değiştiği JSON'dan anlaşılmaz */
   const zeminDegisti=(id,pages)=>!SRV&&pages.some(p=>p.bg&&p.bg!=='@keep'&&!pdfSanal(p)&&bgWritten.get(id+'::'+p.id)!==p.bg);
@@ -7001,22 +7186,25 @@ const LIB=(()=>{
          yalnız '@keep' durur; kayıt megabaytlardan kilobaytlara iner. */
       thin=inceJson();
       const zemin=zeminDegisti(id,pages);
-      if(thin===lastJson&&!zemin)return yazim;
-      var yalnizSayfa=!zemin&&!!lastJson&&kayitliId===id&&cursuz(thin)===cursuz(lastJson);   // yalnız sayfa çevrildi
+      if(ayniKayit(thin,lastJson)&&!zemin)return yazim;
+      var yalnizSayfa=!zemin&&!!lastJson&&kayitliId===id&&ayniKayit(thin,lastJson,true);   // yalnız sayfa çevrildi
       lastJson=thin;
-      meta={id,title:doc.title||'Adsız Tahta',updatedAt:Date.now(),pages:pages.length,kind,thumb:thumb()};
+      meta={id,title:doc.title||'Adsız Tahta',updatedAt:Date.now(),pages:pages.length,kind,thumb:null};var tahta=boardMode();
     }catch(e){console.warn('kütüphane kaydı:',e);kayitUyar(e);return Promise.resolve(false)}
     return yazim=yazim.then(async()=>{
       try{
-        if(yalnizSayfa&&!SRV)try{const e=await tx('meta','readonly',s=>s.get(id));if(e&&e.updatedAt)meta.updatedAt=e.updatedAt}catch(_){}
-        if(meta.thumb===null){let e=null;try{e=await tx('meta','readonly',s=>s.get(id))}catch(_){}meta.thumb=e&&e.thumb||''}
-        if(SRV){
+        /* Kapak çizilirken belge beklemesin: çizimin kendisi diske ÖNCE yazılır. */
+        const kapakBul=async()=>{let e=null;if(!SRV)try{e=await tx('meta','readonly',s=>s.get(id))}catch(_){}
+          if(yalnizSayfa&&e&&e.updatedAt)meta.updatedAt=e.updatedAt;
+          if(yalnizSayfa&&e&&e.thumb)meta.thumb=e.thumb;else{meta.thumb=await kapak(pages[0],tahta);if(meta.thumb===null)meta.thumb=e&&e.thumb||''}};
+        if(SRV){await kapakBul();
           const r=await fetch('/lib/patch',{method:'POST',headers:{'Content-Type':'application/json'},
-            body:JSON.stringify({meta,thinJson:thin})});
+            body:JSON.stringify({meta,thinJson:thin.join('')})});
           if(!r.ok)throw new Error('patch '+r.status);
         }else{
           await putPageBgs(id,pages);                // değişen görselleri ayrı depoya yaz
-          await tx('data','readwrite',s=>s.put({id,json:thin,thin:1}));
+          await metinKoy(id,thin);
+          await kapakBul();
           await tx('meta','readwrite',s=>s.put(meta))}
         if(id===sessId)kayitliId=id;
         fillPane(); // depolama paneli açıksa sayıları tazele (sessiz)
@@ -7040,7 +7228,7 @@ const LIB=(()=>{
     let ok=true;
     if(!otoKayit()){
       if(!doc.pages.some(p=>p.layers.some(l=>l.objects.length))&&kayitliId!==sessId)return true;
-      if(lastJson&&cursuz(inceJson())===cursuz(lastJson)&&!zeminDegisti(sessId,doc.pages))return true;
+      if(ayniKayit(inceJson(),lastJson,true)&&!zeminDegisti(sessId,doc.pages))return true;
       sorarken&&sorarken();
       const c=await askConfirm({title:'Değişiklikler kaydedilsin mi?',body:'Otomatik kayıt kapalı. Kaydetmezsen bu çalışmadaki son değişiklikler kaybolur.',okText:'Kaydet',ucuncu:'Kaydetme'});
       if(!c)return false;if(c==='ucuncu')return true;
@@ -7110,6 +7298,7 @@ const LIB=(()=>{
       const eksik=await loadPageBgs(id,yeni);
       if(eksik)toast.error(eksik+' sayfanın görseli bulunamadı — kayıt eksik olabilir.');
     }
+    await parcaHazirla(yeni);
     if(n!==acSira)return false;                    // bu sırada başka bir çalışma istendi
     /* --- buradan sonuna kadar arada bekleme yok: belge ve kimlik birlikte değişir --- */
     try{if(window.proSlideExit)proSlideExit()}catch(_){}
@@ -7127,8 +7316,7 @@ const LIB=(()=>{
     try{ if(window.proPdfHD)proPdfHD.kayittanYukle(id) }catch(_){}
     /* Açılıştan hemen sonra gereksiz bir tam kayıt tetiklenmesin: karşılaştırma
        damgası artık her iki dalda da İNCE YAMA biçimindedir. */
-    lastJson=JSON.stringify({title:doc.title,cur:clamp(o.cur||0,0,doc.pages.length-1),
-      pages:doc.pages.map(p=>serializePage(p,true))},jsonSafe);
+    lastJson=inceJson(clamp(o.cur||0,0,doc.pages.length-1));
     selection=[];curLayerId=doc.pages[0].layers[0].id;
     /* Onarım bilerek lastJson damgasından SONRA: böylece belge damgadan
        farklı kalır, otomatik kayıt devreye girer ve bozuk kayıt diskte de
@@ -7145,7 +7333,7 @@ const LIB=(()=>{
     return true;
   }
   /* Kapağı olmayan kayıt (içe aktarılan .notis) açıldığında kapağını alır. */
-  async function kapakTamamla(id,n){try{if(id!==sessId)return;const t=thumb();if(!t){if((n|0)<6)setTimeout(()=>kapakTamamla(id,(n|0)+1),2000);return}
+  async function kapakTamamla(id,n){try{if(id!==sessId)return;const t=await thumb();if(!t){if((n|0)<6)setTimeout(()=>kapakTamamla(id,(n|0)+1),2000);return}
     const e=await tx('meta','readonly',s=>s.get(id));if(e&&!e.thumb){e.thumb=t;await tx('meta','readwrite',s=>s.put(e))}}catch(_){}}
   /* Dış kayıt: mevcut belgeye dokunmadan doğrudan kütüphaneye yaz (PDF içe aktarımı) */
   async function saveExternal(title,pages,knd,fixedId,thumbOverride){

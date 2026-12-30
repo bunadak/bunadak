@@ -1,7 +1,7 @@
 ﻿; Notis kurulumu (Inno Setup 6.3)
 ; Notis.exe ve notis.ico bu dosyanın yanında dursun, Inno Setup ile aç, Compile'a bas.
 ; Yeni sürümde yalnız tarihi değiştir. AppId'ye dokunma: eskisinin üstüne güncelleme onunla olur.
-#define Tarih "2026.12.30"
+#define Tarih "2026.12.31"
 
 [Setup]
 AppId={{8F3C1A57-6D42-4B9E-9C21-NOTISPRO0001}
