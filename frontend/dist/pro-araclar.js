@@ -75,6 +75,14 @@
     const A = alan(P), es = eski;
     const o = { type: 'stroke', tool: 'smart', dol: S.kovaD || 'duz', ar: Math.max(5, 9 / Math.max(.5, view.s)), hu: 1, straight: true, color: penColor, size: .5, opacity: penOp, points: P };
     if (es && Math.abs(alan(es.points) - A) < A * .12) l.objects[l.objects.indexOf(es)] = o; else l.objects.push(o);
+    /* simetri açıksa eş alanlar da dolar; aynada gerçekten kapalı bir alan yoksa oraya boya konmaz */
+    const yeni = [o], M0 = esler(pt).slice(1), KK = kopyala(o);
+    KK.forEach((q, i) => {
+      if (yeni.some(z => icindeMi(z.points, M0[i]))) return; let n = 0, v = 0; const ad = Math.max(1, q.points.length >> 7);
+      for (let j = 0; j < q.points.length; j += ad) { const x = Math.round((q.points[j].x - x0) * k), y = Math.round((q.points[j].y - y0) * k); n++; if (x < 0 || y < 0 || x >= W || y >= H || D[y * W + x] <= 9 * k) v++ }
+      if (v < n * .8) return; const e = l.objects.filter(z => z.dol && !yeni.includes(z) && icindeMi(z.points, M0[i])).pop(); yeni.push(q);
+      if (e && Math.abs(alan(e.points) - A) < A * .12) l.objects[l.objects.indexOf(e)] = q; else l.objects.push(q);
+    });
     redraw();
   }
   /* maskeden çevre: köşe izleme → yumuşat → sadeleştir → delikleri köprüle */
@@ -162,11 +170,12 @@
   const aciOtur = a => { const k = Math.PI / 12, y = Math.round(a / k) * k; return Math.abs(a - y) < .022 ? y : a };   // 15°'nin katına 1,3° kala oturur
 
   /* ================================================= SİMETRİ */
+  const merkez = new Map();                                      // her sayfanın kendi simetri merkezi: başka sayfaya gidip dönünce yerinde bulunur
   let sim = null;                                                // {k:'dikey'|'dort'|sayı, x, y, pg, sec}
   const SIM = [['dikey', 'Ayna'], ['dort', 'Dörtlü'], ['6', '6 dilim'], ['8', '8 dilim'], ['12', '12 dilim']];
   function simetri(k) {
-    if (k === false || (sim && k === undefined)) sim = null;
-    else { const m = toDocCenterLocal(); if (!sim) sim = { k: S.simK || 'dikey', x: m.x, y: m.y, pg: page().id }; if (k) { sim.k = S.simK = k; saveOpts() } }
+    if (k === false || (sim && k === undefined)) { if (sim) merkez.set(sim.pg, [sim.x, sim.y]); sim = null }
+    else { const m = toDocCenterLocal(), e = merkez.get(page().id), r = stage.getBoundingClientRect(); if (e && Math.abs(e[0] - m.x) * view.s < r.width / 2 && Math.abs(e[1] - m.y) * view.s < r.height / 2) { m.x = e[0]; m.y = e[1] } if (!sim) sim = { k: S.simK || 'dikey', x: m.x, y: m.y, pg: page().id }; if (k) { sim.k = S.simK = k; saveOpts() } }
     isaretle(); cubuk(); drawOverlay();
   }
   const cev = (a, b, c, d) => [a, b, c, d, sim.x - a * sim.x - c * sim.y, sim.y - b * sim.x - d * sim.y];
@@ -176,8 +185,10 @@
     const n = +sim.k, R = []; for (let i = 0; i < n; i++) { const a = i * 2 * Math.PI / n, c = Math.cos(a), s = Math.sin(a); if (i) R.push(cev(c, s, -s, c)); R.push(cev(-c, -s, -s, c)) } return R;
   }
   function kopyala(o) {
-    return eslesme().map(m => { const c = { ...o, points: o.points.map(p => ({ ...p, x: Math.round((m[0] * p.x + m[2] * p.y + m[4]) * 1e3) / 1e3, y: Math.round((m[1] * p.x + m[3] * p.y + m[5]) * 1e3) / 1e3 })) }; delete c._alt; delete c._bb; return c });
+    return eslesme().map(m => { const c = { ...o, points: o.points.map(p => ({ ...p, x: Math.round((m[0] * p.x + m[2] * p.y + m[4]) * 1e3) / 1e3, y: Math.round((m[1] * p.x + m[3] * p.y + m[5]) * 1e3) / 1e3 })) }; delete c._alt; delete c._bb; delete c.__iz; if (o.rgb === 'canli' || o.rgb === 'akis') c.sy = m.slice(0, 4).map(v => Math.round(v * 1e6) / 1e6); return c });
   }
+  /* silgi de aynada çalışır: bir noktanın bütün eşleri */
+  const esler = p => [p, ...eslesme().map(m => ({ x: m[0] * p.x + m[2] * p.y + m[4], y: m[1] * p.x + m[3] * p.y + m[5] }))];
   function eksenler(g) {
     if (!sim || sim.pg !== page().id) return; const p = PX(1), n = sim.k === 'dikey' ? 1 : sim.k === 'dort' ? 2 : +sim.k; g.save(); g.translate(sim.x, sim.y); g.strokeStyle = 'rgba(79,140,255,.55)'; g.lineWidth = 1.2 * p; g.setLineDash([7 * p, 6 * p]); g.beginPath();
     for (let i = 0; i < n; i++) { const a = Math.PI / 2 + i * Math.PI / n, c = Math.cos(a) * 5e3 * p, s = Math.sin(a) * 5e3 * p; g.moveTo(-c, -s); g.lineTo(c, s) } g.stroke(); g.setLineDash([]);
@@ -191,12 +202,25 @@
     const L = scratch ? [] : layout(), yer = o => { if (o.pg === page().id) return; const i = scratch ? -1 : doc.pages.findIndex(p => p.id === o.pg), m = toDocCenterLocal();
       if (i >= 0 && L[i]) { const dx = L[i].x - L[cur].x, dy = L[i].y - L[cur].y, x = o.x + dx, y = o.y + dy, r = stage.getBoundingClientRect(); if (Math.abs(x - m.x) < r.width / view.s / 2 && Math.abs(y - m.y) < r.height / view.s / 2) { o.x = x; o.y = y; o.pg = page().id; return } }
       o.x = m.x; o.y = m.y; o.pg = page().id };
-    if (C) yer(C); if (sim) yer(sim);
+    if (C) yer(C);
+    if (sim && sim.pg !== page().id) { merkez.set(sim.pg, [sim.x, sim.y]); const k = merkez.get(page().id); if (k) { sim.x = k[0]; sim.y = k[1]; sim.pg = page().id } else yer(sim) }
   }
   (window.cizimSonu = window.cizimSonu || []).push(() => {
     if (view.x === gx && view.y === gy && view.s === gs && cur === gc) return; const sf = cur !== gc; gx = view.x; gy = view.y; gs = view.s; gc = cur;
     if (!C && !sim && !(typeof protractor !== 'undefined' && protractor)) return; if (sf || (C && C.pg !== page().id) || (sim && sim.pg !== page().id)) tasinma(); if (!live) drawOverlay();
   });
+
+  /* Cetvel ve eksenler çizginin tuvalinde değil KENDİ tuvalinde durur: çizerken yeniden boyanmazlar,
+     süren çizgi de onlar açıkken hızlı yoldan gider. Yalnız yeri ya da görünüm değişince çizilir. */
+  let ak = null, akg = null, akS = '';
+  function alet() {
+    const v = !!((sim && sim.pg === page().id) || (C && C.pg === page().id)); if (!v) { if (akS) { akS = ''; ak.hidden = true } return }
+    const off = curOff(), i = [ovl.width, ovl.height, DPR, view.x, view.y, view.s, off.x, off.y, page().id, sim && [sim.k, sim.x, sim.y, sim.pg], C && [C.x, C.y, C.a, C.L, C.h, C.pg]].join(); if (i === akS) return; akS = i;
+    if (!ak) { ak = document.createElement('canvas'); ak.id = 'aletK'; akg = ak.getContext('2d') } if (!ak.isConnected) stage.insertBefore(ak, [...stage.children].filter(e => e === ovl || e.classList.contains('karo')).pop().nextSibling);
+    ak.hidden = false; if (ak.width !== ovl.width || ak.height !== ovl.height) { ak.width = ovl.width; ak.height = ovl.height }
+    akg.setTransform(1, 0, 0, 1, 0, 0); akg.clearRect(0, 0, ak.width, ak.height); akg.setTransform(DPR * view.s, 0, 0, DPR * view.s, Math.round(DPR * (view.x + off.x * view.s)), Math.round(DPR * (view.y + off.y * view.s)));
+    eksenler(akg); cetvelCiz(akg);
+  }
 
   /* ================================================= DURUM ÇUBUĞU (simetri) */
   let cub = null;
@@ -288,7 +312,7 @@
   addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (pan) { panelKapat(); e.stopPropagation(); return }
     /* Tek Esc tek iş yapar: yazı kutusundayken ya da çizerken alet kapanmaz, alet kapandıysa sunum ve çözüm modu sürer. */
     if (document.querySelector('dialog[open]') || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || yarimIs() || document.querySelector('.menu[role=menu],#palWrap.on')) return;
-    if (tool === 'damla') onceKalem(); else if (C) cetvel(false); else if (sim) simetri(false); else return; e.stopPropagation(); e.preventDefault() }, true);
+    if (tool === 'damla') onceKalem(); else if (C) cetvel(false); else if (sim && sim.sec) { delete sim.sec } else return; e.stopPropagation(); e.preventDefault() }, true);
 
   /* ================================================= RAY */
   function isaretle() { document.querySelectorAll('#rail .rtool').forEach(b => { if (b.dataset.t === 'kenar') b.classList.toggle('on2', !!C); if (b.dataset.t === 'simetri') b.classList.toggle('on2', !!sim) }) }
@@ -303,7 +327,7 @@
 
   window.OZEL = {
     bas(e, pt) {
-      if (sim && sim.sec) { sim.x = pt.x; sim.y = pt.y; sim.pg = page().id; delete sim.sec; drawOverlay(); tut = {}; return true }
+      if (sim && sim.sec) { sim.x = pt.x; sim.y = pt.y; sim.pg = page().id; merkez.set(sim.pg, [pt.x, pt.y]); delete sim.sec; drawOverlay(); tut = {}; return true }
       const y = e.button === 0 && !['eraser', 'laser', 'damla', 'pan'].includes(tool) && cetvelNerede(pt);
       if (y === 'tasi') { const dx = C.x - pt.x, dy = C.y - pt.y; tut = { bir: q => { C.x = q.x + dx; C.y = q.y + dy } }; return true }
       if (y === 'don') { const a = C.a - Math.atan2(pt.y - C.y, pt.x - C.x); tut = { bir: q => { C.a = aciOtur(a + Math.atan2(q.y - C.y, q.x - C.x)) } }; return true }
@@ -326,8 +350,8 @@
     iptal() { tut = null; if (bantT) { bantT = null; drawOverlay() } }, mesgul: () => !!(tut && (tut.bir || tut.son)),
     kenarla, eslesme, kopyala, cetvel, simetri, oynat, galeri, ray, sigdir, doldur,
     /* Kaplamaya çizecek bir şey var mı? (notis.js · drawOverlay) */
-    bos: () => !((sim && sim.pg === page().id) || (C && C.pg === page().id) || (bantT && bantT.b) || tool === 'damla'),
-    ciz(g) { eksenler(g); cetvelCiz(g); if (bantT && bantT.b) bantCiz(g, bantNesne(bantT.b)); if (tool === 'damla') buyutec(g) },
+    bos: () => !((bantT && bantT.b) || tool === 'damla'), alet, esler,
+    ciz(g) { if (bantT && bantT.b) bantCiz(g, bantNesne(bantT.b)); if (tool === 'damla') buyutec(g) },
     secenek(box, A) {
       const sg = (l, d, f) => { const w = E('<div class="pk-seg secim"></div>'); for (const [k, a] of l) { const b = E('<button type="button"' + (k === d ? ' class="on"' : '') + '>' + a + '</button>'); b.onclick = () => { f(k); saveOpts(); renderOpts() }; w.appendChild(b) } box.appendChild(w); return w };
       if (tool === 'kova') sg([['duz', 'Düz'], ['cizgi', 'Taralı'], ['capraz', 'Çapraz'], ['nokta', 'Noktalı']], S.kovaD, k => { S.kovaD = k });

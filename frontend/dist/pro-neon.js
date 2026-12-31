@@ -81,8 +81,53 @@
   }
   function bbox(o) {
     let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    /* simetri kopyası: geçiş, asıl çizginin geçişiyle birlikte döner ve aynalanır (sy: dönüşümün yönü) */
+    const m = Array.isArray(o.sy) && o.sy.length === 4 && o.sy.every(Number.isFinite) ? o.sy : null;
+    if (m) {
+      for (const p of o.points) { const x = m[0] * p.x + m[1] * p.y, y = m[2] * p.x + m[3] * p.y; if (x < x0) x0 = x; if (y < y0) y0 = y; if (x > x1) x1 = x; if (y > y1) y1 = y }
+      return { x0: m[0] * x0 + m[2] * y0, y0: m[1] * x0 + m[3] * y0, x1: m[0] * x1 + m[2] * y1, y1: m[1] * x1 + m[3] * y1 };
+    }
     for (const p of o.points) { if (p.x < x0) x0 = p.x; if (p.y < y0) y0 = p.y; if (p.x > x1) x1 = p.x; if (p.y > y1) y1 = p.y }
     return { x0, y0, x1, y1 };
+  }
+
+  /* ------------------------------------------------------ HAZIR IŞIK
+     Bulanıklık karenin en pahalı işidir ve duran çizgide hiç değişmez. Sayfaya ikinci kez basılan
+     çizginin ışığı bir resimde saklanır: aynı büyütmede aynı piksele basılır, görüntü değişmez.
+       neon · tüp · akış : çizginin tamamı
+       canlı             : yalnız ışığın lekesi; rengi her basışta verilir (rengi döner, şekli dönmez) */
+  const HZ = new Map(); let hzPx = 0; const HZ_TOP = 26e6, HZ_TEK = 6e6;      // piksel: hepsi ~100 MB, tek çizgi ~24 MB
+  let isitma = false, hzZ = 0;                                                  // ısıtma: çizmeden yalnız hazırla
+  function hzSil(k) { const e = HZ.get(k); if (!e) return; if (e.c) { hzPx -= e.c.width * e.c.height; e.c.width = e.c.height = 0 } HZ.delete(k) }
+  function hzAl(c, o, R, kur, ek) {
+    if (typeof ctx === 'undefined' || c !== ctx || o._canli || o._mk || (typeof live !== 'undefined' && live === o) || c.globalAlpha !== 1 || c.globalCompositeOperation !== 'source-over') return null;
+    const m = c.getTransform(); if (m.b || m.c || m.a !== m.d) return null;
+    const P0 = o.points, a = P0[0], z = P0[P0.length - 1], y = P0[P0.length >> 1];
+    const im2 = [o.rgb, o.color, o.size, o.opacity, P0.length, a.x, a.y, y.x, y.y, z.x, z.y, P.parlak, P.cekirdek, o.pk, o.tp, o.straight, o.sy, o.fx && JSON.stringify(o.fx), S.proPens].join(), im = im2 + '|' + [m.a, INK.q, m.e - Math.floor(m.e), m.f - Math.floor(m.f)].join();
+    let e = HZ.get(o); if (e) { HZ.delete(o); HZ.set(o, e) }                    // en son kullanılan sona
+    if (e && e.im !== im && e.c && e.im2 === im2 && !isitma && performance.now() < zumT) {   // yakınlaştırma sürerken eldeki ışık esnetilir, el durunca keskini basılır
+      clearTimeout(hzZ); hzZ = setTimeout(() => { try { if (!live && !drag) redraw() } catch (_) { } }, 200); return e;
+    }
+    if (!e || e.im !== im) { hzSil(o); e = { im, im2, c: null, n: 1 }; HZ.set(o, e); if (HZ.size > 1500) hzSil(HZ.keys().next().value); if (!isitma) return null }
+    const px = Math.floor(m.e), py = Math.floor(m.f);
+    if (!e.c) {
+      if (e.n < 0) return null; let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const p of P0) { if (p.x < x0) x0 = p.x; if (p.y < y0) y0 = p.y; if (p.x > x1) x1 = p.x; if (p.y > y1) y1 = p.y }
+      const pay = Math.ceil(R * 2.2 * 2 + (o.size || 2) * 2.2 * m.a) + 6, X = Math.floor(x0 * m.a) - pay, Y = Math.floor(y0 * m.a) - pay, W = Math.ceil(x1 * m.a) + pay + 1 - X, H = Math.ceil(y1 * m.a) + pay + 1 - Y;
+      if (W * H > HZ_TEK) { e.n = -1; return null }                             // dev çizgi eski yoldan
+      while (hzPx + W * H > HZ_TOP) { let k = null; for (const [q, v] of HZ) if (v.c && q !== o) { k = q; break } if (!k) break; hzSil(k) }
+      const t = document.createElement('canvas'); t.width = W; t.height = H; const g = t.getContext('2d');
+      g.setTransform(m.a, 0, 0, m.a, m.e - px - X, m.f - py - Y); kur(g, W); e.c = t; e.m = m.a; e.x = X; e.y = Y; hzPx += W * H;
+    }
+    e.px = px; e.py = py; return isitma ? null : e;
+  }
+  function hzBas(c, e, renk) {
+    const t = e.c, W = t.width, H = t.height, X = e.x + e.px, Y = e.y + e.py, M = c.getTransform(), es = M.a / e.m;
+    /* yalnız ekranda kalan parça */
+    const esnek = Math.abs(es - 1) > 1e-9, a = esnek ? 0 : Math.max(0, -X), b = esnek ? 0 : Math.max(0, -Y), w = esnek ? W : Math.min(W, c.canvas.width - X) - a, h = esnek ? H : Math.min(H, c.canvas.height - Y) - b; if (w <= 0 || h <= 0) return true;
+    /* renk: leke tuvalin dışına basılır, içeri bulanıksız gölgesi düşer; gölge istenen renktedir */
+    const k = t, sx = a, sy = b, UZ = renk ? 2 * c.canvas.width + W : 0;
+    c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.imageSmoothingEnabled = esnek; c.shadowBlur = 0; c.shadowColor = renk || 'rgba(0,0,0,0)'; c.shadowOffsetX = UZ;
+    if (esnek) c.drawImage(k, sx, sy, w, h, e.x * es + M.e - UZ, e.y * es + M.f, w * es, h * es); else c.drawImage(k, sx, sy, w, h, X + a - UZ, Y + b, w, h); c.restore(); return true;
   }
 
   /* ------------------------------------------------------------ SARMAL */
@@ -101,6 +146,7 @@
       const par = 0.25 + (P.parlak / 100) * 0.75;
 
       try {
+        if (kip === 'neon' || kip === 'tup' || kip === 'akis') { const e = hzAl(c, o, R, g => wrap.call(this, g, o)); if (isitma || e && hzBas(c, e)) return }
         if (kip === 'neon') {
           /* Gerçek bir ışık kaynağının parlaması tek bir bulanıklık değildir:
              geniş ve sönük bir ayla başlar, merkeze doğru hızla toplanır. */
@@ -133,9 +179,15 @@
           const t0 = (kip === 'canli') ? ton : rgb2hsl(hex2rgb(renk)).h;
           const n = 6;
           for (let i = 0; i <= n; i++) gr.addColorStop(i / n, hsl(t0 + i * (360 / n), 92, 58));
-          c.save(); c.shadowColor = hsl(t0 + 60, 95, 60); c.shadowBlur = R * 0.9; c.globalAlpha *= par;
-          orig.call(this, c, { ...o, rgb: 0, color: gr, _kok: o });
-          c.restore();
+          /* canlı: leke bir kez hesaplanır, dönen renk üstüne verilir */
+          const e = kip === 'canli' ? hzAl(c, o, R, (g, W) => { g.shadowColor = '#000'; g.shadowBlur = R * 0.9; g.shadowOffsetX = 3 * W; g.globalAlpha *= par; const m = g.getTransform(); g.setTransform(m.a, 0, 0, m.d, m.e - 3 * W, m.f); orig.call(this, g, { ...o, rgb: 0, color: '#000', _kok: o }) }) : null;
+          if (isitma) return;
+          if (e) { hzBas(c, e, hsl(t0 + 60, 95, 60)); c.save(); c.globalAlpha *= par; orig.call(this, c, { ...o, rgb: 0, color: gr, _kok: o }); c.restore() }
+          else {
+            c.save(); c.shadowColor = hsl(t0 + 60, 95, 60); c.shadowBlur = R * 0.9; c.globalAlpha *= par;
+            orig.call(this, c, { ...o, rgb: 0, color: gr, _kok: o });
+            c.restore();
+          }
           orig.call(this, c, { ...o, rgb: 0, color: gr, _kok: o });
           return;
         }
@@ -170,37 +222,75 @@
      Döngü yalnız ekranda canlı kipte bir çizgi VARSA ya da RGB kalem canlı
      kipte seçiliyken çalışır. 15 kare/sn ile sınırlıdır ve çizim sırasında
      kendiliğinden duraklar: kalem kâğıttayken yeniden çizim gecikme yaratır. */
+  const canliIci = o => o.rgb === 'canli' || (o.type === 'group' && Array.isArray(o.children) && o.children.some(canliIci));
   function canliVar() {
     if (typeof tool !== 'undefined' && tool === 'rgb' && P.kip === 'canli') return true;
     try {
-      const p = page(); if (!p) return false;
-      for (const l of p.layers) { if (!l.visible) continue; for (const o of l.objects) if (o.rgb === 'canli') return true }
+      for (const p of doc.pages) for (const l of p.layers) { if (!l.visible) continue; for (const o of l.objects) if (canliIci(o)) return true }
     } catch (_) { }
     return false;
   }
+  /* Ekranda görünen canlı çizgilerin aygıt pikselindeki yeri: yalnız buraları yeniden boyanır */
+  function canliYer() {
+    const R = [], L = layout(), k = DPR * view.s, W = cv.width, H = cv.height, X0 = Math.round(DPR * view.x), Y0 = Math.round(DPR * view.y);
+    doc.pages.forEach((p, i) => {
+      const f = boardMode() ? { x: 0, y: 0 } : L[i]; if (!f) return;
+      for (const l of p.layers) if (l.visible) for (const o of l.objects) if (canliIci(o)) {
+        const b = objBB(o), g = (o.type === 'group' ? 60 : (o.size || 2) * 5 + 8) * k + 6, a = Math.max(0, Math.floor((b.x0 + f.x) * k + X0 - g)), c = Math.max(0, Math.floor((b.y0 + f.y) * k + Y0 - g)), d = Math.min(W, Math.ceil((b.x1 + f.x) * k + X0 + g)), e = Math.min(H, Math.ceil((b.y1 + f.y) * k + Y0 + g));
+        if (d > a && e > c) R.push([a, c, d, e]);
+      }
+    });
+    /* üst üste binenleri birleştir */
+    for (let v = true; v && R.length < 400;) { v = false; for (let i = 0; i < R.length; i++) for (let j = R.length - 1; j > i; j--) { const a = R[i], b = R[j]; if (a[0] <= b[2] && b[0] <= a[2] && a[1] <= b[3] && b[1] <= a[3]) { R[i] = [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])]; R.splice(j, 1); v = true } } }
+    if (R.length > 24) { const h = [1e9, 1e9, 0, 0]; for (const q of R) { h[0] = Math.min(h[0], q[0]); h[1] = Math.min(h[1], q[1]); h[2] = Math.max(h[2], q[2]); h[3] = Math.max(h[3], q[3]) } R.length = 0; R.push(h) }
+    return R.map(q => [q[0], q[1], q[2] - q[0], q[3] - q[1]]);
+  }
+  /* Kaydırırken, yakınlaştırırken, bir şey sürüklerken renk bekler: kare tümüyle o işe kalır */
+  let mesgul = 0, zumT = 0;
+  for (const ad of ['wheel', 'pointerdown', 'keydown']) window.addEventListener(ad, () => { mesgul = performance.now() + (ad === 'wheel' ? 260 : 120); if (ad !== 'pointerdown') zumT = performance.now() + 180 }, { capture: true, passive: true });
+  /* Kalem havadayken görünen ışıklı çizgilerin ışığı önceden, azar azar hazırlanır: ilk kaydırmada bekletmez */
+  let isiT = 0;
+  function isit() {
+    isiT = 0; try {
+      if (document.hidden || typeof ctx === 'undefined') return; if (live || drag || performance.now() < mesgul) { isitKur(120); return }
+      const L = layout(), k = DPR * view.s, w = cv.width, h = cv.height, X0 = Math.round(DPR * view.x), Y0 = Math.round(DPR * view.y); let hak = 9e5, kaldi = false;
+      isitma = true; ctx.save(); INK.z = S.livingInk ? view.s : 1; INK.q = k;
+      const bak = o => {
+        if (o.type === 'group') { (o.children || []).forEach(bak); return } if (!o.rgb || o.rgb === 'cift' || o.rgb === 'kromatik' || !o.points || o.points.length < 2) return;
+        const b = objBB(o), m = ctx.getTransform(); if (b.x1 * k + m.e < 0 || b.y1 * k + m.f < 0 || b.x0 * k + m.e > w || b.y0 * k + m.f > h) return;
+        const e = HZ.get(o); if (e && (e.c && e.m === k || e.n < 0)) return; if (hak <= 0 || hzPx > HZ_TOP * .9) { kaldi = hzPx <= HZ_TOP * .9; return }
+        drawStroke(ctx, o); const y = HZ.get(o); hak -= y && y.c ? y.c.width * y.c.height : 2e5;
+      };
+      doc.pages.forEach((p, i) => { const f = boardMode() ? { x: 0, y: 0 } : L[i]; if (!f || (boardMode() && p !== page())) return; if (f.y * k + Y0 > h || (f.y + (p.h || 1e9)) * k + Y0 < 0 && !boardMode()) return;
+        ctx.setTransform(k, 0, 0, k, X0, Y0); ctx.translate(f.x, f.y); for (const l of p.layers) if (l.visible && l.opacity === 1) l.objects.forEach(bak) });
+      if (kaldi) isitKur(40);
+    } catch (_) { } finally { if (isitma) { isitma = false; ctx.restore() } }
+  }
+  const isitKur = ms => { if (!isiT) isiT = setTimeout(isit, ms) };
+  (window.cizimSonu = window.cizimSonu || []).push(() => isitKur(220));
   function donguBasla() {
     if (dongu) return;
-    let son = 0, kontrol = 0;
+    /* Ara, makineye göre açılır: renk yenilemesi zamanın en çok altıda birini alır, gerisi kalemindir. */
+    let son = 0, kontrol = 0, ara = 66, olc = 0, once = 0;
     const adim = (t) => {
       dongu = requestAnimationFrame(adim);
-      if (t - son < 66) return;                       // ~15 fps
+      if (olc) { const y = Math.max(0, t - once - 17) + olc; ara = Math.max(66, Math.min(600, ara * .6 + Math.max(66, y * 6) * .4)); olc = 0 }
+      /* harfler arasında da beklenir: kalem kalkınca hemen araya girip bir sonraki çizgiyi geciktirmez */
+      try { if ((typeof live !== 'undefined' && live) || (typeof drag !== 'undefined' && drag) || (typeof panning !== 'undefined' && panning)) { mesgul = Math.max(mesgul, t + 450); once = t; return } } catch (_) { }
+      const gec = t - son; once = t; if (gec < ara - 4) return;
       son = t;
       if (++kontrol % 15 === 0 && !canliVar()) { cancelAnimationFrame(dongu); dongu = 0; return }
-      /* Canlı RGB bütün tuvali saniyede 15 kez yeniden çizer. Bu, aynı anda
-         çalışan GERÇEK ZAMANLI katmanlarla yarışır: kalem kâğıttayken,
-         lazer izi ekrandayken ve spot ışığı imleci takip ederken ekranda
-         sürekli yeniden boyama olur, hareket takılır. Bu üç durumda ton
-         ilerletilmez ve yeniden çizim yapılmaz; hepsi bittiği an kaldığı
-         yerden devam eder. Sekme arkaplandayken de boşuna çalışmaz. */
-      if (document.hidden) return;
-      try { if (typeof live !== 'undefined' && live) return } catch (_) { }
+      /* Canlı RGB, aynı anda çalışan GERÇEK ZAMANLI işlerle yarışmaz: kalem kâğıttayken,
+         kaydırırken, lazer izi ekrandayken ve spot ışığı imleci takip ederken ton ilerletilmez;
+         hepsi bittiği an kaldığı yerden devam eder. Sekme arkaplandayken de boşuna çalışmaz. */
+      if (document.hidden || t < mesgul) return;
       try { if (typeof laserTrail !== 'undefined' && laserTrail && laserTrail.length) return } catch (_) { }
       /* İz sönene kadar değil, sönmesinden kısa bir süre sonrasına kadar:
          iz 550 ms yaşar, 700 ms güvenli paydır. */
       if ((t - (window.__laserT || 0)) < 700) return;
       try { if (typeof spotOn !== 'undefined' && spotOn && (t - (window.__spotT || 0)) < 400) return } catch (_) { }
-      ton = (ton + 4 + (P.hiz / 100) * 10) % 360;
-      try { redraw() } catch (_) { }
+      ton = (ton + (4 + (P.hiz / 100) * 10) * Math.min(3, Math.max(1, gec / 66))) % 360;
+      try { const n0 = performance.now(), R = canliYer(); if (R.length) { redraw(R); olc = Math.max(.1, performance.now() - n0) } } catch (_) { }
     };
     dongu = requestAnimationFrame(adim);
   }
@@ -324,6 +414,7 @@
   }
 
   function boot() { kur(); seritBagla(); uygula() }
+  setInterval(() => { try { if (!dongu && !document.hidden && canliVar()) donguBasla() } catch (_) { } }, 1500);   // başka çalışma açılınca ya da geri alınca da canlı çizgi canlı kalır
   /* Sarmalama ERKEN yapılır: diğer katmanlar drawStroke'u sarmalamadan önce
      en içte olalım ki onların eklediği davranış da haleyle birlikte çizilsin. */
   bagla();
@@ -334,6 +425,8 @@
     opts: () => P, modes: KIPLER, apply: uygula,
     /* Motor çizgiye yazacağı kipi buradan okur. */
     mode: () => P.kip,
+    uyan: () => { if (!dongu && canliVar()) donguBasla() },   // belge değişti: canlı çizgi varsa renk dönsün
+    hazir: () => ({ n: [...HZ.values()].filter(e => e.c).length, px: hzPx }),
     hue: () => ton,          /* testler ve tanılama: dönen tonun o anki değeri */
     set: (k) => { if (!GECERLI.has(k)) return false; P.kip = k; kaydet(); uygula();
       const s = $i('rgbSerit'); if (s) s.querySelectorAll('.rgb-k').forEach(x => x.classList.toggle('on', x.dataset.k === k));

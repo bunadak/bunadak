@@ -747,7 +747,7 @@
 
   window.proDark = {
     active: function () { return ACTIVE; },
-    murekkep: inkOn,
+    murekkep: inkOn, murekkepRengi: inkColor,
     kare: function (f) { if (!ACTIVE) return f(); INFRAME = true; try { return f(); } finally { INFRAME = false; } },   // tek nesne, tam kareyle aynı renkte
     opts: function () { return P; },
     set: set, refresh: refresh,

@@ -107,7 +107,8 @@
     }
   }
   const altSon = Y => { const B = Y.b; for (let i = 1; i < Y.n; i++) if (B[i * AD] === 0) return i; return Y.n };
-  function esitK(A, i, B, j) { i *= AD; j *= AD; for (let k = 0; k < AD; k++) if (A[i + k] !== B[j + k]) return false; return true }
+  let tol = 0;                                             // kalkışta kayda yuvarlanan sayılar (0,001) fark sayılmaz
+  function esitK(A, i, B, j) { i *= AD; j *= AD; for (let k = 0; k < AD; k++) if (A[i + k] !== B[j + k] && !(tol && Math.abs(A[i + k] - B[j + k]) < tol)) return false; return true }
   /* İki yolun ayrıldığı yerin kutusu (yolun kendi biriminde). false: aynı */
   function fark(P, Q, dolgu) {
     const A = P.b, B = Q.b, a = altSon(P), b = altSon(Q), m = Math.min(a, b); let p = 0, s = 0, var_ = false;
@@ -126,7 +127,29 @@
     return var_;
   }
   const kirli = new Set(), isikKirli = new Set(); let isik = false, nesil = 1;
+  /* ------------------------------------------------------------ KOPYALAR (simetri)
+     Çizgi bir kez kaydedilir; her kopya aynı işlemlerin çevrilmiş hâlidir (işlemin dönüşümü · kopya).
+     Karonun yalnız değişen dikdörtgeni silinip boyanır. Işık, asıl çizginin tek tuvalinde durur ve
+     kopyalara oradan çevrilerek basılır: bulanıklık her kopya için yeniden hesaplanmaz. */
+  let kop = null, kutular = new Map(), IK = null, ig = null, iy = null, isikT = 0, bakN = 0;   // isikT: 0 yok · 1 geçişli kalemin yalnız ışığı · 2 ışığıyla birlikte ilk bakN işlem
+  const BIRIM = [1, 0, 0, 1, 0, 0];
+  const carp = (o, t) => ({ a: o.a * t[0] + o.c * t[1], b: o.b * t[0] + o.d * t[1], c: o.a * t[2] + o.c * t[3], d: o.b * t[2] + o.d * t[3], e: o.a * t[4] + o.c * t[5] + o.e, f: o.b * t[4] + o.d * t[5] + o.f });
+  function kutuAygit(q, p) {                               // x0..y1 kutusunun aygıt pikselindeki yeri
+    let X0 = 1e9, Y0 = 1e9, X1 = -1e9, Y1 = -1e9;
+    for (let i = 0; i < 4; i++) { const x = i & 1 ? x1 : x0, y = i & 2 ? y1 : y0, u = q.a * x + q.c * y + q.e, v = q.b * x + q.d * y + q.f; if (u < X0) X0 = u; if (u > X1) X1 = u; if (v < Y0) Y0 = v; if (v > Y1) Y1 = v }
+    return [Math.floor(X0 - p) - 1, Math.floor(Y0 - p) - 1, Math.ceil(X1 + p) + 1, Math.ceil(Y1 + p) + 1];
+  }
+  const buyut = (h, k) => { if (!h) return k; if (k[0] < h[0]) h[0] = k[0]; if (k[1] < h[1]) h[1] = k[1]; if (k[2] > h[2]) h[2] = k[2]; if (k[3] > h[3]) h[3] = k[3]; return h };
+  function isaretKop(o, ilk) {
+    if (x1 < x0) return;
+    if (ilk && isikT) iy = buyut(iy, kutuAygit(o, o.pay));
+    for (const t of kop) {
+      const k = kutuAygit(carp(o, t), o.pay), i0 = Math.max(0, Math.floor((k[0] - E) / S)), i1 = Math.min(sut - 1, Math.floor((k[2] + E) / S)), j0 = Math.max(0, Math.floor((k[1] - E) / S)), j1 = Math.min(sat - 1, Math.floor((k[3] + E) / S));
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const no = j * sut + i, h = kutular.get(no); if (h) buyut(h, k); else kutular.set(no, k.slice()) }
+    }
+  }
   function isaretle(o, K) {                                // x0..y1 kutusunun değdiği karolar
+    if (kop) { isaretKop(o, K); return }
     let X0 = 1e9, Y0 = 1e9, X1 = -1e9, Y1 = -1e9;
     for (const [x, y] of [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]) { const u = o.a * x + o.c * y + o.e, v = o.b * x + o.d * y + o.f; if (u < X0) X0 = u; if (u > X1) X1 = u; if (v < Y0) Y0 = v; if (v > Y1) Y1 = v }
     const p = o.pay, i0 = Math.max(0, Math.floor((X0 - p) / S)), i1 = Math.min(sut - 1, Math.floor((X1 + p) / S)), j0 = Math.max(0, Math.floor((Y0 - p) / S)), j1 = Math.min(sat - 1, Math.floor((Y1 + p) / S));
@@ -229,6 +252,101 @@
     if (!k.acik) { k.acik = true; k.c.style.visibility = 'visible' }
   }
 
+  function karoAl(no) {
+    let k = karolar[no]; if (k) return k; const i = no % sut, j = no / sut | 0, N = S + 2 * E, c = document.createElement('canvas'); c.className = 'karo'; c.width = c.height = N;
+    c.style.cssText = 'left:' + (i * KB - KE) + 'px;top:' + (j * KB - KE) + 'px;width:' + (KB + 2 * KE) + 'px;height:' + (KB + 2 * KE) + 'px;visibility:hidden';
+    k = karolar[no] = { c, g: c.getContext('2d'), acik: false, kip: '' }; ovl.parentNode.insertBefore(c, ovl.nextSibling); return k;
+  }
+  const kutuKoy = (q, a, b, c, e) => {                     // aygıt kutusunun q biriminde karşılığı → L,T,R,B_
+    const det = q.a * q.d - q.b * q.c; L = T = 1e9; R = B_ = -1e9; if (!det) return false;
+    for (let i = 0; i < 4; i++) { const u = (i & 1 ? c : a) - q.e, v = (i & 2 ? e : b) - q.f, X = (q.d * u - q.c * v) / det, Y = (q.a * v - q.b * u) / det; if (X < L) L = X; if (X > R) R = X; if (Y < T) T = Y; if (Y > B_) B_ = Y }
+    return true;
+  };
+  /* Asıl çizginin ışığı: yalnız değişen parçası yenilenir */
+  function isikYenile(o) {
+    if (!iy) return; if (!IK || IK.width !== W || IK.height !== H) { IK = document.createElement('canvas'); IK.width = W; IK.height = H; ig = IK.getContext('2d') }
+    const a = Math.max(0, iy[0]), b = Math.max(0, iy[1]), c = Math.min(W, iy[2]), e = Math.min(H, iy[3]); if (c <= a || e <= b) return;
+    const UZ = 4 * W; ig.setTransform(1, 0, 0, 1, 0, 0); ig.save(); ig.beginPath(); ig.rect(a, b, c - a, e - b); ig.clip(); ig.clearRect(a, b, c - a, e - b);
+    if (isikT === 2) {
+      for (let i = 0; i < bakN; i++) {
+        const q = simdi[i]; kutuKoy(q, a - q.pay, b - q.pay, c + q.pay, e + q.pay); g = ig; ig.setTransform(q.a, q.b, q.c, q.d, q.e, q.f); if (!gecir(q.yol, q.cz)) continue;
+        ig.globalAlpha = q.ga; ig.shadowColor = q.sb ? q.sc : 'rgba(0,0,0,0)'; ig.shadowBlur = q.sb;
+        if (q.cz) { ig.strokeStyle = q.st; ig.lineWidth = q.lw; ig.lineCap = q.cap; ig.lineJoin = q.join; ig.stroke() } else { ig.fillStyle = q.st; ig.fill() }
+      }
+      ig.restore(); return;
+    }
+    kutuKoy(o, a - o.pay, b - o.pay, c + o.pay, e + o.pay); g = ig; ig.setTransform(o.a, o.b, o.c, o.d, o.e - UZ, o.f);
+    if (gecir(o.yol, o.cz)) { ig.globalAlpha = o.ga; ig.shadowColor = o.sc; ig.shadowBlur = o.sb; ig.shadowOffsetX = UZ; ig.fillStyle = ig.strokeStyle = '#000'; if (o.cz) { ig.lineWidth = o.lw; ig.lineCap = o.cap; ig.lineJoin = o.join; ig.stroke() } else ig.fill() }
+    ig.restore();
+  }
+  function boyaKop(no, h, ust, alt, TK) {
+    const i = no % sut, j = no / sut | 0, N = S + 2 * E, k = karoAl(no); ux = i * S - E; uy = j * S - E; g = k.g;
+    let a = Math.max(ux, h[0]), b = Math.max(uy, h[1]), c = Math.min(ux + N, h[2]), e = Math.min(uy + N, h[3]); if (c <= a || e <= b) return;
+    if (!k.acik) { a = ux; b = uy; c = ux + N; e = uy + N; k.dolu = false } if (!k.acik || !k.st || k.st.length !== simdi.length) k.st = simdi.map(o => o.st);
+    g.setTransform(1, 0, 0, 1, 0, 0); g.save(); g.beginPath(); g.rect(a - ux, b - uy, c - a, e - b); g.clip(); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.clearRect(a - ux, b - uy, c - a, e - b);
+    if (alt) g.drawImage(cv, a, b, c - a, e - b, a - ux, b - uy, c - a, e - b);
+    let dolu = false;
+    for (let y = 0; y < kop.length; y++) {
+      const z = TK[y]; if (z && (z[2] <= a || z[0] >= c || z[3] <= b || z[1] >= e)) continue;            // bu kopya bu parçaya değmiyor
+      const t = kop[y];
+      for (let io = 0; io < simdi.length; io++) {
+        const o = simdi[io], q = carp(o, t); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.shadowBlur = 0; g.shadowColor = 'rgba(0,0,0,0)';
+        if (isikT && !io && IK) {                          // ışık: aygıt→aygıt dönüşümüyle asıl ışık tuvalinden
+          const A = o.a, D = o.d, r = { a: q.a / A, b: q.b / A, c: q.c / D, d: q.d / D, e: 0, f: 0 }; r.e = q.e - r.a * o.e - r.c * o.f; r.f = q.f - r.b * o.e - r.d * o.f;
+          kutuKoy(r, a - 2, b - 2, c + 2, e + 2); const z0 = TK[0], sa = Math.max(0, Math.floor(L), z0[0]), sb = Math.max(0, Math.floor(T), z0[1]), sc = Math.min(W, Math.ceil(R), z0[2]), sd = Math.min(H, Math.ceil(B_), z0[3]);
+          if (sc > sa && sd > sb) { g.setTransform(r.a, r.b, r.c, r.d, r.e - ux, r.f - uy); g.drawImage(IK, sa, sb, sc - sa, sd - sb, sa, sb, sc - sa, sd - sb); dolu = true }
+        }
+        if (isikT === 2 && io < bakN) continue;
+        if (!kutuKoy(q, ux - o.pay, uy - o.pay, ux + N + o.pay, uy + N + o.pay)) continue;
+        g.setTransform(q.a, q.b, q.c, q.d, q.e - ux, q.f - uy); if (!gecir(o.yol, o.cz)) continue; dolu = true;
+        /* geçiş kopyayla birlikte döner; vurgunun kopyaları kayıttaki gibi birbirini de koyultur */
+        const s0 = k.st[io], st = s0 instanceof Gecis ? s0.ver(g) : o.st; g.globalAlpha = o.ga; g.globalCompositeOperation = y && kip && o.gco === 'source-over' ? kip : o.gco;
+        if (o.sb && !(isikT && !io)) { g.shadowColor = o.sc; g.shadowBlur = o.sb }
+        if (o.cz) { g.strokeStyle = st; g.lineWidth = o.lw; g.lineCap = o.cap; g.lineJoin = o.join; g.stroke() } else { g.fillStyle = st; g.fill() }
+      }
+    }
+    g.restore(); if (dolu) k.dolu = true;
+    if (!k.dolu) return;
+    if (ust) { g.save(); g.beginPath(); g.rect(a - ux, b - uy, c - a, e - b); g.clip(); ust(g, ux, uy, N); g.restore() }
+    if (k.kip !== kip) { k.kip = kip; k.c.style.mixBlendMode = kip }
+    if (!k.acik) { k.acik = true; k.c.style.visibility = 'visible' }
+  }
+  /* Geçişli kalemde çizginin kutusu büyüdükçe BÜTÜN kopyaların rengi değişir. Hepsini aynı karede
+     boyamak kareyi 150 ms'ye çıkarıyordu: renk karo karo yenilenir, bir karede kaç karo yenileneceğini
+     makinenin hızı belirler. Karonun içindeki mürekkep hep aynı geçişle boyanır, dikiş görünmez. */
+  let butce = 4, sonT = 0; const renkQ = new Set();
+  function cizdirKop(k, ust, alt, bitir) {
+    const n0 = performance.now(), ara = n0 - sonT; sonT = n0; if (ara < 120) butce = ara > 25 ? Math.max(1, butce >> 1) : ara < 20 ? Math.min(64, butce + 1) : butce;
+    kutular.clear(); iy = null; api.bekle = false;
+    let t0 = 0, b0 = 0; const duz = simdi.length && simdi[0].b === 0 && simdi[0].c === 0;
+    if (duz && isikli(simdi)) { t0 = 1; b0 = 1 }
+    else if (duz && !k && simdi.every(o => o.gco === 'source-over' && !(o.st instanceof Gecis))) { for (let i = 0; i < simdi.length; i++) if (simdi[i].sb) b0 = i + 1; if (b0 && b0 < simdi.length) t0 = 2; else b0 = 0 }
+    const yeni = t0 !== isikT || b0 !== bakN; isikT = t0; bakN = b0;
+    if (k !== kip) { kip = k; for (const q of karolar) if (q && q.acik && q.kip !== k) { q.kip = k; q.c.style.mixBlendMode = k } }
+    const n = Math.max(once.length, simdi.length); let renkli = false;
+    for (let i = 0; i < n; i++) {
+      const p = once[i], q = simdi[i];
+      if (p && q && ayniHal(p, q)) {
+        tol = bitir ? .01 : 0; const fr = fark(p.yol, q.yol, !q.cz); tol = 0; if (fr) isaretle(q, i < bakN);
+        if (renk(p.st) !== renk(q.st)) { if (p.st instanceof Gecis && q.st instanceof Gecis) renkli = true; else { tumu(p, i < bakN); tumu(q, i < bakN) } }
+      } else { if (p) tumu(p, i < bakN); if (q) tumu(q, i < bakN) }
+    }
+    if (isikT) { if (yeni) iy = [0, 0, W, H]; isikYenile(simdi[0]) }
+    /* her kopyanın ekranda kapladığı yer: değmediği parçada hiç uğraşılmaz */
+    const TK = kop.map(() => null); for (const o of simdi) { x0 = y0 = 1e9; x1 = y1 = -1e9; kutu(o.yol, 0, o.yol.n - 1); if (x1 >= x0) kop.forEach((t, i) => { TK[i] = buyut(TK[i], kutuAygit(carp(o, t), o.pay)) }) }
+    if (renkli) karolar.forEach((q, no) => { if (q && q.acik) renkQ.add(no) });
+    let hak = bitir ? 1e9 : butce;
+    for (const no of [...renkQ]) { if (hak-- <= 0) break; renkQ.delete(no); const q = karolar[no]; if (!q || !q.acik) continue; q.st = null; const N = S + 2 * E, X = no % sut * S - E, Y = (no / sut | 0) * S - E; kutular.set(no, [X, Y, X + N, Y + N]) }
+    for (const [no, h] of kutular) boyaKop(no, h, ust, alt, TK);
+    api.bekle = renkQ.size > 0;
+    birak(once); const t = once; once = simdi; simdi = t; acik = true; api.son = kutular.size; return true;
+  }
+  /* Ekrandaki karoları olduğu gibi sayfaya basar: kalem kalkınca hiçbir piksel değişmez */
+  function bas(c, k) {
+    if (!acik) return false; const N = S; c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = k || 'source-over'; c.imageSmoothingEnabled = false;
+    karolar.forEach((q, no) => { if (q && q.acik) c.drawImage(q.c, E, E, N, N, (no % sut) * S, (no / sut | 0) * S, N, N) }); c.restore(); return true;
+  }
+
   /* ------------------------------------------------------------ DIŞA AÇIK */
   function hazirla() {
     const im = ovl.width + 'x' + ovl.height + '@' + DPR; if (im === imza) return S > 0;
@@ -243,11 +361,12 @@
      alt: karoya önce sayfanın o parçası kopyalanır (sayfayla ışık toplayan kipler)
      api.agir: bu çizgide karo yolu eskisinden pahalı. Yüzlerce ayrı damla (püskürtme)
      ya da her parçası ayrı parlayan kesikli RGB: çizgi sonuna kadar eski yoldan gider. */
-  function cizdir(m, ciz, k, ust, alt) {
-    api.agir = false;
+  function cizdir(m, ciz, k, ust, alt, T, bitir) {
+    api.agir = api.bekle = false; const kp = T && T.length ? T.length : 0; if ((kop ? kop.length - 1 : 0) !== kp) { kapat(); isik = false } kop = kp ? [BIRIM, ...T] : null;
     if (!hazirla()) return false;
     kayit.sifirla(m); birak(simdi);
     try { ciz(kayit) } catch (e) { birak(simdi); kapat(); api.hata = e; return false }
+    if (kop && simdi.length <= 400) return cizdirKop(k, ust, alt, bitir);
     if (simdi.length > 40 && (simdi.length > 1200 || simdi.some(q => q.sb > 0))) { birak(simdi); kapat(); api.agir = true; return false }
     kirli.clear(); isikKirli.clear();
     const is1 = isikli(simdi); if (is1 !== isik) { isik = is1; nesil++ }
@@ -266,8 +385,8 @@
   }
   /* Çizgi bitti: karolar gizlenir (içleri bir sonraki kullanımda silinir) */
   function kapat() {
-    if (!acik) return; acik = false; nesil++; birak(once);
+    if (!acik) return; acik = false; nesil++; birak(once); isikT = bakN = 0; renkQ.clear();
     for (const k of karolar) if (k && k.acik) { k.acik = false; k.c.style.visibility = 'hidden' }
   }
-  const api = window.proKaro = { PAY: KE, cizdir, kapat, yenile() { kapat(); imza = '' }, acik: () => acik, son: 0, hata: null, agir: false, karolar: () => karolar.filter(k => k && k.acik).map(k => k.c) };
+  const api = window.proKaro = { PAY: KE, cizdir, kapat, yenile() { kapat(); imza = '' }, bas, bekle: false, acik: () => acik, son: 0, hata: null, agir: false, karolar: () => karolar.filter(k => k && k.acik).map(k => k.c) };
 })();
