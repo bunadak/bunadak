@@ -116,7 +116,7 @@
       if (W * H > HZ_TEK) { e.n = -1; return null }                             // dev çizgi eski yoldan
       while (hzPx + W * H > HZ_TOP) { let k = null; for (const [q, v] of HZ) if (v.c && q !== o) { k = q; break } if (!k) break; hzSil(k) }
       const t = document.createElement('canvas'); t.width = W; t.height = H; const g = t.getContext('2d');
-      g.setTransform(m.a, 0, 0, m.a, m.e - px - X, m.f - py - Y); kur(g, W); e.c = t; e.m = m.a; e.x = X; e.y = Y; hzPx += W * H;
+      g.setTransform(m.a, 0, 0, m.a, m.e - px - X, m.f - py - Y); const is = isitma; isitma = false;   /* resim ısıtmada da gerçekten çizilir: yoksa boş kalır, çizgi kaybolur */ try { kur(g, W) } finally { isitma = is } e.c = t; e.m = m.a; e.x = X; e.y = Y; hzPx += W * H;
     }
     e.px = px; e.py = py; return isitma ? null : e;
   }

@@ -3,7 +3,7 @@ const {chromium}=require('playwright');const P=process.argv[2]||8931;let ok=0,k=
 (async()=>{const b=await chromium.launch({args:['--no-sandbox']});
 await Promise.all([1,1.25,2].map(async sf=>{const p=await b.newPage({viewport:{width:1100,height:700},deviceScaleFactor:sf});const H=[];p.on('pageerror',e=>H.push(e.message));
 await p.goto('http://127.0.0.1:'+P+'/index.html');await p.waitForTimeout(6000);
-const r=await p.evaluate(async()=>{
+const r=await p.evaluate(async()=>{window.__laserT=performance.now()+1e7;/* dönen renk durur: iki resim aynı tonda karşılaştırılır */
  localStorage.setItem('notis_board_save','0');const bek=ms=>new Promise(r=>setTimeout(r,ms)),oku=()=>ctx.getImageData(0,0,cv.width,cv.height).data;
  const kare=()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
  const c=document.createElement('canvas');c.width=600;c.height=400;const g=c.getContext('2d');for(let i=0;i<3000;i++){g.fillStyle='hsl('+i*7+' 70% 50%)';g.fillRect(i*37%600,i*91%400,14,9)}const im=new Image();im.src=c.toDataURL();await im.decode();

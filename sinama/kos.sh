@@ -14,7 +14,7 @@ export -f t
   "avuc.js 8931" "uc.js 8931" birakis.js "zemin.js 8931 smart,ball,hl" "zemin.js 8931 fountain,pencil,rgb" "zemin.js 8931 cp0,cp7,cp9" kalemkilit.js kalite.js "gorunen.js 8931 bos" "gorunen.js 8931 kesir" "gorunen.js 8931 yakin" "gorunen.js 8931 cark" "gorunen.js 8931 ozel" "yeni51.js A" "yeni51.js B" "yeni51.js C" yeni.js metinkutu.js kayit.js denetim2.js pdftest.js pdfvek.js "zorpdf.js gizli" \
   kalem.js imlec.js zoom.js vurgu.js vurgu2.js "vurgu3.js 8931" kaydirma.js kayitmetin.js "akici.js 8931 bosta,kaydet,yaz,yazDuraYaz,fosforlu,kaydir,yakinlas sinir" "akici.js 8931 silgi,secTasi,geriAl,kutuphane,ayarlar,sayfaPaneli sinir" "akici.js 8931 fotoEkle,calismaAc,pdfAc,pdfKaydir,pdfYaz,pdfYakinlas sinir" "birebir.js 8931 0" "birebir.js 8931 1" "birebir.js 8931 2" \
   "zor.js bos" "zor.js pdf" "zor.js sablon" "zor.js yakin" "zor.js karanlik" "zor.js kalabalik" \
-  gizli.js simozel.js basinc.js "karehizi.js 8931 1" "karehizi.js 8931 1.1" "karehizi.js 8931 1.15" "birebir.js 8931 0 1.1" "birebir.js 8931 0 1.2" "simyuk.js 8931 canli" "simyuk.js 8931 neon" "simyuk.js 8931 kromatik" \
+  gizli.js isikkal.js simozel.js basinc.js "karehizi.js 8931 1" "karehizi.js 8931 1.1" "karehizi.js 8931 1.15" "birebir.js 8931 0 1.1" "birebir.js 8931 0 1.2" "simyuk.js 8931 canli" "simyuk.js 8931 neon" "simyuk.js 8931 kromatik" \
   "simetri.js 8931 dikey smart,ball,pencil,hl,rgb:canli,rgb:neon,rgb:tup" "simetri.js 8931 dikey rgb:akis,rgb:kromatik,rgb:cift,cp7,cp8,cp9,kesik" "simetri.js 8931 dort smart,hl,rgb:canli,rgb:neon,rgb:akis,cp8,kesik" "simetri.js 8931 12 smart,ball,hl,rgb:canli,rgb:neon" "simetri.js 8931 12 rgb:tup,rgb:akis,rgb:kromatik,rgb:cift,cp8,kesik"
 printf "%s\n" "$@" | xargs -P3 -d '\n' -I{} bash -c 't "{}"'
 echo "Ayrıntılar: $L"
