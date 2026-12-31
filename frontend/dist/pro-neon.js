@@ -126,7 +126,9 @@
     const esnek = Math.abs(es - 1) > 1e-9, a = esnek ? 0 : Math.max(0, -X), b = esnek ? 0 : Math.max(0, -Y), w = esnek ? W : Math.min(W, c.canvas.width - X) - a, h = esnek ? H : Math.min(H, c.canvas.height - Y) - b; if (w <= 0 || h <= 0) return true;
     /* renk: leke tuvalin dışına basılır, içeri bulanıksız gölgesi düşer; gölge istenen renktedir */
     const k = t, sx = a, sy = b, UZ = renk ? 2 * c.canvas.width + W : 0;
-    c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.imageSmoothingEnabled = esnek; c.shadowBlur = 0; c.shadowColor = renk || 'rgba(0,0,0,0)'; c.shadowOffsetX = UZ;
+    c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.imageSmoothingEnabled = esnek;
+    if (renk) { c.beginPath(); if (esnek) c.rect(Math.floor(e.x * es + M.e) - 1, Math.floor(e.y * es + M.f) - 1, Math.ceil(w * es) + 3, Math.ceil(h * es) + 3); else c.rect(X + a, Y + b, w, h); c.clip() }   // gölge katmanı ekran kadar değil leke kadar açılsın
+    c.shadowBlur = 0; c.shadowColor = renk || 'rgba(0,0,0,0)'; c.shadowOffsetX = UZ;
     if (esnek) c.drawImage(k, sx, sy, w, h, e.x * es + M.e - UZ, e.y * es + M.f, w * es, h * es); else c.drawImage(k, sx, sy, w, h, X + a - UZ, Y + b, w, h); c.restore(); return true;
   }
 
@@ -266,15 +268,17 @@
       if (kaldi) isitKur(40);
     } catch (_) { } finally { if (isitma) { isitma = false; ctx.restore() } }
   }
+  /* ışığı daha hazırlanmamış canlı çizgi var mı: varsa renk döngüsü onu bekler, hepsini tek karede hesaplatmaz */
+  const eksik = () => { if (hzPx > HZ_TOP * .9) return false; const k = DPR * view.s, p = page(); return p.layers.some(l => l.visible && l.opacity === 1 && l.objects.some(o => { if (o.rgb !== 'canli' || !o.points || o.points.length < 2) return false; const e = HZ.get(o); if (e && (e.c && e.m === k || e.n < 0)) return false; const b = objBB(o), f = curOff(), X = DPR * view.x + f.x * k, Y = DPR * view.y + f.y * k; return !(b.x1 * k + X < 0 || b.y1 * k + Y < 0 || b.x0 * k + X > cv.width || b.y0 * k + Y > cv.height) })) };
   const isitKur = ms => { if (!isiT) isiT = setTimeout(isit, ms) };
   (window.cizimSonu = window.cizimSonu || []).push(() => isitKur(220));
   function donguBasla() {
     if (dongu) return;
     /* Ara, makineye göre açılır: renk yenilemesi zamanın en çok altıda birini alır, gerisi kalemindir. */
-    let son = 0, kontrol = 0, ara = 66, olc = 0, once = 0;
+    let son = 0, kontrol = 0, ara = 66, olc = 0, once = 0, agir = 0;
     const adim = (t) => {
       dongu = requestAnimationFrame(adim);
-      if (olc) { const y = Math.max(0, t - once - 17) + olc; ara = Math.max(66, Math.min(600, ara * .6 + Math.max(66, y * 6) * .4)); olc = 0 }
+      if (olc) { const y = Math.max(0, t - once - 17) + olc; agir = y; ara = Math.max(66, Math.min(600, ara * .6 + Math.max(66, y * 6) * .4)); olc = 0 }
       /* harfler arasında da beklenir: kalem kalkınca hemen araya girip bir sonraki çizgiyi geciktirmez */
       try { if ((typeof live !== 'undefined' && live) || (typeof drag !== 'undefined' && drag) || (typeof panning !== 'undefined' && panning)) { mesgul = Math.max(mesgul, t + 450); once = t; return } } catch (_) { }
       const gec = t - son; once = t; if (gec < ara - 4) return;
@@ -283,12 +287,13 @@
       /* Canlı RGB, aynı anda çalışan GERÇEK ZAMANLI işlerle yarışmaz: kalem kâğıttayken,
          kaydırırken, lazer izi ekrandayken ve spot ışığı imleci takip ederken ton ilerletilmez;
          hepsi bittiği an kaldığı yerden devam eder. Sekme arkaplandayken de boşuna çalışmaz. */
-      if (document.hidden || t < mesgul) return;
+      if (document.hidden || t < mesgul || (agir > 40 && t - (window.__sonHar || 0) < 350)) return;   // ağır sayfada kalem yaklaşırken de bekler: değdiği an çizer
       try { if (typeof laserTrail !== 'undefined' && laserTrail && laserTrail.length) return } catch (_) { }
       /* İz sönene kadar değil, sönmesinden kısa bir süre sonrasına kadar:
          iz 550 ms yaşar, 700 ms güvenli paydır. */
       if ((t - (window.__laserT || 0)) < 700) return;
       try { if (typeof spotOn !== 'undefined' && spotOn && (t - (window.__spotT || 0)) < 400) return } catch (_) { }
+      try { if (eksik()) { isitKur(30); return } } catch (_) { }
       ton = (ton + (4 + (P.hiz / 100) * 10) * Math.min(3, Math.max(1, gec / 66))) % 360;
       try { const n0 = performance.now(), R = canliYer(); if (R.length) { redraw(R); olc = Math.max(.1, performance.now() - n0) } } catch (_) { }
     };

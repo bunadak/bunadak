@@ -79,7 +79,7 @@
     const yeni = [o], M0 = esler(pt).slice(1), KK = kopyala(o);
     KK.forEach((q, i) => {
       if (yeni.some(z => icindeMi(z.points, M0[i]))) return; let n = 0, v = 0; const ad = Math.max(1, q.points.length >> 7);
-      for (let j = 0; j < q.points.length; j += ad) { const x = Math.round((q.points[j].x - x0) * k), y = Math.round((q.points[j].y - y0) * k); n++; if (x < 0 || y < 0 || x >= W || y >= H || D[y * W + x] <= 9 * k) v++ }
+      for (let j = 0; j < q.points.length; j += ad) { const x = Math.round((q.points[j].x - x0) * k), y = Math.round((q.points[j].y - y0) * k); n++; if (x >= 0 && y >= 0 && x < W && y < H && D[y * W + x] <= 9 * k) v++ }
       if (v < n * .8) return; const e = l.objects.filter(z => z.dol && !yeni.includes(z) && icindeMi(z.points, M0[i])).pop(); yeni.push(q);
       if (e && Math.abs(alan(e.points) - A) < A * .12) l.objects[l.objects.indexOf(e)] = q; else l.objects.push(q);
     });

@@ -2,7 +2,7 @@
    Ayrıca tek çizgilik hızlı basım = tam çizim. node birebir.js [port] [grup 0|1|2] */
 const {chromium}=require('playwright');const zlib=require('zlib');
 (async()=>{const P=process.argv[2]||8931,G=process.argv[3];let ok=0,bad=0;const chk=(a,c,x)=>{c?ok++:bad++;console.log((c?'  ✓ ':'  ✗ ')+a+(x?'  '+x:''))};
-const b=await chromium.launch({args:['--no-sandbox']});const p=await b.newPage({viewport:{width:1200,height:760},deviceScaleFactor:1.25});const H=[];p.on('pageerror',e=>H.push(e.message));
+const b=await chromium.launch({args:['--no-sandbox']});const p=await b.newPage({viewport:{width:1200,height:760},deviceScaleFactor:+(process.argv[4]||1.25)});const H=[];p.on('pageerror',e=>H.push(e.message));
 await p.goto('http://127.0.0.1:'+P+'/index.html');await p.waitForTimeout(6200);await p.addStyleTag({content:'#ucFigur{visibility:hidden!important}'});
 const fark=async(a,c)=>p.evaluate(async([a,c])=>{const y=async s=>{const i=new Image();i.src='data:image/png;base64,'+s;await i.decode();const k=document.createElement('canvas');k.width=i.width;k.height=i.height;const g=k.getContext('2d');g.drawImage(i,0,0);return g.getImageData(0,0,k.width,k.height).data};
  const A=await y(a),B=await y(c);let m=0,n=0;for(let i=0;i<A.length;i+=4){const d=Math.max(Math.abs(A[i]-B[i]),Math.abs(A[i+1]-B[i+1]),Math.abs(A[i+2]-B[i+2]));if(d>m)m=d;if(d>10)n++}return[m,n]},[a.toString('base64'),c.toString('base64')]);

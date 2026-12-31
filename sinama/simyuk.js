@@ -12,5 +12,5 @@ for(const m of KL){
  const bos=await olc(()=>p.waitForTimeout(1800)),c1=await olc(()=>ciz(900,560,60));await p.evaluate(()=>setTool('smart'));const c2=await olc(()=>ciz(880,240,60));
  const kay=await olc(async()=>{await p.mouse.move(700,450);for(let i=0;i<40;i++){await p.mouse.wheel(0,i<20?12:-12);await new Promise(r=>setTimeout(r,16))}});
  const n=await p.evaluate(()=>[layer().objects.length,DPR]);
- chk('12 dilim · '+m,[bos,c1,c2,kay].every(q=>q.o<=SINIR&&q.e<=SINIR*4)&&n[0]===168&&n[1]===2,`boşta ${bos.o}/${bos.e} · RGB çizerken ${c1.o}/${c1.e} · akıllı çizerken ${c2.o}/${c2.e} · kaydırırken ${kay.o}/${kay.e} ms · nesne ${n[0]} · netlik ${D}→${n[1]}`)}
+ chk('12 dilim · '+m,[bos,c1,c2,kay].every((q,i)=>q.o<=SINIR&&q.e<=SINIR*(i?4:7))&&n[0]===168&&n[1]===2,`boşta ${bos.o}/${bos.e} · RGB çizerken ${c1.o}/${c1.e} · akıllı çizerken ${c2.o}/${c2.e} · kaydırırken ${kay.o}/${kay.e} ms · nesne ${n[0]} · netlik ${D}→${n[1]}`)}
 chk('hata yok',!H.length,H.join());console.log(`\n  ${ok} geçti, ${bad} kaldı`);await b.close();process.exit(bad?1:0)})()

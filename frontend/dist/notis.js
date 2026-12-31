@@ -1816,7 +1816,7 @@ stage.addEventListener('pointerdown',e=>{
   if(window.OZEL)OZEL.basla(live,e);strokePid=e.pointerId;requestLiveDraw(e);
   fwEnter();azIn(e); // opsiyonlar: Odaklı Yazım Modu + Otomatik Odak Zoom
 });
-stage.addEventListener('pointermove',e=>{
+stage.addEventListener('pointermove',e=>{window.__sonHar=performance.now();
   if(rightState){if(ringOpen)ringMove(e);return}
   const info=pointers.get(e.pointerId);if(info){if(info.tip==='touch')info.yol+=Math.hypot(e.clientX-info.x,e.clientY-info.y);info.x=e.clientX;info.y=e.clientY}
   if(pinch&&pointers.size===2){const[a,b]=[...pointers.values()];const d=Math.hypot(a.x-b.x,a.y-b.y);
@@ -3821,7 +3821,7 @@ function setTool(t){const _PENS=['smart','ball','fountain','pencil','hl'];if(_PE
    if(a){if(a.s)penSize=a.s;penOp=a.o;olcuYaz()}
    else if(ARAC0[tool]&&_kalemO){penSize=_kalemO.s;penOp=_kalemO.o;_kalemO=null;olcuYaz()}}
   if(tool==='prot'&&t!=='prot'){protractor=null;try{drawOverlay()}catch(_){}}   // iletkiden çıkınca tuvalden kalkar
-  tool=t;if(t!=='select'){selection=[];renderSelInfo();redraw()}
+  tool=t;if(t!=='select'){const v=selection.length;selection=[];renderSelInfo();if(v)redraw()}   // seçili bir şey yoksa sayfa değişmez: kalem seçmek ağır sayfada takılmasın
   if(S.applyDefaults&&DEF[t]!==undefined){penSize=DEF[t];$('#sizeRng').value=penSize;$('#sizeOut').textContent=penSize}
   if(S.applyDefaults&&typeof PCFG!=='undefined'&&PCFG[t]){penOp=PCFG[t].op??penOp;
     $('#opRng').value=Math.round(penOp*100);$('#opOut').textContent=Math.round(penOp*100)}

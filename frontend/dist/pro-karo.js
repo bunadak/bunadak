@@ -21,8 +21,8 @@
  * ========================================================================== */
 (function () {
   'use strict';
-  const KB = 256;                                       // karo kenarı (CSS px): her ekran ölçeğinde tam piksele oturur
-  const KE = 4;                                         // görünmeyen kenar payı: tarayıcı eğriyi tuval kenarında bölünce oluşan yuvarlama farkı burada kalır
+  let KB = 256;                                         // karo kenarı (CSS px): hazirla() ekran ölçeğine göre tam piksele oturan boyu seçer
+  let KE = 4;                                           // görünmeyen kenar payı: tarayıcı eğriyi tuval kenarında bölünce oluşan yuvarlama farkı burada kalır
   let karolar = [], sut = 0, sat = 0, S = 0, E = 0, imza = '', kip = '', acik = false, W = 0, H = 0;
   let once = [], simdi = [], havuz = [];                // önceki ve bu karenin işlemleri
 
@@ -210,7 +210,7 @@
     ux = i * S - E; uy = j * S - E;
     if (!k) {
       const c = document.createElement('canvas'); c.className = 'karo'; c.width = c.height = N;
-      c.style.cssText = 'left:' + (i * KB - KE) + 'px;top:' + (j * KB - KE) + 'px;width:' + (KB + 2 * KE) + 'px;height:' + (KB + 2 * KE) + 'px;visibility:hidden';
+      c.style.cssText = 'left:' + (i * KB - KE) + 'px;top:' + (j * KB - KE) + 'px;width:' + (KB + 2 * KE) + 'px;height:' + (KB + 2 * KE) + 'px;clip-path:inset(' + KE + 'px);visibility:hidden';
       k = karolar[no] = { c, g: c.getContext('2d'), acik: false, kip: '' }; ovl.parentNode.insertBefore(c, ovl.nextSibling);
     }
     g = k.g; g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, N, N);
@@ -254,7 +254,7 @@
 
   function karoAl(no) {
     let k = karolar[no]; if (k) return k; const i = no % sut, j = no / sut | 0, N = S + 2 * E, c = document.createElement('canvas'); c.className = 'karo'; c.width = c.height = N;
-    c.style.cssText = 'left:' + (i * KB - KE) + 'px;top:' + (j * KB - KE) + 'px;width:' + (KB + 2 * KE) + 'px;height:' + (KB + 2 * KE) + 'px;visibility:hidden';
+    c.style.cssText = 'left:' + (i * KB - KE) + 'px;top:' + (j * KB - KE) + 'px;width:' + (KB + 2 * KE) + 'px;height:' + (KB + 2 * KE) + 'px;clip-path:inset(' + KE + 'px);visibility:hidden';
     k = karolar[no] = { c, g: c.getContext('2d'), acik: false, kip: '' }; ovl.parentNode.insertBefore(c, ovl.nextSibling); return k;
   }
   const kutuKoy = (q, a, b, c, e) => {                     // aygıt kutusunun q biriminde karşılığı → L,T,R,B_
@@ -351,8 +351,10 @@
   function hazirla() {
     const im = ovl.width + 'x' + ovl.height + '@' + DPR; if (im === imza) return S > 0;
     kapat(); for (const k of karolar) if (k) k.c.remove(); karolar = []; imza = im;
-    const fz = window.devicePixelRatio || 1, tam = v => Math.abs(v - Math.round(v)) < 1e-6;
-    S = tam(KE * fz) && tam(KE * DPR) ? Math.round(KB * DPR) : 0; E = Math.round(KE * DPR);
+    /* %110, %115, %120 gibi ara ölçeklerde 256 ve 4 tam piksele oturmaz: oturan en küçük adımın katı seçilir */
+    const fz = window.devicePixelRatio || 1, tam = v => Math.abs(v - Math.round(v)) < 1e-3; let ad = 1; while (ad <= 20 && !(tam(ad * fz) && tam(ad * DPR))) ad++;
+    if (ad <= 20) { KE = Math.ceil(4 / ad) * ad; KB = Math.round(256 / ad) * ad } else { KE = 4; KB = 256 } api.PAY = KE;
+    S = ad <= 20 ? Math.round(KB * DPR) : 0; E = Math.round(KE * DPR);
     if (!S) return false;                               // karo tam piksele oturmuyor (ör. %110): eski yol
     W = ovl.width; H = ovl.height; sut = Math.ceil(W / S); sat = Math.ceil(H / S); return true;
   }
