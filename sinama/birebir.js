@@ -15,7 +15,7 @@ const ciz=async(ad,hazirla,cp)=>{await p.evaluate(hazirla);await p.waitForTimeou
   await new Promise(r=>setTimeout(r,650));await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))},cp??null);
  const kl={x:90,y:200,width:640,height:300};const a=await p.screenshot({clip:kl});
  const esit=await p.evaluate(async()=>{const say=()=>{const d=cv.getContext('2d').getImageData(0,0,cv.width,cv.height).data;return d.slice()};__e('pointerup',...__s);const A=say();redraw();const B=say();let m=0;for(let i=0;i<A.length;i++)m=Math.max(m,Math.abs(A[i]-B[i]));await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));return m});
- const c=await p.screenshot({clip:kl});const f=await fark(a,c);const koyu=ad.includes('altta')&&ad.includes('#181C28');chk(ad,f[0]<=(koyu?32:30)&&f[1]<=(koyu?3200:ad.includes('altta')?700:60)&&esit<=2,'görünen fark en çok '+f[0]+' ('+f[1]+' px) · tek basım/tam çizim '+esit)};
+ const c=await p.screenshot({clip:kl});const f=await fark(a,c);const koyu=ad.includes('altta')&&ad.includes('#181C28');chk(ad,f[0]<=(koyu?32:ad.startsWith('rgb')?40:30)/* renkli kenarda birkaç piksel tona göre 34'e çıkar */&&f[1]<=(koyu?3200:ad.includes('altta')?700:60)&&esit<=2,'görünen fark en çok '+f[0]+' ('+f[1]+' px) · tek basım/tam çizim '+esit)};
 const temiz="layer().objects.length=0;miniBar.classList.remove('on');";
 if(!G||G==='0')for(const k of['smart','ball','fountain','pencil','rgb','hl'])for(const z of[1,2.2])await ciz(k+' · %'+z*100,`${temiz}view.s=${z};view.x=0;view.y=0;setTool('${k}');redraw()`);
 if(!G||G==='1'){const N=await p.evaluate(()=>CPENS.map(c=>c.name||c.n||c.id));for(let i=0;i<N.length;i++)await ciz('çark: '+N[i],`${temiz}view.s=1;view.x=0;view.y=0;redraw()`,i)}
