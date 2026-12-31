@@ -121,17 +121,19 @@
       g.appendChild(tbl); el.appendChild(g);
     }
 
+    const GZ = window.GIZLI ? Object.entries(GIZLI.AD).map(([k, a]) => ['Alt + ' + k.toUpperCase(), a]) : []; if (GZ.length) GZ.splice(7, 0, ['Alt + Shift + M', 'Açılan yeri geri topla']);
+    for (const [bas, L] of [['Gizli Kısayollar', GZ], ['Sabit Kombinasyonlar', SABIT]]) { if (!L.length) continue;
     const sg = document.createElement('div'); sg.className = 'ks-grup';
-    sg.innerHTML = '<div class="ks-bas">Sabit Kombinasyonlar<span>değiştirilemez</span></div>';
+    sg.innerHTML = '<div class="ks-bas">' + bas + '<span>değiştirilemez</span></div>';
     const stbl = document.createElement('div'); stbl.className = 'ks-tbl';
-    for (const [tus, ne] of SABIT) {
+    for (const [tus, ne] of L) {
       const r = document.createElement('div');
       r.className = 'ks-sat ks-sabit';
       r.dataset.ara = ne; r.dataset.tus = tus;
       r.innerHTML = '<span class="ks-ad">' + ne + '</span><kbd class="ks-kap sabit">' + tus + '</kbd>';
       stbl.appendChild(r);
     }
-    sg.appendChild(stbl); el.appendChild(sg);
+    sg.appendChild(stbl); el.appendChild(sg); }
 
     const bos = document.createElement('div');
     bos.className = 'ks-bos'; bos.id = 'ksBos'; bos.hidden = true;

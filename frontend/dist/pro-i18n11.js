@@ -2,6 +2,30 @@
 (function () {
   'use strict';
   const L = `
+Gizli Kısayollar|Hidden shortcuts|Versteckte Kürzel|Raccourcis cachés|Atajos ocultos
+Gizli|Hidden|Versteckt|Cachés|Ocultos
+Silineni geri getir|Bring back what I erased|Gelöschtes zurückholen|Récupérer l'élément effacé|Recuperar lo borrado
+Son yazdığım yere git / geri dön|Go to where I last wrote / go back|Zur letzten Schreibstelle / zurück|Aller au dernier endroit écrit / revenir|Ir a donde escribí por última vez / volver
+Son yazdığım sözcüğü seç|Select the last word I wrote|Zuletzt geschriebenes Wort wählen|Sélectionner le dernier mot écrit|Seleccionar la última palabra escrita
+Son çizgiyi şimdiki renge boya|Recolour the last stroke|Letzten Strich umfärben|Recolorer le dernier trait|Cambiar el color del último trazo
+Son çizgiyi düzgün şekle çevir|Turn the last stroke into a clean shape|Letzten Strich in saubere Form wandeln|Transformer le dernier trait en forme nette|Convertir el último trazo en forma limpia
+Yamuk satırı düzelt|Straighten a crooked line|Schiefe Zeile begradigen|Redresser une ligne penchée|Enderezar una línea torcida
+İmlecin altında yer aç|Make space below the cursor|Platz unter dem Cursor schaffen|Faire de la place sous le curseur|Abrir espacio bajo el cursor
+Açılan yeri geri topla|Close the space again|Platz wieder schließen|Refermer l'espace|Cerrar el espacio
+Son yazdığımı imlece damgala|Stamp my last word at the cursor|Letztes Wort am Cursor stempeln|Tamponner mon dernier mot au curseur|Estampar mi última palabra en el cursor
+Benzerlerinin hepsini seç|Select everything similar|Alles Ähnliche wählen|Sélectionner tout ce qui est semblable|Seleccionar todo lo similar
+Çizimleri gizle (basılı tut)|Hide drawings (hold)|Zeichnungen ausblenden (halten)|Masquer les dessins (maintenir)|Ocultar dibujos (mantener)
+Bu sayfada geri getirilecek silinmiş öge yok|Nothing erased on this page to bring back|Auf dieser Seite gibt es nichts zurückzuholen|Rien à récupérer sur cette page|No hay nada que recuperar en esta página
+Bu sayfada henüz çizim yok|No drawing on this page yet|Noch keine Zeichnung auf dieser Seite|Aucun dessin sur cette page|Aún no hay dibujos en esta página
+Boyanacak başka çizgi yok|No more strokes to recolour|Keine weiteren Striche zum Umfärben|Plus de trait à recolorer|No hay más trazos que colorear
+Bu çizgi bir şekle benzemiyor|This stroke doesn't look like a shape|Dieser Strich ähnelt keiner Form|Ce trait ne ressemble pas à une forme|Este trazo no parece una forma
+Düzeltmek için önce satırı seç (Alt+W)|Select the line first (Alt+W)|Zuerst die Zeile wählen (Alt+W)|Sélectionnez d'abord la ligne (Alt+W)|Selecciona primero la línea (Alt+W)
+Satır zaten düz ✔|The line is already straight ✔|Die Zeile ist schon gerade ✔|La ligne est déjà droite ✔|La línea ya está recta ✔
+Satır düzeltildi ✔|Line straightened ✔|Zeile begradigt ✔|Ligne redressée ✔|Línea enderezada ✔
+İmlecin altında kaydırılacak bir şey yok|Nothing below the cursor to move|Unter dem Cursor ist nichts zu verschieben|Rien à déplacer sous le curseur|No hay nada que mover bajo el cursor
+Sayfanın altında yer kalmadı|No room left at the bottom of the page|Unten auf der Seite ist kein Platz mehr|Plus de place en bas de la page|No queda espacio al final de la página
+Yukarıda toplanacak boşluk kalmadı|No space left to close|Kein Platz mehr zum Schließen|Plus d'espace à refermer|No queda espacio que cerrar
+Damgalanacak bir şey yok|Nothing to stamp|Nichts zu stempeln|Rien à tamponner|Nada que estampar
 Kapat|Close|Schließen|Fermer|Cerrar
 Boya Kovası|Paint bucket|Farbeimer|Pot de peinture|Cubo de pintura
 Boya kovası|Paint bucket|Farbeimer|Pot de peinture|Cubo de pintura
@@ -636,6 +660,8 @@ katman|layers|Ebenen|calques|capas
     [/^Slayt açılamadı: (.+)$/, ["Slides not opened: $1", "Folien nicht geöffnet: $1", "Diapositives non ouvertes : $1", "Diapositivas no abiertas: $1"]],
     [/^Dosya açılamadı: (.+)$/, ["File not opened: $1", "Datei nicht geöffnet: $1", "Fichier non ouvert : $1", "Archivo no abierto: $1"]],
     [/^Kalem: (.+)$/, ["Pen: $1", "Stift: $1", "Stylo : $1", "Lápiz: $1"]],
+    [/^(\d+) öge geri geldi$/, ['$1 items brought back', '$1 Objekte zurückgeholt', '$1 éléments récupérés', '$1 elementos recuperados']],
+    [/^(\d+) benzer öge seçildi$/, ['$1 similar items selected', '$1 ähnliche Objekte gewählt', '$1 éléments semblables sélectionnés', '$1 elementos similares seleccionados']],
     [/^Yer imi: sayfa (.+)$/, ["Bookmark: page $1", "Lesezeichen: Seite $1", "Signet : page $1", "Marcador: página $1"]],
     [/^Kurtarma: (.+)$/, ["Recovery: $1", "Wiederherstellung: $1", "Récupération : $1", "Recuperación: $1"]],
     [/^Geçersiz sayfa numarası \(1 – (\d+)\)$/, ["Invalid page number (1 to $1)", "Ungültige Seitenzahl (1 bis $1)", "Numéro de page non valide (1 à $1)", "Número de página no válido (1 a $1)"]],

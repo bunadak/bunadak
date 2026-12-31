@@ -1455,7 +1455,7 @@ function redraw(bolge){
   if(kay)_kayT=setTimeout(()=>{if(live||drag){requestBakis();return}_sonBoya=null;_bakis=true;window.redraw()},140);
 }
 function redrawIc(kay){ctx.imageSmoothingQuality='high';
-  const p=page();if(!p)return;
+  const p=page();if(!p)return;const _giz=window.GIZLI;
   if(_bakis){_bakis=false;layoutCache=null}else invalidateLayout();const L=layout();
   if(kay){
     ctx.save();ctx.setTransform(1,0,0,1,0,0);
@@ -1478,7 +1478,7 @@ function redrawIc(kay){ctx.imageSmoothingQuality='high';
     drawBoardStyle(ctx,vx0,vy0,vx1,vy1);
     drawGridHint(p,vx0,vy0,vx1,vy1);
     for(const l of p.layers){if(!l.visible)continue;ctx.save();ctx.globalAlpha=l.opacity;
-      for(const o of cizimSirasi(l)){const bb=objBB(o);if(bb.x1<vx0||bb.x0>vx1||bb.y1<vy0||bb.y0>vy1||!seritte(bb,o,0,0))continue;drawObj(ctx,o)}ctx.restore()}
+      for(const o of cizimSirasi(l)){if(_giz&&_giz.bak(o))continue;const bb=objBB(o);if(bb.x1<vx0||bb.x0>vx1||bb.y1<vy0||bb.y0>vy1||!seritte(bb,o,0,0))continue;drawObj(ctx,o)}ctx.restore()}
   }else{
     /* İKİ GEÇİŞLİ ÇİZİM — kritik:
        Önce TÜM sayfa zeminleri, sonra TÜM çizimler çizilir. Tek geçişte
@@ -1543,7 +1543,7 @@ function redrawIc(kay){ctx.imageSmoothingQuality='high';
       ctx.save();ctx.translate(off.x,off.y);
       const lx0=vx0-off.x,ly0=vy0-off.y,lx1=vx1-off.x,ly1=vy1-off.y;
       for(const l of pg.layers){if(!l.visible)continue;ctx.save();ctx.globalAlpha=l.opacity;
-        for(const o of cizimSirasi(l)){const bb=objBB(o);if(bb.x1<lx0||bb.x0>lx1||bb.y1<ly0||bb.y0>ly1||!seritte(bb,o,off.x,off.y))continue;drawObj(ctx,o)}ctx.restore()}
+        for(const o of cizimSirasi(l)){if(_giz&&_giz.bak(o))continue;const bb=objBB(o);if(bb.x1<lx0||bb.x0>lx1||bb.y1<ly0||bb.y0>ly1||!seritte(bb,o,off.x,off.y))continue;drawObj(ctx,o)}ctx.restore()}
       ctx.restore();
     };
     // görünmeyen bir önceki/sonraki sayfadan taşan çizimler de görünsün
@@ -2037,7 +2037,7 @@ function commitStroke(){
      gibi kalır ve dışa aktarıma aynen gider. */
   if(o.tool==='hl'&&S.hlUnder)o.hu=1;
   const es=window.OZEL?OZEL.kopyala(o):[];
-  layer().objects.push(o,...es);
+  layer().objects.push(o,...es);if(window.GIZLI)GIZLI.yaz(o,es);
   dnaRecord(o);if(!tekCiz(o,es))redraw();drawOverlay();
 }
 function kopyaBas(o){
@@ -2602,12 +2602,12 @@ function commitErase(){
   const splitMode=S.eraseSplit;
   const marks=live&&live.marks?live.marks:null,oldu=live&&live.oldu;live=null;
   if(splitMode&&!oldu){bosAdim();return}
-  if(splitMode){redraw();if(window.LIB)LIB.dirty();return}   // bölme anında uygulandı
+  if(splitMode){if(window.GIZLI)GIZLI.silindi();redraw();if(window.LIB)LIB.dirty();return}   // bölme anında uygulandı
   if(!marks||!marks.size){redraw();return}
   marks.forEach(o=>{delete o._mk});      // undo gorüntusu temiz kalsin
   snapshot();                            // jest basina tek geri-al adimi
   for(const l of page().layers)l.objects=l.objects.filter(o=>!marks.has(o));
-  redraw();
+  if(window.GIZLI)GIZLI.silindi();redraw();
   toast(marks.size+' öge silindi — Ctrl+Z ile geri al');
 }
 function eraserAllowed(o){
@@ -2905,7 +2905,7 @@ function styleSelection(patch){
 window.styleSelection=styleSelection;
 function deleteSelection(){if(!selection.length)return;snapshot();
   for(const l of page().layers)l.objects=l.objects.filter(o=>!selection.includes(o));
-  selection=[];redraw();renderSelInfo()}
+  if(window.GIZLI)GIZLI.silindi();selection=[];redraw();renderSelInfo()}
 function groupSelection(){if(selection.length<2)return;
   if(!yazilabilir())return;snapshotDeep();
   const nr=new Map();for(const l of page().layers)for(const o of l.objects)nr.set(o,l.id);
@@ -3585,7 +3585,7 @@ function wipeBoard(){
   const p=page();if(!p.layers.some(l=>l.objects.length))return toast('Tahta zaten temiz ✨');
   snapshot();
   p.layers.forEach(l=>{if(!l.locked)l.objects=[]});
-  selection=[];redraw();renderSelInfo();
+  if(window.GIZLI)GIZLI.silindi();selection=[];redraw();renderSelInfo();
   toast('Tahta temizlendi — Ctrl+Z ile geri alabilirsin');
 }
 
@@ -6105,6 +6105,7 @@ function PAL_CMDS(){return[
  {t:'Paneli aç/kapat — Sayfalar · Katmanlar',sec:'Eylem',fn:()=>$('#sideBtn').click()},
  {t:'Önceki kaleme dön',k:'X',sec:'Eylem',fn:swapPen},
  {t:'Ayarlar',sec:'Eylem',fn:()=>openSettings()},
+ ...(window.GIZLI?Object.entries(GIZLI.AD).filter(q=>q[0]!=='h').map(([k,t])=>({t,k:'ALT+'+k.toUpperCase(),sec:'Gizli',fn:()=>GIZLI.is(k)})):[]),
  {t:'Klavye kısayolları',k:'?',sec:'Eylem',fn:()=>openSettings('keys')},
  {t:'Şekiller & Semboller',k:(KEYMAP.shapes||'').toUpperCase(),sec:'Araç',fn:()=>toggleShapePop()},
  {t:'Seçim aracı',k:(KEYMAP.select||'').toUpperCase(),sec:'Araç',fn:()=>setTool('select')},
